@@ -3400,12 +3400,12 @@ function hasCantoneseText(text){
 }
 function translationLanguageName(target){
  if(target==='简体中文')return '简体字书面普通话';
- if(target==='繁体中文')return '繁體字書面普通話';
+ if(target==='繁体中文'||target==='繁體中文')return '繁體字書面普通話';
  return '「'+target+'」';
 }
 function cantoneseTranslationRule(target='简体中文'){
- if(target!=='简体中文'&&target!=='繁体中文')return '';
- const example=target==='繁体中文'?'我今天上班的時候，想起了他說的話':'我今天上班的时候，想起了他说的话';
+ if(target!=='简体中文'&&target!=='繁体中文'&&target!=='繁體中文')return '';
+ const example=target!=='简体中文'?'我今天上班的時候，想起了他說的話':'我今天上班的时候，想起了他说的话';
  return ' 先识别原文实际使用的语言。粤语即使用简体字写，也要按句意译成'+translationLanguageName(target)+'，不可照抄或只转换字形。例：「我今日返工嗰阵，谂起佢讲嘅嘢」译为「'+example+'」。保留语气、称呼、专有名称和换行。';
 }
 const CANTONESE_SCRIPT_VARIANTS={
@@ -3419,7 +3419,7 @@ function translationComparisonText(text){
 }
 function usableTranslation(source,translation,target='简体中文'){
  if(typeof translation!=='string'||!translation.trim())return false;
- if((target!=='简体中文'&&target!=='繁体中文')||!hasCantoneseText(source))return true;
+ if((target!=='简体中文'&&target!=='繁体中文'&&target!=='繁體中文')||!hasCantoneseText(source))return true;
  // Dialect words can be legitimate in quoted titles and proper names.
  // Reject a copy of the whole sentence, including common glyph-only conversions.
  const normalize=text=>Array.from(translationComparisonText(text),ch=>CANTONESE_SCRIPT_VARIANTS[ch]||ch).join('');
@@ -3438,12 +3438,33 @@ function storyLanguageRule(p,to='简体中文'){
  '每句真正说出口的对白用引号单独占一行。只有该句与'+translationLanguageName(to)+'不同时，才在关闭引号后加 ||| 和该句的译文。'+(to==='简体中文'?'例如：\n他把伞往她那边移了移。\n“你唔使等我嘅。” ||| 你不用等我的。\n':'')+'已经是译文目标语言的对白直接写原句。只翻译对白，不生成整段或整篇译文。'+cantoneseTranslationRule(to);
 }
 function quotedDialogue(line){
- const match=String(line).trim().match(/^(?:“([^”]+)”|「([^」]+)」|『([^』]+)』|"([^"]+)")$/);
- return match?(match[1]||match[2]||match[3]||match[4]):'';
+ const text=String(line||'').trim();
+ const quotes=Array.from(text.matchAll(/“([^”]+)”|「([^」]+)」|『([^』]+)』|"([^"]+)"/g));
+ if(!quotes.length)return [];
+ const quoteOnly=!text.replace(/“[^”]+”|「[^」]+」|『[^』]+』|"[^"]+"/g,'').replace(/[\s\p{P}\p{S}]/gu,'');
+ const speech=/说|问|答|叫|喊|嘀咕|开口|出声|耳语|应道|笑道|说道|低语|提醒|叮嘱|补充|轻声|念道|接话|嘟囔|抱怨|嘟哝/;
+ return quotes.flatMap(q=>{
+  const before=text.slice(0,q.index).split(/[。？！；“”「」『』"]/).pop();
+  const after=text.slice(q.index+q[0].length).split(/[。？！；“”「」『』"]/)[0];
+  return quoteOnly||speech.test(before)||speech.test(after)?[q[1]||q[2]||q[3]||q[4]]:[];
+ });
+}
+function needsTextTranslation(text,target='简体中文'){
+ const source=String(text||'');
+ const letters=(source.match(/\p{L}/gu)||[]);
+ if(!letters.length)return false;
+ const traditional=target==='繁体中文'||target==='繁體中文';
+ if(!traditional&&target!=='简体中文')return true;
+ if(hasCantoneseText(source))return true;
+ const han=letters.filter(ch=>/\p{Script=Han}/u.test(ch)).length;
+ if(han<letters.length&&(han<=letters.length-han||/\p{Script=Latin}+\s+\p{Script=Latin}+/u.test(source)
+  ||letters.some(ch=>!/\p{Script=Han}|\p{Script=Latin}/u.test(ch))))return true;
+ const variants=traditional?Object.values(CANTONESE_SCRIPT_VARIANTS):Object.keys(CANTONESE_SCRIPT_VARIANTS);
+ return variants.some(ch=>source.includes(ch));
 }
 function storyDialogueHtml(line,format){
  const [original,translation]=line.split('|||').map(part=>part.trim());
- return translation&&quotedDialogue(original)
+ return translation&&quotedDialogue(original).length
   ?format(original)+'<span class="of-or" style="display:block">'+format(translation)+'</span>'
   :format(line);
 }
@@ -3466,10 +3487,9 @@ function ofNameHtml(me,p){const nm=esc(me?(S.me.name||'我'):(p.name||''));retur
 function ofTranslationButton(text,pid){
  const target=S.cc?.[pid]?.trTo||'简体中文';
  const missing=String(text||'').split('\n').flatMap(line=>{
-  const [original,translation]=line.split('|||'),dialogue=quotedDialogue(original);
-  if(!dialogue||usableTranslation(dialogue,translation,target))return [];
-  if(target==='简体中文'&&!hasCantoneseText(dialogue)&&!/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(dialogue)&&!/[A-Za-z]{2,}\s+[A-Za-z]{2,}/.test(dialogue))return [];
-  return [dialogue];
+  const [original,translation]=line.split('|||'),dialogues=quotedDialogue(original);
+  if(dialogues.length&&usableTranslation(dialogues.join('\n'),translation,target))return [];
+  return dialogues.filter(dialogue=>needsTextTranslation(dialogue,target));
  });
  return generatedTranslationButton(missing.join('\n'),pid);
 }
@@ -3933,19 +3953,24 @@ function post(o,big){
   :`<div class="po" data-open-post="${o.id}"><div class="avw"><div class="av" data-prof="${u.id}">${av(u)}</div><button class="pplus" data-pmenu="${o.id}" aria-label="更多">+</button></div><div class="pb"><div class="ph2"><b>${esc(u.name)}${BADGE}</b><small>@${esc(u.handle)} · ${ts}</small><span class="dl" data-pmenu="${o.id}"></span></div><p>${esc(o.text)}</p>${a}</div></div>`;
 }
 const FEEDTR=new Set();
-const feedForeign=t=>hasCantoneseText(t)||/[\u3040-\u30ff\uac00-\ud7af]|[A-Za-z]{3,}/.test(String(t||''));
-function feedTrState(o){const has=usableTranslation(o.text,o.translation),flip=FEEDTR.has(o.id),def=S.feedTrDefault!==false,show=has&&(def?!flip:flip);return{has,show,can:o.pid!=='me'&&(has||feedForeign(o.text))}}
+function feedHasTranslation(o){
+ return usableTranslation(o.text,o.translation)&&translationComparisonText(o.text)!==translationComparisonText(o.translation);
+}
+function feedCanTranslate(o){
+ return o.pid!=='me'&&(feedHasTranslation(o)||needsTextTranslation(o.text));
+}
+function feedTrState(o){const has=feedHasTranslation(o),flip=FEEDTR.has(o.id),def=S.feedTrDefault!==false,show=has&&(def?!flip:flip);return{has,show,can:feedCanTranslate(o)}}
 function feedCapHTML(o,u){const t=feedTrState(o);return`<div class="feed-caption"><b>${esc(u.name)}</b><span class="feed-cap-t">${esc(t.show?o.translation:(o.text||''))}</span></div>`+(t.can?`<button type="button" class="feed-view-tr" data-feed-tr="${esc(o.id)}">${t.show?'查看原文':'查看译文'}</button>`:'')}
 async function feedTr(text){
- const out=await ask([{role:'system',content:'把待译文本翻译成自然准确的简体中文，保留原有语气和风格。只输出译文，不要解释、引号或原文。'+cantoneseTranslationRule()},{role:'user',content:String(text||'')}]);
+ const out=await translateMsg(String(text||''),'简体中文');
  const tr=String(out||'').trim().replace(/^["“]|["”]$/g,'');
- if(!usableTranslation(text,tr))throw new Error('模型没有返回有效的简体中文译文');
+ if(!feedHasTranslation({text,translation:tr}))throw new Error('模型没有返回与原文不同的简体中文译文');
  return tr;
 }
 function feedTrRefresh(o,root){const a=root.querySelector(`[data-feed-post="${o.id}"]`);if(!a)return;const t=feedTrState(o),c=a.querySelector('.feed-cap-t'),b=a.querySelector('[data-feed-tr]');if(c)c.textContent=t.show?o.translation:(o.text||'');if(b){b.textContent=t.show?'查看原文':'查看译文';b.disabled=false}}
 async function feedTrClick(o,root,btn){
- if(usableTranslation(o.text,o.translation)){if(FEEDTR.has(o.id))FEEDTR.delete(o.id);else FEEDTR.add(o.id);feedTrRefresh(o,root);return}
- if(!S.cfg.key)return toast('请先在设置里填写 API Key');
+ if(feedHasTranslation(o)){if(FEEDTR.has(o.id))FEEDTR.delete(o.id);else FEEDTR.add(o.id);feedTrRefresh(o,root);return}
+ if(!S.cfg.key&&!(S.cfg.secondaryKey&&(S.cfg.secondaryBase||S.cfg.base)))return toast('请先在设置里填写 API Key');
  btn.disabled=true;btn.textContent='翻译中…';
  try{o.translation=await feedTr(o.text);if(S.feedTrDefault!==false)FEEDTR.delete(o.id);else FEEDTR.add(o.id);save()}catch(e){toast('翻译失败：'+e.message)}
  feedTrRefresh(o,root)}
@@ -3970,11 +3995,11 @@ async function newPost(){
   const b=$('#rf');if(b)b.disabled=true;let n=0;
   for(const p of pool){
     if(b)b.textContent='生成中 '+(n+1)+'/'+pool.length;
-    try{const raw=await ask([{role:'system',content:p.prompt},{role:'user',content:'以你的身份发一条推特风格的短帖子，80字以内。只输出严格 JSON，不要代码块：{"text":"帖子正文","tr":"简体中文译文；如果正文本身就是书面普通话，tr 原样重复正文"}'+cantoneseTranslationRule()}]);
+    try{const raw=await ask([{role:'system',content:(p.prompt||'')+'\n'+roleDialogueLanguage(p)},{role:'user',content:'以你的身份发一条推特风格的短帖子，80字以内。只输出严格 JSON，不要代码块。text 写你发出的原话。原话不是简体书面普通话时另加 tr 存放简体中文译文，已经是简体书面普通话时省略 tr。'+cantoneseTranslationRule()}]);
       let d;try{d=JSON.parse(String(raw).replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch(_){d={text:raw}}
       const tx=String(d.text||raw||'').trim().replace(/^["“]|["”]$/g,''),tr=String(d.tr||d.translation||'').trim();
       const post={id:uid(),pid:p.id,text:tx,time:Date.now(),rp:rnd(80),rt:rnd(600),likes:rnd(3000),bm:rnd(500),views:rnd(60000)+1000,liked:0};
-      if(tr&&tr!==tx)post.translation=tr;
+      if(feedHasTranslation({text:tx,translation:tr}))post.translation=tr;
       S.posts.unshift(post);save();n++}
     catch(e){toast('生成失败：'+e.message);break}
   }
@@ -4011,11 +4036,13 @@ function rPostDetail(){
   $('#pd-count').textContent=String(replies.length+1);
   const when=new Date(o.time||Date.now()).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
   const replyTo=`回复帖子 @ ${esc(u.name)}：${esc((o.text||'').slice(0,36))}${(o.text||'').length>36?'…':''}`;
-  const replyHTML=replies.map(r=>{const ru=r.name?{name:r.name,avatar:r.avatar||''}:who(r.pid||'me'),parent=r.replyTo?replies.find(x=>x.id===r.replyTo):null,pu=parent?(parent.name?{name:parent.name}:who(parent.pid||'me')):null;return `<div class="pd-comment"><div class="av" style="border-radius:50%;overflow:hidden">${av(ru)}</div><div class="pd-comment-main"><div class="pd-by">${esc(ru.name)} <button type="button" class="pd-reply-action" data-pd-reply="${esc(r.id)}" style="float:right;border:0;background:transparent;color:var(--sub)">回复</button></div>${parent?`<div class="pd-reply-context" style="color:var(--sub);font-size:12px;margin-bottom:5px">回复 @${esc(pu.name)}：${esc((parent.text||'').slice(0,50))}</div>`:''}<div class="pd-commenttext">${esc(r.text)}${r.pid!=='me'?generatedTranslationButton(r.text,'',r.translation):''}</div></div></div><hr class="pd-sep">`}).join('');
+  const replyHTML=replies.map(r=>{const ru=r.name?{name:r.name,avatar:r.avatar||''}:who(r.pid||'me'),parent=r.replyTo?replies.find(x=>x.id===r.replyTo):null,pu=parent?(parent.name?{name:parent.name}:who(parent.pid||'me')):null;return `<div class="pd-comment"><div class="av" style="border-radius:50%;overflow:hidden">${av(ru)}</div><div class="pd-comment-main"><div class="pd-by">${esc(ru.name)} <button type="button" class="pd-reply-action" data-pd-reply="${esc(r.id)}" style="float:right;border:0;background:transparent;color:var(--sub)">回复</button></div>${parent?`<div class="pd-reply-context" style="color:var(--sub);font-size:12px;margin-bottom:5px">回复 @${esc(pu.name)}：${esc((parent.text||'').slice(0,50))}</div>`:''}<div class="pd-commenttext">${esc(r.text)}${feedCanTranslate(r)?generatedTranslationButton(r.text,'',r.translation):''}</div></div></div><hr class="pd-sep">`}).join('');
+  const translation=feedTrState(o);
   $('#pd-scroll').innerHTML=`<div class="pd-replyto"><span>${replyTo}</span><span style="font-size:24px;color:var(--sub)">●</span></div>
     <div class="pd-user"><div class="av">${av(u)}</div><div class="pd-user-meta"><b>${esc(u.name)} ${u.id==='me'?'':BADGE}</b><small>${esc(u.bio||('@'+(u.handle||'')))}</small></div><span class="dl" data-pmenu="${o.id}" style="margin-left:auto"></span></div>
-    <div class="pd-bodytext">${esc(o.text||'')}${o.pid!=='me'?generatedTranslationButton(o.text,'',o.translation):''}</div><hr class="pd-sep">
+    <div class="pd-bodytext" data-feed-post="${esc(o.id)}"><span class="feed-cap-t">${esc(translation.show?o.translation:(o.text||''))}</span>${translation.can?`<button type="button" class="feed-view-tr" data-feed-tr="${esc(o.id)}">${translation.show?'查看原文':'查看译文'}</button>`:''}</div><hr class="pd-sep">
     <div class="pd-replies">${replyHTML||'<div class="pd-comment"><div class="av">▤</div><div class="pd-comment-main"><div class="pd-by">写于 London·winter：</div><div class="pd-commenttext">这条帖子还没有回复。你可以在下方写下第一条回应。</div></div></div>'}</div>`;
+  const trButton=$('#pd-scroll [data-feed-tr]');if(trButton)trButton.onclick=()=>feedTrClick(o,$('#pd-scroll'),trButton);
   $('#pd-input').placeholder='回复 @'+(u.name||'');
   $$('#pd-scroll [data-pd-reply]').forEach(b=>b.onclick=()=>{const r=replies.find(x=>x.id===b.dataset.pdReply);if(!r)return;$('#pd-input').dataset.replyTarget=r.id;$('#pd-input').placeholder='回复 @'+who(r.pid||'me').name+'…';$('#pd-input').focus()});
   // When viewing the user's own post, let one available character respond in-character once.
@@ -4129,78 +4156,10 @@ ${rpsApp('safari',store)}
 <div class="rps-dockbar"><div class="rps-dock">${rpsApp('phone',store)}${rpsApp('message',store)}${rpsApp('twitter',store)}${rpsApp('music',store)}</div></div></div>`}
 function rpsWgPick(pid,i){const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.onchange=()=>{const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);const st=rolePhoneStore(pid);st.wgImgs=st.wgImgs||['','',''];st.wgImgs[i]=c.toDataURL('image/jpeg',.82);save();rolePhoneRender()};im.onerror=()=>toast('图片读取失败');im.src=r.result};r.readAsDataURL(f)};inp.click()}
 function rpsTxSheet(){const cur=S.rolePhoneLockText==='dark'?'dark':'light';iosSheet({title:'锁屏消息文字颜色',items:[{label:'白字',on:cur==='light',run:()=>{S.rolePhoneLockText='light';save();toast('锁屏消息已设为白字')}},{label:'黑字',on:cur==='dark',run:()=>{S.rolePhoneLockText='dark';save();toast('锁屏消息已设为黑字')}}]})}
-const rolePhoneTranslating=new Set();
-function rolePhoneTranslationFields(app,data){
- const fields=[],rows=value=>Array.isArray(value)?value:[];
- const add=(record,key,...sourceKeys)=>{
-  if(!record||typeof record!=='object')return;
-  const sourceKey=sourceKeys.find(k=>record[k]);
-  if(!sourceKey||typeof record[sourceKey]!=='string')return;
-  const source=record[sourceKey];
-  const current=record[key]||(app==='message'?record.translation:'');
-  if(hasCantoneseText(source)&&!usableTranslation(source,current)){
-   fields.push({record,key,sourceKey,source,previous:record[key]});
-  }
- };
- const items=Array.isArray(data)?data:rows(data?.items);
- switch(app){
-  case 'message': items.forEach(x=>add(x,'tr','text','content')); break;
-  case 'twitter':
-   for(const post of [...rows(data?.tweets),...rows(data?.likes),...rows(data?.feed),...rows(data?.replies)]){
-    add(post,'tr','text','content');
-    add(post?.to,'tr','text','content');
-    rows(post?.comments).forEach(x=>add(x,'tr','text','content'));
-   }
-   break;
-
- }
- return fields;
-}
-function rolePhoneTranslationMenu(pid){
- const apps=rolePhoneStore(pid).apps;
- const items=ROLE_PHONE_APPS.filter(a=>rolePhoneTranslationFields(a.id,apps[a.id]).length)
-  .map(a=>({label:a.name,run:()=>rolePhoneTranslateApp(pid,a.id)}));
- if(!items.length)return toast('没有找到需要补译的粤语内容');
- iosSheet({title:'补译已有粤语内容',items});
-}
-async function rolePhoneTranslateApp(pid,app){
- const store=rolePhoneStore(pid),data=store.apps[app],fields=rolePhoneTranslationFields(app,data);
- if(!fields.length)return toast('没有找到需要补译的粤语内容');
- const cfg=rolePhoneConfig();
- if(!cfg.key)return toast('请先在设置里填写 API Key');
- const lock=pid+':'+app;
- if(rolePhoneTranslating.has(lock))return toast('正在补译，请稍等');
- rolePhoneTranslating.add(lock);
- toast('正在补译已有内容…');
- try{
-  const translations=[];
-  for(let start=0;start<fields.length;start+=12){
-   const texts=fields.slice(start,start+12).map(f=>f.source);
-   const raw=await ask([{role:'system',content:'把 JSON 字符串数组的每项翻译成简体中文。逐项翻译，输出同顺序、同长度的 JSON 字符串数组，不要加说明或代码块。'+cantoneseTranslationRule()},{role:'user',content:JSON.stringify(texts)}],null,{},cfg);
-   const batch=rolePhoneParse(raw);
-   if(!Array.isArray(batch)||batch.length!==texts.length)throw new Error('模型返回的译文条数不匹配');
-   translations.push(...batch);
-  }
-  if(S.rolePhones?.[pid]!==store||store.apps[app]!==data)return toast('内容已更新，请重新补译');
-  let count=0;
-  fields.forEach((field,index)=>{
-   const {record,key,sourceKey,source,previous}=field,tr=translations[index];
-   if(record[sourceKey]!==source||record[key]!==previous||!usableTranslation(source,tr))return;
-   record[key]=tr.trim();
-   count++;
-  });
-  if(!count)return toast('没有收到可保存的简体中文译文');
-  const saved=await save();
-  if(rolePhonePersonaId===pid)rolePhoneRender();
-  if(!saved)return;
-  toast(count===fields.length?'✓ 已补译 '+count+' 项':'已补译 '+count+' 项，其他内容可再试一次');
- }catch(e){toast('补译失败：'+e.message)}
- finally{rolePhoneTranslating.delete(lock)}
-}
 function rpsHomeBind(p){
  $$('[data-rps-img]').forEach(e=>e.onclick=()=>{const i=+e.dataset.rpsImg,st=rolePhoneStore(p.id);if(!(st.wgImgs||[])[i])return rpsWgPick(p.id,i);iosSheet({items:[{label:'更换图片',run:()=>rpsWgPick(p.id,i)},{label:'移除图片',red:1,run:()=>{st.wgImgs[i]='';save();rolePhoneRender()}}]})});
  const c=$('[data-rps-contacts]');if(c)c.onclick=()=>{rolePhonePersonaId='';rolePhoneActiveApp='';rolePhoneRender()};
- const s=$('[data-rps-settings]');if(s)s.onclick=()=>iosSheet({title:'设置',items:[{label:'更换主屏幕壁纸',run:()=>rpsWpSheet('home',p.id)},{label:'更换锁屏壁纸',run:()=>rpsWpSheet('lock')},{label:'锁屏消息文字颜色',run:()=>rpsTxSheet()},{label:'一键生成全部内容',run:()=>rolePhoneGenerateAll(p.id)},{label:'补译已有粤语内容',run:()=>rolePhoneTranslationMenu(p.id)}]})}
+ const s=$('[data-rps-settings]');if(s)s.onclick=()=>iosSheet({title:'设置',items:[{label:'更换主屏幕壁纸',run:()=>rpsWpSheet('home',p.id)},{label:'更换锁屏壁纸',run:()=>rpsWpSheet('lock')},{label:'锁屏消息文字颜色',run:()=>rpsTxSheet()},{label:'一键生成全部内容',run:()=>rolePhoneGenerateAll(p.id)}]})}
 if(!window.__rpsTick)window.__rpsTick=setInterval(()=>{const n=rpsNow();['rps-t','rpl-t'].forEach(i=>{const e=document.getElementById(i);if(e)e.textContent=n.t});const h=document.getElementById('rps-h'),m=document.getElementById('rps-m');if(h)h.setAttribute('transform','rotate('+n.h+' 50 50)');if(m)m.setAttribute('transform','rotate('+n.m+' 50 50)')},10000);
 function rolePhoneRender(){
  const root=$('#rp-body');if(!root)return;{const v=$('#v-rolephones');if(v)v.classList.toggle('rpk',!rolePhoneActiveApp||!['message','monologue','notes','phone','music','twitter','shop','safari'].includes(rolePhoneActiveApp))}
@@ -4377,7 +4336,7 @@ function rpTw(tw){
 /* ---- generation ---- */
 const TW_LANG_RULE='个人简介 bio 和图片描述 img 直接写简体中文。帖子、评论、回复和引用的原话，只有使用非简体书面普通话时才给该条配 tr。lang 写实际使用的语言名称。路人的语言应符合角色所处的环境。';
 const TW_MIX_RULE='内容比例：约 70% 日常向（生活、工作学习、吐槽、美食、天气、追星、梗、心情等），约 30% 成年向（成年人之间的暧昧、调情、荷尔蒙、深夜情绪、擦边玩笑、对欲望的直白吐槽等，点到为止，保持社交平台上常见的含蓄擦边程度，不写露骨的性行为描写，不涉及未成年人、胁迫或非自愿内容）；每一批至少要有 1 条成年向，并标 adult:true，其余 adult:false。';
-const TW_POST_RULE='每条帖子的字段：text（正文，像真实推特，长短不一，可带话题标签和 emoji）、tr（仅外语时）、img（可选；这条带图时，用一句话描述图片内容，它会显示成灰底文字占位，约三分之一的帖子带图，不带图就省略）、ago（发布距今多少分钟，整数）、adult（true/false）、comments（评论数组，每项 name、handle（不含@）、text、tr（仅外语时）、ago（必须比所属帖子的 ago 小））。角色本人的评论写成 self:true 且不写 name/handle，内容要符合角色性格和人设。';
+const TW_POST_RULE='每条帖子的字段：text（正文，像真实推特，长短不一，可带话题标签和 emoji）、tr（仅当这条原话不是简体书面普通话时填写）、img（可选；这条带图时，用一句话描述图片内容，它会显示成灰底文字占位，约三分之一的帖子带图，不带图就省略）、ago（发布距今多少分钟，整数）、adult（true/false）、comments（评论数组，每项 name、handle（不含@）、text、tr（仅当这条原话不是简体书面普通话时填写）、ago（必须比所属帖子的 ago 小））。角色本人的评论写成 self:true 且不写 name/handle，内容要符合角色性格和人设。';
 function twProfile(o,p){o=o&&typeof o==='object'?o:{};const h=String(o.handle||'').replace(/^@/,'').replace(/[^\w]/g,'');
  return{handle:h||('user'+rnd(9999)),bio:String(o.bio||''),bioTr:String(o.bioTr||''),location:String(o.location||''),link:String(o.link||''),joined:String(o.joined||''),following:Math.max(0,Math.round(+o.following)||rnd(800)+20),followers:Math.max(0,Math.round(+o.followers)||rnd(9000)+100),verified:o.verified===true}}
 function twPost(o,p,prof,base,self){o=o&&typeof o==='object'?o:{text:String(o||'')};
@@ -4394,7 +4353,7 @@ async function rpTwGen(id,mode,quiet){
  try{
   const cfg=rolePhoneConfig(),base=Date.now();let next=has?Object.assign({},old):{};
   if(mode==='all'){
-   const sys=rolePhonePrompt(p)+'\n你要生成该角色的 Twitter 账号。'+TW_LANG_RULE+TW_MIX_RULE+TW_POST_RULE+'只输出严格 JSON 对象，不要 Markdown：{"lang":"","profile":{"handle":"","bio":"","location":"","link":"","joined":"","following":0,"followers":0,"verified":false},"tweets":[],"replies":[],"likes":[]}。tweets：角色自己发的 6 条帖子，其中 1 条 pinned:true，ago 跨度从几小时到几个月，每条 comments 2-4 条（路人为主，角色自己偶尔回复一条 self:true）；replies：角色回复别人帖子的 4 条，每项 {"to":{"name","handle","text","tr"},"text","tr","ago"}；likes：角色点赞过的路人帖子 4 条，每条 comments 1-2 条。handle 要像真实账号（字母数字下划线）；link 可为空；joined 外语角色写如 Joined April 2019，中文角色写如 2019年4月加入；following/followers 为符合角色身份的整数；bioTr 仅外语时写。';
+   const sys=rolePhonePrompt(p)+'\n你要生成该角色的 Twitter 账号。'+TW_LANG_RULE+TW_MIX_RULE+TW_POST_RULE+'只输出严格 JSON 对象，不要 Markdown：{"lang":"","profile":{"handle":"","bio":"","location":"","link":"","joined":"","following":0,"followers":0,"verified":false},"tweets":[],"replies":[],"likes":[]}。tweets：角色自己发的 6 条帖子，其中 1 条 pinned:true，ago 跨度从几小时到几个月，每条 comments 2-4 条（路人为主，角色自己偶尔回复一条 self:true）；replies：角色回复别人帖子的 4 条，每项 {"to":{"name","handle","text"},"text","ago"}，引用和回复的 tr 各自按该句实际语种选填；likes：角色点赞过的路人帖子 4 条，每条 comments 1-2 条。handle 要像真实账号（字母数字下划线）；link 可为空；joined 外语角色写如 Joined April 2019，中文角色写如 2019年4月加入；following/followers 为符合角色身份的整数。';
    const a=rolePhoneParse(await ask([{role:'system',content:sys},{role:'user',content:'为 '+p.name+' 生成 Twitter 账号和个人主页内容。'}],null,{max_tokens:6000},cfg));
    if(!a||typeof a!=='object'||!a.profile)throw new Error('返回内容不是有效 JSON');
    const prof=twProfile(a.profile,p);
@@ -4469,7 +4428,7 @@ RPS_IC.shop={l:'Shopping',g:'#fff',h:RPS_SHOP};
 ROLE_PHONE_APPS.push({id:'shop',name:'Shopping',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12H4z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',desc:'最近购买与购物车'});
 const SH_LANG_RULE='商品标题 title、规格 spec、购买或加购理由 reason 直接写简体中文。店铺名 shop 保留原名。';
 const HL_LANG_RULE='身体量测的 name、备注 note、心率和血压的原因 reason 直接写简体中文。';
-const WX_LANG_RULE='每条消息的 text 按说话者实际使用的语言写，需要翻译时加 tr，逐条判断。';
+const WX_LANG_RULE='每条消息的 text 保留说话者实际使用的语言。逐条判断任何语种：不是简体书面普通话时，在同一条消息的 tr 写简体中文译文；已经是简体书面普通话时省略 tr。';
 const PH_LANG_RULE='通话记录备注 relation 直接写简体中文。';
 const MU_LANG_RULE='歌单名称 name 和心情描述 mood 直接写简体中文。歌名和歌手名保留原名。';
 const NT_LANG_RULE='备忘录标题和正文直接写简体中文。';
@@ -5024,7 +4983,7 @@ function crPrompt(p,b){
  +(prev.length?'\n前面刚读过的章节：'+prev.join('、')+'。':'')
  +'\n用户眼前这一段（你只看到了这一部分，没给你的内容不要假装读过）：\n"""\n'+ex+'\n"""'
  +(notes.length?'\n\n【你们共读这本书的记忆，按时间顺序】\n'+notes.map(x=>'- '+x).join('\n'):'')
- +'\n\n聊天方式：像坐在用户旁边一起读书的人，口语化，1-3 句话，可以吐槽、共情、联想、提问，不要复述原文，不要写长篇书评，不要出戏，保持你的人设和你与用户的关系。只输出 JSON，不要代码块：{"reply":"你说的话","note":"用一句话记下这次值得记住的共读内容（用户的想法、你们聊到的情节或情绪），没有就留空"}'}
+ +'\n\n聊天方式：像坐在用户旁边一起读书的人，口语化，1-3 句话，可以吐槽、共情、联想、提问，不要复述原文，不要写长篇书评，不要出戏，保持你的人设和你与用户的关系。只输出 JSON，不要代码块：{"reply":"你说的话","note":"用一句简体中文记下这次值得记住的共读内容（用户的想法、你们聊到的情节或情绪），没有就留空"}'}
 async function crSend(text){
  const co=S.coread,p=P(co.char);if(!p)return toast('先选择一起共读的角色');if(!S.cfg.key)return toast('请先在设置里填写 API Key');if(!CRR||CRR.wait)return;
  const b=crBook(CRR.id),key=b.id+'|'+p.id,h=co.chats[key]=co.chats[key]||[];
@@ -5177,7 +5136,7 @@ async function mgPass(){
  MGQ.wait=0;save();mgDraw()}
 function mgSms(l){
  const e=l[MGQ.i]||null,hs=!!(MGQ.hist&&l.length),
- tx=MGQ.wait?'接收中<span class="mg-cur">…</span>':hs?l.map((x,i)=>`<div class="mg-hi" data-a="hopen" data-i="${i}"><small>${mgT(x.t)}</small>${esc(x.text)}</div>`).join(''):e?(e.re?'<small>回：'+esc(e.re)+'</small>':'')+esc(e.text)+generatedTranslationButton(e.text,e.cid):'暂无短信',
+ tx=MGQ.wait?'接收中<span class="mg-cur">…</span>':hs?l.map((x,i)=>`<div class="mg-hi" data-a="hopen" data-i="${i}"><small>${mgT(x.t)}</small>${esc(x.text)}${!x.ig&&needsTextTranslation(x.text,CC(x.cid).trTo||'简体中文')?generatedTranslationButton(x.text,x.cid):''}</div>`).join(''):e?(e.re?'<small>回：'+esc(e.re)+'</small>':'')+esc(e.text)+(!e.ig&&needsTextTranslation(e.text,CC(e.cid).trTo||'简体中文')?generatedTranslationButton(e.text,e.cid):''):'暂无短信',
  lt={2:'abc',3:'def',4:'ghi',5:'jkl',6:'mno',7:'pqrs',8:'tuv',9:'wxyz'},
  ks=['1','2','3','4','5','6','7','8','9','*','0','#'].map(k=>`<div class="mg-nk"><b>${k}</b><small>${lt[k]||'&nbsp;'}</small></div>`).join(''),
  sg=d=>`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
@@ -6164,7 +6123,7 @@ const fvFind=m=>fvMsgs().findIndex(f=>f.pid===cur&&f.k===fvKey(m));
 function fvImgSmall(src){return new Promise(r=>{if(!src||/^data:image\/gif/.test(src))return r(src);const im=new Image();im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);try{r(c.toDataURL('image/jpeg',.8))}catch(e){r(src)}};im.onerror=()=>r(src);im.src=src})}
 async function fvMake(m){
   const text=String(m.content||'').trim(),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);let type='text',img='';
-  if(sk){type='stk';img=sk.src}else if(m.image){type='image';img=await fvImgSmall(m.image)}else if(m.audio)type='voice';
+  if(sk){type='stk';img=sk.src}else if(m.image){type='image';img=await fvImgSmall(m.image)}else if(m.audio)type='voice';else if(m.narr)type='narr';
   if(!text&&!img&&type!=='voice')return null;
   return{id:uid(),pid:cur,role:m.role,type,text,img,t:m.t||0,k:fvKey(m),favAt:Date.now()}
 }
@@ -6187,13 +6146,19 @@ function fvHTML(){
   const n=fvSlots(),cv=fvCovers(),list=fvMsgs().slice().sort((a,b)=>((a.t||a.favAt||0)-(b.t||b.favAt||0))||((a.favAt||0)-(b.favAt||0)));
   const cards=Array.from({length:n},(_,i)=>`<div class="fv-card${cv[i]?' has':''}" data-fv-i="${i}">${cv[i]?`<img src="${esc(cv[i])}" alt="" draggable="false">`:''}</div>`).join('');
   let prev='';
+  const narrationKeys=new Map();
   const items=list.map(f=>{
     const u=who(f.role==='user'?'me':f.pid),d=new Date(f.t||f.favAt||Date.now()),dk=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),first=dk!==prev;prev=dk;
     const ty=f.type||'text',nm=esc(u.name||'');let body;
     if(ty==='voice')body=`<div class="fv-blk"><i class="fv-pl"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></i><div><b>${nm}的语音</b><span>${esc(f.text||'语音消息')}</span></div></div>`;
     else if(f.img)body=`<div class="fv-row"><img class="fv-th${ty==='stk'?' stk':''}" src="${esc(f.img)}" alt="">${f.text?`<div class="fv-tx">${esc(f.text)}</div>`:''}</div>`;
     else body=`<div class="fv-tx">${esc(f.text)}</div>`;
-    return`<div class="fv-item${first?' first':''}" data-fv-m="${esc(f.id)}"><div class="fv-d">${first?fvDay(f.t||f.favAt||Date.now()):''}</div><div class="fv-c">${body}${f.role==='assistant'?generatedTranslationButton(f.text,f.pid):''}<div class="fv-mt">${nm}${f.t?' · '+fvDate(f.t):''}</div></div></div>`}).join('');
+    if(ty==='text'&&!narrationKeys.has(f.pid)){
+     narrationKeys.set(f.pid,new Set((S.chats[f.pid]||[]).filter(m=>m.narr).map(fvKey)));
+    }
+    const canTranslate=f.role==='assistant'&&(ty==='text'||ty==='voice')
+     &&!narrationKeys.get(f.pid)?.has(f.k)&&needsTextTranslation(f.text,S.cc?.[f.pid]?.trTo||'简体中文');
+    return`<div class="fv-item${first?' first':''}" data-fv-m="${esc(f.id)}"><div class="fv-d">${first?fvDay(f.t||f.favAt||Date.now()):''}</div><div class="fv-c">${body}${canTranslate?generatedTranslationButton(f.text,f.pid):''}<div class="fv-mt">${nm}${f.t?' · '+fvDate(f.t):''}</div></div></div>`}).join('');
   return`<div class="fv"><div class="fv-stage" id="fv-stage">${cards}</div><div class="fv-cap">已收藏 ${list.length} 条消息</div><div class="fv-list">${items||'<div class="empty">还没有收藏的消息<br>长按聊天里的消息，选择「收藏消息」</div>'}</div></div>`
 }
 function fvLayout(st){
@@ -6523,7 +6488,7 @@ function openFeedComments(postId,opt){
 
   function rowHTML(r,isReply,tree){
     const idn=fcxIdent(r),isAuthor=!r.name&&r.pid===post.pid;
-    const hasTr=usableTranslation(r.text,r.translation),canTr=hasTr||(r.pid!=='me'&&hasCantoneseText(r.text)),flip=st.flip.has(r.id),showTr=hasTr&&(trDefault()?!flip:flip);
+    const hasTr=feedHasTranslation(r),canTr=feedCanTranslate(r),flip=st.flip.has(r.id),showTr=hasTr&&(trDefault()?!flip:flip);
     const par=r.replyTo&&tree.byId.get(r.replyTo),mention=par&&isReply?`<span class="fcx-at">@${esc(fcxIdent(par).name)}</span> `:'';
     const stk=r.sticker&&S.stickers.find(x=>x.id===r.sticker);
     const authorLiked=post.pid==='me'?(r.liked&&(r.name||r.pid!=='me')):!!r.authorLiked;
@@ -6604,8 +6569,8 @@ ${authorLiked?`<div class="fcx-al"><span class="mini">${alAv}${svg('<path d="M20
     else if(act==='reply'&&r)setReply(r);
     else if(act==='cancelreply'){input.value='';setReply(null);refreshPost()}
     else if(act==='tr'&&r){
-     if(!usableTranslation(r.text,r.translation)){
-      if(!S.cfg.key)return toast('请先在设置里填写 API Key');
+     if(!feedHasTranslation(r)){
+      if(!S.cfg.key&&!(S.cfg.secondaryKey&&(S.cfg.secondaryBase||S.cfg.base)))return toast('请先在设置里填写 API Key');
       b.disabled=true;b.textContent='翻译中…';
       try{r.translation=await feedTr(r.text);if(trDefault())st.flip.delete(r.id);else st.flip.add(r.id);save()}
       catch(e){toast('翻译失败：'+e.message)}
@@ -6943,7 +6908,10 @@ $('#msgs').onclick=e=>{
  const rcRow=e.target.closest('.recalled-row');if(rcRow){if(multiSelectMode)return;const rm=(S.chats[cur]||[])[+rcRow.dataset.i];if(rm)showRecalled(rm);return}
  const r=e.target.closest('.r');if(!r)return;const i=+r.dataset.i;if(!Number.isFinite(i))return;
  if(multiSelectMode){if(selectedMsgIndices.has(i))selectedMsgIndices.delete(i);else selectedMsgIndices.add(i);draw();return}
- const mm=S.chats[cur][i];if(CC(cur).trOn&&mm&&mm.role==='assistant'&&!mm.recalled&&!mm.image&&!mm.stk&&!mm.audio&&!mm.call&&mm.content&&e.target.closest('.m')){trToggle(i);return}
+ const mm=S.chats[cur][i],cc=CC(cur),target=cc.trTo||'简体中文';
+ if(cc.trOn&&mm&&mm.role==='assistant'&&!mm.narr&&!mm.recalled&&!mm.image&&!mm.stk&&!mm.audio&&!mm.call
+  &&!mm.fcard&&!mm.xj&&!mm.yt&&!mm.transfer&&mm.content&&e.target.closest('.m')
+  &&(mm.trOpen||(mm.trLang===target&&usableTranslation(mm.content,mm.tr,target))||needsTextTranslation(mm.content,target))){trToggle(i);return}
  const on=r.classList.contains('sel');$$('.r.sel').forEach(x=>x.classList.remove('sel'));if(!on)r.classList.add('sel');
 };
 
@@ -10729,7 +10697,7 @@ function rDiary(still){
  if(isP)body=ppRender();
  else if(!list.length)body=`<div class="empty dy-it" style="--i:3">${isN?'留言板还是空的':'还没有日记'}</div>`;
  else if(isN)body='<div class="mb-list">'+list.map((d,i)=>{const w=who(dyOwn(d));return `<div class="mb-item dy-it${d.read&&c.noteHide?' dim':''}" style="--i:${i+2}" data-dy-note="${d.id}"><span class="av">${av(w)}</span><div class="mb-main"><div class="mb-top"><b>${esc(dyOwn(d)==='me'?(S.me.name||'我'):w.name)}</b><time>${dyDate(d.time)} ${hm(d.time)}</time><button class="dy-x" data-dy-del="${d.id}" aria-label="删除">×</button></div><p>${esc(d.content)}</p>${dyOwn(d)!=='me'?generatedTranslationButton(d.content,d.pid):''}</div></div>`}).join('')+'</div>';
- else body=list.map((d,i)=>{const dt=new Date(d.time);return `<div class="dy-sw dy-it${isMe?'':' dy-sw-roll'}" style="--i:${i+2}"><div class="dy-sw-act"><button data-dy-edit="${d.id}">编辑</button>${isMe?'':`<button data-dy-roll="${d.id}"${dyRerolling.has(d.id)?' disabled':''}>${dyRerolling.has(d.id)?'重写中…':'重 roll'}</button>`}<button class="del" data-dy-rm="${d.id}">删除</button></div><article class="dy-card" data-dy-open="${d.id}"><div class="dy-date"><b>${dt.getDate()}</b><small>${dt.getFullYear()}.${dt.getMonth()+1}</small></div><div class="dy-cb"><h3>${esc(d.title||'无标题')}</h3><p>${esc(dyPlain(dyBodyOf(d)))}</p></div></article></div>`}).join('');
+ else body=list.map((d,i)=>{const dt=new Date(d.time);return `<div class="dy-sw dy-it${isMe?'':' dy-sw-roll'}" style="--i:${i+2}"><div class="dy-sw-act"><button data-dy-edit="${d.id}">编辑</button>${isMe?'':`<button data-dy-roll="${d.id}"${dyRerolling.has(d.id)?' disabled':''}>${dyRerolling.has(d.id)?'重写中…':'重 roll'}</button>`}<button class="del" data-dy-rm="${d.id}">删除</button></div><article class="dy-card" data-dy-open="${d.id}"><div class="dy-date"><b>${dt.getDate()}</b><small>${dt.getFullYear()}.${dt.getMonth()+1}</small></div><div class="dy-cb"><h3>${esc(d.title||'无标题')}</h3><p>${esc(dyPlain(d.dialogueOnly?storyOriginal(dyBodyOf(d)):dyBodyOf(d)))}</p></div></article></div>`}).join('');
  b.innerHTML=`<div class="dy-owners dy-it">${chips}</div>${head}${seg}${act?`<div class="dy-act dy-it" style="--i:2">${act}</div>`:''}${body}`;
  const ow=b.querySelector('.dy-owners');if(ow)ow.scrollLeft=sl;
  let sw=null;
@@ -10824,6 +10792,7 @@ function dyOpen(id,edit,draft){
   <div class="dv-line dy-it" style="--i:2" data-dv="line">${icon}<em>${esc(line)}</em></div>
   ${d.title?`<h2 class="dv-title dy-it${d.trTitle?' dv-fo':''}" style="--i:3"><span>${esc(d.title)}</span></h2>`:''}
   ${d.tr||d.trTitle?'<div class="dv-tip dy-it" style="--i:3">点一下文字，查看简体中文译文</div>':''}
+  ${d.dialogueOnly?ofTranslationButton(dyBodyOf(d),''):''}
   <div class="dv-body${d.tr?' dv-fo':''}">${paras.map((p,i)=>`<p class="dy-it" style="--i:${i+4}">${d.dialogueOnly?storyDialogueHtml(p,dyMark):dyMark(p)}</p>`).join('')}</div>
   <hr class="dv-hr dy-it" style="--i:${paras.length+4}">
   ${d.comment?`<div class="dv-cm dy-it" style="--i:${paras.length+5}"><div class="dv-head dv-uh">${avt(me,'div','',cmInner)}<div class="dv-id"><div class="dv-nm"><b>${esc(S.me.name||'我')}</b>${badge}</div><div class="dv-sub" data-dv="cm">${esc(c.cmLine)}</div></div></div><p class="dv-ct" data-dv="cmt">${esc(d.comment)}</p></div>`:''}
@@ -10920,7 +10889,7 @@ async function ppAiPick(o){
   const cfg=rolePhoneConfig();if(!cfg.key)throw new Error('请先在设置里填写 API Key');
   const x=dyCtx(p,o,12),tx=m=>m?String(m.content||m.thought||'').replace(/\s+/g,' ').slice(0,60):'';
   const lines=list.map((c,k)=>(k+1)+'. '+(c.m.role==='user'?'对方发来的图片':'你生成的图')+'（'+hm(c.m.t)+'）；图片配文：'+(String(c.m.content||'').trim()||'无')+'；上一条消息：'+(tx(h[c.i-1])||'无')+'；下一条消息：'+(tx(h[c.i+1])||'无')).join('\n');
-  const raw=await ask([{role:'system',content:x.base+'\n\n【拍立得】每天你可以从今天聊天里的图片中挑一张，打印成今日拍立得，放进你和对方共同的相册。挑你最想留住的那张（最有纪念意义、最好看，或最能代表今天的），再写一句不超过20字的配文，口语、符合你的人设和语气，不要引号和署名。'},{role:'user',content:`现在是${x.now}。\n今天聊天的片段：\n${x.recent}\n\n今天聊天里的图片（共${list.length}张）：\n${lines}\n\n只输出严格 JSON，不要其他内容：{"pick":编号,"cap":"配文"}，编号只能是上面列出的数字。`}],null,null,cfg);
+  const raw=await ask([{role:'system',content:x.base+'\n\n【拍立得】每天你可以从今天聊天里的图片中挑一张，打印成今日拍立得，放进你和对方共同的相册。挑你最想留住的那张（最有纪念意义、最好看，或最能代表今天的），再直接用简体中文写一句不超过20字的配文，口语、符合你的人设和语气，不要引号和署名。'},{role:'user',content:`现在是${x.now}。\n今天聊天的片段：\n${x.recent}\n\n今天聊天里的图片（共${list.length}张）：\n${lines}\n\n只输出严格 JSON，不要其他内容：{"pick":编号,"cap":"配文"}，编号只能是上面列出的数字。`}],null,null,cfg);
   let j=null;try{const m=String(raw||'').match(/\{[\s\S]*\}/);if(m)j=JSON.parse(m[0])}catch(e){}
   const n=j&&Math.round(+j.pick);pick=list[(n>=1&&n<=list.length?n:list.length)-1];
   cap=String((j&&j.cap)||'').replace(/^["“「]+|["”」]+$/g,'').trim().slice(0,24)});
@@ -12126,12 +12095,12 @@ const I={
  logo:'<svg viewBox="0 0 28 20"><rect width="28" height="20" rx="5.6" fill="#f03"/><path d="M11.2 5.6v8.8L18.8 10z" fill="#fff"/></svg>',
  stack:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M6 3.5h12" stroke-linecap="round"/></svg>'
 };
-const MORE=[['電影與電視節目','mv'],['排行榜','tr'],['遊戲','gm'],['Podcast','pod'],['遊戲角落','gc'],['會員資格','mem']];
+const MORE=[['电影与电视节目','mv'],['排行榜','tr'],['游戏','gm'],['Podcast','pod'],['游戏角落','gc'],['会员资格','mem']];
 const BR=[['YouTube Premium','#f03','p'],['YouTube Music','#f03','m'],['YouTube Kids','#f03','k'],['YouTube Create','#f03','c']];
-const SUBS=[['home','首頁'],['subs','訂閱內容'],['music','音樂'],['live','直播中'],['more','更多內容']];
+const SUBS=[['home','首页'],['subs','订阅内容'],['music','音乐'],['live','直播中'],['more','更多内容']];
 
 const hash=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h};
-const cnt=(id,m)=>{const h=hash(id+m)%900;return h>600?(Math.floor(h/10)/10+'萬').replace('.0',''):String(h+12)};
+const cnt=(id,m)=>{const h=hash(id+m)%900;return h>600?(Math.floor(h/10)/10+'万').replace('.0',''):String(h+12)};
 const bg=v=>v.th?`background:#111 url("${v.th}") center/cover`:`background:var(--bg)`;
 const fmt=s=>{s=Math.round(s||0);if(!s)return '';const m=Math.floor(s/60),x=s%60;return m+':'+String(x).padStart(2,'0')};
 const allv=()=>{const d=yd();return [...d.mine,...d.feed,...d.shorts,...d.music,...d.live,...YT.tmp,...d.hist,...d.later,...d.liked]};
@@ -12146,37 +12115,37 @@ const chav=v=>{if(v.mine){const u=user();return u.avatar?`<img src="${u.avatar}"
 const chcol=v=>`background:hsl(${hash(v.ch)%360} 30% 38%);color:#fff`;
 
 /* ---------- 卡片 ---------- */
-const acts=v=>`<div class="yt-ac"><button data-a="like:${v.id}" aria-label="喜歡">${has('liked',v.id)?I.likeF:I.like}</button><button data-a="cmt:${v.id}" aria-label="留言">${I.cm}</button><button data-a="sv:${v.id}" aria-label="儲存">${has('later',v.id)?I.svF:I.sv}</button><button data-a="mo:${v.id}" aria-label="更多">${I.more}</button></div>`;
+const acts=v=>`<div class="yt-ac"><button data-a="like:${v.id}" aria-label="喜欢">${has('liked',v.id)?I.likeF:I.like}</button><button data-a="cmt:${v.id}" aria-label="留言">${I.cm}</button><button data-a="sv:${v.id}" aria-label="储存">${has('later',v.id)?I.svF:I.sv}</button><button data-a="mo:${v.id}" aria-label="更多">${I.more}</button></div>`;
 const card=v=>{
- if(v.k==='l')return `<article class="yt-cd yt-lv"><div class="yt-th" data-a="play:${v.id}" style="${bg(v)}">${v.th?'':`<em class="yt-tt">${E(v.t)}</em>`}<span class="yt-mu">${I.mute}</span><span class="yt-bd">${I.live}直播</span></div><div class="yt-mt yt-lm" data-a="play:${v.id}"><span class="yt-ring"><span class="yt-av" style="${chcol(v)}">${chav(v)}</span><i>直播</i></span><div class="yt-nm"><h3>${E(v.t)}</h3><small>${E(v.ch)}　▷${E(v.v)} 人正在觀看</small></div><button class="yt-ic" data-a="mo:${v.id}">${I.more}</button></div></article>`;
+ if(v.k==='l')return `<article class="yt-cd yt-lv"><div class="yt-th" data-a="play:${v.id}" style="${bg(v)}">${v.th?'':`<em class="yt-tt">${E(v.t)}</em>`}<span class="yt-mu">${I.mute}</span><span class="yt-bd">${I.live}直播</span></div><div class="yt-mt yt-lm" data-a="play:${v.id}"><span class="yt-ring"><span class="yt-av" style="${chcol(v)}">${chav(v)}</span><i>直播</i></span><div class="yt-nm"><h3>${E(v.t)}</h3><small>${E(v.ch)}　▷${E(v.v)} 人正在观看</small></div><button class="yt-ic" data-a="mo:${v.id}">${I.more}</button></div></article>`;
  return `<article class="yt-cd"><div class="yt-th" data-a="play:${v.id}" style="${bg(v)}">${v.th?'':`<em class="yt-tt">${E(v.t)}</em>`}${v.dur?`<b class="yt-du">${E(v.dur)}</b>`:''}</div><div class="yt-mt"><h3 data-a="play:${v.id}">${E(v.t)}</h3><div class="yt-r2"><span class="yt-av" data-a="play:${v.id}" style="${chcol(v)}">${chav(v)}</span><div class="yt-nm" data-a="play:${v.id}"><b>@${E(v.ch)}</b><small>▷${E(v.v)}　${E(v.ago)}</small></div>${acts(v)}</div></div></article>`};
 const empty=t=>`<div class="yt-em">${t}</div>`;
-const moreBtn=k=>`<button class="yt-lm2" data-a="load:${k}">${YT.busy?'載入中…':'載入更多'}</button>`;
+const moreBtn=k=>`<button class="yt-lm2" data-a="load:${k}">${YT.busy?'载入中…':'载入更多'}</button>`;
 
 function homeHTML(){
  const d=yd(),s=YT.sub;let body='';
  if(s==='home')body=[...d.mine.filter(v=>v.k==='v'),...d.feed].map(card).join('')+moreBtn('feed');
- else if(s==='subs'){const set=new Set(d.subs);const l=[...d.mine,...d.feed,...d.music,...d.shorts].filter(v=>v.k!=='l'&&(v.mine||set.has(v.ch)));const seen=new Set();body=l.filter(v=>!seen.has(v.id)&&seen.add(v.id)).map(card).join('')||empty('還沒有訂閱的頻道<br><small>在影片頁點「訂閱」，最新內容會出現在這裡</small>')}
+ else if(s==='subs'){const set=new Set(d.subs);const l=[...d.mine,...d.feed,...d.music,...d.shorts].filter(v=>v.k!=='l'&&(v.mine||set.has(v.ch)));const seen=new Set();body=l.filter(v=>!seen.has(v.id)&&seen.add(v.id)).map(card).join('')||empty('还没有订阅的频道<br><small>在影片页点「订阅」，最新内容会出现在这里</small>')}
  else if(s==='music')body=d.music.map(card).join('')+moreBtn('music');
  else if(s==='live')body=[...d.mine.filter(v=>v.k==='l'),...d.live].map(card).join('')+moreBtn('live');
  else body='<div class="yt-mm">'+MORE.map(r=>`<button class="yt-mr" data-a="mr:${r[0]}"><i>${I[r[1]]}</i><span>${r[0]}</span></button>`).join('')+'<hr>'+BR.map(r=>`<button class="yt-mr" data-a="br:${r[2]}"><i class="br"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4" fill="#f03"/><path d="M10 9v6l5-3z" fill="#fff"/></svg></i><span>${r[0]}</span></button>`).join('')+'</div>';
- return `<div class="yt-hd"><div class="yt-top"><button class="yt-lg" data-back aria-label="返回">${I.logo}<b>YouTube</b></button><span class="yt-sp"></span><button data-a="bell" aria-label="通知">${I.bell}</button><button data-a="search" aria-label="搜尋">${I.search}</button></div><div class="yt-tabs" id="yt-tabs">${SUBS.map(t=>`<button class="${YT.sub===t[0]?'on':''}" data-a="sub:${t[0]}">${t[1]}</button>`).join('')}</div></div><div class="yt-sc" id="yt-sc">${body}</div>`}
+ return `<div class="yt-hd"><div class="yt-top"><button class="yt-lg" data-back aria-label="返回">${I.logo}<b>YouTube</b></button><span class="yt-sp"></span><button data-a="bell" aria-label="通知">${I.bell}</button><button data-a="search" aria-label="搜寻">${I.search}</button></div><div class="yt-tabs" id="yt-tabs">${SUBS.map(t=>`<button class="${YT.sub===t[0]?'on':''}" data-a="sub:${t[0]}">${t[1]}</button>`).join('')}</div></div><div class="yt-sc" id="yt-sc">${body}</div>`}
 
 /* ---------- Shorts ---------- */
-const shortItem=v=>`<section class="yt-si" data-id="${v.id}"><div class="yt-bgm" style="${bg(v)}">${v.th?'':`<em class="yt-tt">${E(v.t)}</em>`}</div>${v.mine&&v.m==='video'?`<video class="yt-vd" data-m="${v.id}" playsinline loop muted></video>`:v.mine&&v.m==='image'?`<img class="yt-vd" data-m="${v.id}" alt="">`:''}<div class="yt-stp"><button data-a="search">${I.search}</button><button data-a="mo:${v.id}">${I.more}</button></div><div class="yt-rl"><button data-a="like:${v.id}">${has('liked',v.id)?I.likeF:I.like}<small>${cnt(v.id,'l')}</small></button><button data-a="share:${v.id}">${I.share}<small>分享</small></button><button data-a="cmt:${v.id}">${I.cm}<small>${(yd().cm[v.id]||[]).length||cnt(v.id,'c')}</small></button><button data-a="sv:${v.id}">${has('later',v.id)?I.svF:I.sv}<small>儲存</small></button><button data-a="rx:${v.id}">${I.remix}<small>Remix</small></button></div><div class="yt-bt"><div class="yt-r3"><span class="yt-av" style="${chcol(v)}">${chav(v)}</span><b>@${E(v.ch)}</b><button class="yt-sb${yd().subs.includes(v.ch)?' on':''}" data-a="subc:${v.ch}">${yd().subs.includes(v.ch)?'已訂閱':'訂閱'}</button></div><p>${E(v.cap||v.t)}</p></div><i class="yt-pg"><u></u></i></section>`;
+const shortItem=v=>`<section class="yt-si" data-id="${v.id}"><div class="yt-bgm" style="${bg(v)}">${v.th?'':`<em class="yt-tt">${E(v.t)}</em>`}</div>${v.mine&&v.m==='video'?`<video class="yt-vd" data-m="${v.id}" playsinline loop muted></video>`:v.mine&&v.m==='image'?`<img class="yt-vd" data-m="${v.id}" alt="">`:''}<div class="yt-stp"><button data-a="search">${I.search}</button><button data-a="mo:${v.id}">${I.more}</button></div><div class="yt-rl"><button data-a="like:${v.id}">${has('liked',v.id)?I.likeF:I.like}<small>${cnt(v.id,'l')}</small></button><button data-a="share:${v.id}">${I.share}<small>分享</small></button><button data-a="cmt:${v.id}">${I.cm}<small>${(yd().cm[v.id]||[]).length||cnt(v.id,'c')}</small></button><button data-a="sv:${v.id}">${has('later',v.id)?I.svF:I.sv}<small>储存</small></button><button data-a="rx:${v.id}">${I.remix}<small>Remix</small></button></div><div class="yt-bt"><div class="yt-r3"><span class="yt-av" style="${chcol(v)}">${chav(v)}</span><b>@${E(v.ch)}</b><button class="yt-sb${yd().subs.includes(v.ch)?' on':''}" data-a="subc:${v.ch}">${yd().subs.includes(v.ch)?'已订阅':'订阅'}</button></div><p>${E(v.cap||v.t)}</p></div><i class="yt-pg"><u></u></i></section>`;
 const shortList=()=>{const d=yd();return [...d.mine.filter(v=>v.k==='s'),...d.shorts]};
 function shortsHTML(){const l=shortList();return `<div class="yt-sh" id="yt-sh">${l.map(shortItem).join('')}</div>`}
 
 /* ---------- 我 ---------- */
 function meHTML(){
  const d=yd(),u=user(),nm=E(myName());
- const hv=d.hist.slice(0,8).map(v=>`<div class="yt-hc" data-a="play:${v.id}"><div class="yt-hth${v.k==='s'?' s':''}" style="${bg(find(v.id)||v)}">${(find(v.id)||v).th?'':`<em>${E(v.t)}</em>`}<span class="yt-hp"><u style="width:${20+hash(v.id)%70}%"></u></span></div><b>${E(v.t)}</b><small>${E(v.ch)}</small></div>`).join('')||'<div class="yt-hn">看過的影片會顯示在這裡</div>';
- return `<div class="yt-pf"><div class="yt-pt"><button class="yt-chip" data-a="acct">帳戶 ${I.down}</button><span class="yt-sp"></span><button data-a="bell">${I.bell}</button><button data-a="search">${I.search}</button><button data-a="gear">${I.gear}</button></div><div class="yt-pi"><span class="yt-pa">${u.avatar?`<img src="${u.avatar}" alt="">`:E((u.name||'我')[0])}</span><h2>${nm}</h2></div><div class="yt-pb"><button class="dk" data-a="chan">${d.chan?'我的頻道':'建立頻道'}</button><button data-a="prem">訂閱 Premium</button></div><h4 class="yt-h" data-a="histall">觀看記錄 ${I.chev}</h4><div class="yt-hs">${hv}</div><h4 class="yt-h">媒體庫</h4><div class="yt-lb"><button data-a="lib:later"><span class="yt-lc"><i>${I.clock}</i></span><div><b>Watch later</b><small>私人${d.later.length?'・'+d.later.length+' 部影片':''}</small></div>${I.more}</button><button data-a="lib:liked"><span class="yt-lc"><i>${I.like}</i></span><div><b>喜歡的影片</b><small>私人${d.liked.length?'・'+d.liked.length+' 部影片':''}</small></div>${I.more}</button>${d.mine.length?`<button data-a="lib:mine"><span class="yt-lc"><i>${I.up}</i></span><div><b>我的影片</b><small>${d.mine.length} 部影片</small></div>${I.more}</button>`:''}</div></div>`}
+ const hv=d.hist.slice(0,8).map(v=>`<div class="yt-hc" data-a="play:${v.id}"><div class="yt-hth${v.k==='s'?' s':''}" style="${bg(find(v.id)||v)}">${(find(v.id)||v).th?'':`<em>${E(v.t)}</em>`}<span class="yt-hp"><u style="width:${20+hash(v.id)%70}%"></u></span></div><b>${E(v.t)}</b><small>${E(v.ch)}</small></div>`).join('')||'<div class="yt-hn">看过的影片会显示在这里</div>';
+ return `<div class="yt-pf"><div class="yt-pt"><button class="yt-chip" data-a="acct">帐户 ${I.down}</button><span class="yt-sp"></span><button data-a="bell">${I.bell}</button><button data-a="search">${I.search}</button><button data-a="gear">${I.gear}</button></div><div class="yt-pi"><span class="yt-pa">${u.avatar?`<img src="${u.avatar}" alt="">`:E((u.name||'我')[0])}</span><h2>${nm}</h2></div><div class="yt-pb"><button class="dk" data-a="chan">${d.chan?'我的频道':'建立频道'}</button><button data-a="prem">订阅 Premium</button></div><h4 class="yt-h" data-a="histall">观看记录 ${I.chev}</h4><div class="yt-hs">${hv}</div><h4 class="yt-h">媒体库</h4><div class="yt-lb"><button data-a="lib:later"><span class="yt-lc"><i>${I.clock}</i></span><div><b>Watch later</b><small>私人${d.later.length?'・'+d.later.length+' 部影片':''}</small></div>${I.more}</button><button data-a="lib:liked"><span class="yt-lc"><i>${I.like}</i></span><div><b>喜欢的影片</b><small>私人${d.liked.length?'・'+d.liked.length+' 部影片':''}</small></div>${I.more}</button>${d.mine.length?`<button data-a="lib:mine"><span class="yt-lc"><i>${I.up}</i></span><div><b>我的影片</b><small>${d.mine.length} 部影片</small></div>${I.more}</button>`:''}</div></div>`}
 
 /* ---------- 导航 / 渲染 ---------- */
 function nav(){
  const u=user(),t=YT.tab;
- $('#yt-nav').innerHTML=`<button class="${t==='home'?'on':''}" data-a="nav:home" aria-label="首頁">${t==='home'?I.home:I.homeO}</button><button class="${t==='shorts'?'on':''}" data-a="nav:shorts" aria-label="Shorts">${I.sh}</button><button data-a="nav:plus" aria-label="建立">${I.plus}</button><button class="${t==='me'?'on':''}" data-a="nav:me" aria-label="我"><span class="yt-na">${u.avatar?`<img src="${u.avatar}" alt="">`:E((u.name||'我')[0])}</span></button>`}
+ $('#yt-nav').innerHTML=`<button class="${t==='home'?'on':''}" data-a="nav:home" aria-label="首页">${t==='home'?I.home:I.homeO}</button><button class="${t==='shorts'?'on':''}" data-a="nav:shorts" aria-label="Shorts">${I.sh}</button><button data-a="nav:plus" aria-label="建立">${I.plus}</button><button class="${t==='me'?'on':''}" data-a="nav:me" aria-label="我"><span class="yt-na">${u.avatar?`<img src="${u.avatar}" alt="">`:E((u.name||'我')[0])}</span></button>`}
 function post(){
  const sh=$('#yt-sh');
  if(sh){
@@ -12197,14 +12166,14 @@ function render(){
 function keepScroll(fn){const sc=$('#yt-sc'),y=sc?sc.scrollTop:0;fn();const n=$('#yt-sc');if(n)n.scrollTop=y}
 
 /* ---------- AI 生成内容 ---------- */
-const KD={feed:['v','影片推薦（各種領域：生活、科技、美食、故事、旅行、科普…）'],music:['v','音樂類影片（MV、現場演出、歌單、純音樂）'],shorts:['s','短影片 Shorts（搞笑、治癒、動物、日常、小知識）'],live:['l','正在直播的直播間（v 填觀看人數，如 7528；dur 留空字串）']};
+const KD={feed:['v','影片推荐（各种领域：生活、科技、美食、故事、旅行、科普…）'],music:['v','音乐类影片（MV、现场演出、歌单、纯音乐）'],shorts:['s','短影片 Shorts（搞笑、治愈、动物、日常、小知识）'],live:['l','正在直播的直播间（v 填观看人数，如 7528；dur 留空字串）']};
 async function gen(kind,q,n){
- const cfg={base:(S.cfg.secondaryBase||'').trim()||S.cfg.base,key:(S.cfg.secondaryKey||'').trim()||S.cfg.key,model:(S.cfg.secondaryModel||'').trim()||S.cfg.model,temp:.9,stream:false};if(!cfg.key||!cfg.base){toast('先在設定裡填好 API（副 API 或主 API）');return null}
+ const cfg={base:(S.cfg.secondaryBase||'').trim()||S.cfg.base,key:(S.cfg.secondaryKey||'').trim()||S.cfg.key,model:(S.cfg.secondaryModel||'').trim()||S.cfg.model,temp:.9,stream:false};if(!cfg.key||!cfg.base){toast('先在设定里填好 API（副 API 或主 API）');return null}
  const k=KD[kind]||KD.feed,msgs=[{role:'system',content:'你在模擬 YouTube 的推薦內容。只輸出一個 JSON 數組，不要解釋，不要代碼塊。每項字段：t 简体中文标题；ch 頻道名（不帶 @）；v 觀看數（如 16萬、3.2萬、1,204）；ago（如 4 天前、1 個月前）；dur（如 11:48，短影片如 0:27）；cap 一句简体中文描述；hue 0-360 的整數；cm 為 6 到 8 條留言的數組（熱門排前），必須緊扣該影片的標題與內容，像真實的 YouTube 評論區：語氣和長度各不相同（玩梗吐槽、真情實感的共鳴、分享自己的經歷、提問、補充冷知識、搶沙發、一句話短評、幾十字的長評），用戶名風格各異（如 tuoma四、王位-v7j、Kiki_0319、阿宅日常，有的帶數字或英文後綴），偶爾用 emoji 或網路用語，可繁簡混用；lk 點贊數呈長尾分佈（個別上萬，多數幾十到幾百，也有個位數）；ago 各不相同（幾小時前到 2 年前）；其中 2 到 3 條帶 rp（1 到 3 條回覆，要真的接話、有來有往，可以 @ 對方）。每條 {n,t,lk,ago,rp}。标题要有真实平台的味道，风格多样；不要使用真實存在的知名人物姓名或品牌名稱。'},{role:'user',content:'生成 '+(n||6)+' 條'+k[1]+(q?'，主題／關鍵詞：'+q:'')+'。已有標題（不要重複）：'+yd()[kind==='music'?'music':kind==='live'?'live':kind==='shorts'?'shorts':'feed'].slice(0,12).map(x=>x.t).join('｜')}];
- let txt;try{txt=await ask(msgs,null,{},cfg)}catch(e){toast('生成失敗：'+(e.message||e));return null}
- const m=String(txt).match(/\[[\s\S]*\]/);if(!m){toast('生成失敗：格式不對，再試一次');return null}
- let arr;try{arr=JSON.parse(m[0])}catch(e){toast('生成失敗：格式不對，再試一次');return null}
- return arr.filter(x=>x&&x.t).slice(0,12).map(x=>({id:uid(),k:k[0],t:String(x.t).slice(0,80),ch:String(x.ch||'頻道').slice(0,24),v:String(x.v||'1,024').slice(0,10),ago:String(x.ago||'1 天前').slice(0,12),dur:k[0]==='l'?'':String(x.dur||'').slice(0,9),cap:String(x.cap||'').slice(0,90),hue:(+x.hue||rnd(360))%360,cm:cmClean(x.cm)}))}
+ let txt;try{txt=await ask(msgs,null,{},cfg)}catch(e){toast('生成失败：'+(e.message||e));return null}
+ const m=String(txt).match(/\[[\s\S]*\]/);if(!m){toast('生成失败：格式不对，再试一次');return null}
+ let arr;try{arr=JSON.parse(m[0])}catch(e){toast('生成失败：格式不对，再试一次');return null}
+ return arr.filter(x=>x&&x.t).slice(0,12).map(x=>({id:uid(),k:k[0],t:String(x.t).slice(0,80),ch:String(x.ch||'频道').slice(0,24),v:String(x.v||'1,024').slice(0,10),ago:String(x.ago||'1 天前').slice(0,12),dur:k[0]==='l'?'':String(x.dur||'').slice(0,9),cap:String(x.cap||'').slice(0,90),hue:(+x.hue||rnd(360))%360,cm:cmClean(x.cm)}))}
 async function more(kind,quiet){
  if(YT.busy)return;YT.busy=true;if(!quiet)toast('正在更新…');
  const r=await gen(kind);YT.busy=false;if(!r||!r.length)return;
@@ -12228,60 +12197,60 @@ function openOv(html,cls){
 function closeOv(){const o=ov();if(YT.ovt){clearInterval(YT.ovt);YT.ovt=null}const prior=YT.ovStack?.pop();if(prior){o.replaceChildren(prior.children);o.className=prior.className;o.scrollTop=prior.scrollTop;return}o.classList.remove('on');o.innerHTML='';YT.tmp=YT.tmp.slice(0,60);if(YT.tab==='me'||YT.tab==='home')keepScroll(render)}
 
 const POOL=[{n:'路人小張',t:'這個太真實了，看完又忍不住看了一遍',lk:4742,rp:[{n:'阿宅日常',t:'我也是，一整個停不下來',lk:150},{n:'小花貓',t:'@阿宅日常 +1，笑死',lk:36}]},{n:'夜貓子_0412',t:'為什麼演算法總是在凌晨兩點推給我這種影片',lk:1203},{n:'Momo',t:'第一次看到這個頻道，直接訂閱了，剩下的慢慢補',lk:318},{n:'老王說',t:'講得很清楚，收藏了慢慢看。順帶一提，3分12秒那段我覺得還可以補充一下',lk:96,rp:[{n:'小林',t:'@老王說 補充什麼？求展開',lk:12},{n:'老王說',t:'@小林 大概就是前提條件不同結論會反過來，有空我寫在下面',lk:8}]},{n:'慢慢來比較快',t:'背景音樂是什麼？求歌名🙏',lk:77},{n:'Kiki_0319',t:'笑到鄰居來敲門了',lk:540},{n:'大雄不在家',t:'希望多更新一點這類內容！',lk:204},{n:'無名氏',t:'留言區比影片還好笑',lk:2031,rp:[{n:'台南小吃貨',t:'真的，我是來看留言的',lk:402}]},{n:'Ethan Lin',t:'Been watching this for the 3rd time. Still great.',lk:61},{n:'小雨天',t:'看到一半突然想起了很多以前的事情，有點難過又有點溫暖。謝謝你做這個影片。',lk:889},{n:'阿凱的日常',t:'搶沙發',lk:3},{n:'雲朵',t:'这个角度我之前真的没想到，涨知识了',lk:233},{n:'飛天小豬',t:'我朋友看完直接傳給全家人了😂',lk:156},{n:'W.',t:'片尾那一句是整支影片的點睛之筆，認真的',lk:512},{n:'奶茶不加糖',t:'有人跟我一樣是被標題騙進來的嗎',lk:1450,rp:[{n:'小宇',t:'@奶茶不加糖 手動舉手🙋',lk:98},{n:'Jojo',t:'被騙進來，但不虧',lk:75},{n:'奶茶不加糖',t:'@Jojo 對，意外地好看',lk:20}]},{n:'沒有名字的人',t:'二刷了，細節真的多',lk:48},{n:'阿豪',t:'請問可以出一集完整版嗎？這個長度根本不夠看',lk:307},{n:'三月兔',t:'看了這麼多年的 YouTube，這支真的算是年度最佳之一',lk:1760},{n:'mika_mika',t:'隔壁室友問我在笑什麼，我說不出來😭',lk:92},{n:'老李',t:'製作很用心，支持一下',lk:15}];
-const AGO=['9 個月前','2 天前','3 週前','1 年前','5 小時前','1 個月前','6 天前'];
+const AGO=['9 个月前','2 天前','3 周前','1 年前','5 小时前','1 个月前','6 天前'];
 function cmClean(a){if(!Array.isArray(a))return undefined;const c1=(c,top)=>{if(!c||!c.t)return null;const o={n:String(c.n||'路人').slice(0,20),t:String(c.t).slice(0,220),lk:Math.max(0,parseInt(c.lk)||rnd(500))};if(c.ago)o.ago=String(c.ago).slice(0,10);if(top&&Array.isArray(c.rp)){const r=c.rp.slice(0,4).map(x=>c1(x,false)).filter(Boolean);if(r.length)o.rp=r}return o};const r=a.slice(0,10).map(c=>c1(c,true)).filter(Boolean);return r.length?r:undefined}
 function cmBase(v){const h=hash(v.id);let l=Array.isArray(v.cm)&&v.cm.length?v.cm:[0,1,2,3,4,5].map(i=>POOL[(h+i*7)%POOL.length]);return l.map((c,i)=>Object.assign({},c,{key:'b'+i,ago:c.ago||AGO[(h+i)%AGO.length],rp:(c.rp||[]).map((r,j)=>Object.assign({},r,{key:'b'+i+'.'+j,ago:r.ago||AGO[(h+i+j+2)%AGO.length]}))}))}
-function cmAll(v){const u=(yd().cm[v.id]||[]).map((c,j)=>Object.assign({},c,{key:'u'+(c.id||j),me:1,ago:c.ago||'剛剛'}));return [...u,...cmBase(v)]}
-const ccount=v=>String(cnt(v.id,'c')).replace(/萬/,'萬')
+function cmAll(v){const u=(yd().cm[v.id]||[]).map((c,j)=>Object.assign({},c,{key:'u'+(c.id||j),me:1,ago:c.ago||'刚刚'}));return [...u,...cmBase(v)]}
+const ccount=v=>String(cnt(v.id,'c')).replace(/万/,'万')
 function chavMe(){const u=user();return u.avatar?`<img src="${u.avatar}" alt="">`:E((myName())[0])}
 const DIS=I.like.replace('<svg','<svg style="transform:scaleY(-1)"'),DISF=I.likeF.replace('<svg','<svg style="transform:scaleY(-1)"');
 function cmRow(v,c,sub){
  const d=yd(),st=d.cl[v.id+'|'+c.key],lk=(+c.lk||0)+(st==='l'?1:0);
- const rp=c.rp&&c.rp.length&&!sub?`<button class="yt-rpb" data-a="crt:${c.key}">${c.rp.length} 則回覆 ${YT.cs.open[c.key]?I.down.replace('<svg','<svg style="transform:rotate(180deg)"'):I.down}</button>${YT.cs.open[c.key]?c.rp.map(r=>cmRow(v,r,1)).join(''):''}`:'';
+ const rp=c.rp&&c.rp.length&&!sub?`<button class="yt-rpb" data-a="crt:${c.key}">${c.rp.length} 则回覆 ${YT.cs.open[c.key]?I.down.replace('<svg','<svg style="transform:rotate(180deg)"'):I.down}</button>${YT.cs.open[c.key]?c.rp.map(r=>cmRow(v,r,1)).join(''):''}`:'';
  return `<div class="yt-cc${sub?' sub':''}"><span class="yt-av" style="${c.me?'background:#555;color:#fff':'background:hsl('+(hash(c.n)%360)+' 30% 38%);color:#fff'}">${c.me?chavMe():E((c.n||'?')[0])}</span><div class="yt-cb"><div class="yt-cn"><span>@${E(c.n)}・${E(c.ago||'')}</span><button data-a="cmo:${v.id}|${c.key}">${I.more}</button></div><p>${E(c.t)}</p>${c.me?'':generatedTranslationButton(c.t)}<div class="yt-cact"><button class="${st==='l'?'on':''}" data-a="clk:${v.id}|${c.key}|l">${st==='l'?I.likeF:I.like}<span>${lk||''}</span></button><button class="${st==='d'?'on':''}" data-a="clk:${v.id}|${c.key}|d">${st==='d'?DISF:DIS}</button>${sub?'':`<button data-a="crp:${E(c.n)}">${I.cm}</button>`}</div>${rp}</div></div>`}
 function cmRefresh(){
  const cs=YT.cs;if(!cs)return;const v=find(cs.id);if(!v)return;
- const ch=$('#yt-chp');if(ch)ch.innerHTML=`<button class="${cs.sort==='hot'?'on':''}" data-a="cst:hot">熱門</button><button data-a="cth"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z"/></svg>主題</button><button class="${cs.sort==='new'?'on':''}" data-a="cst:new">最新</button>`;
+ const ch=$('#yt-chp');if(ch)ch.innerHTML=`<button class="${cs.sort==='hot'?'on':''}" data-a="cst:hot">热门</button><button data-a="cth"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z"/></svg>主题</button><button class="${cs.sort==='new'?'on':''}" data-a="cst:new">最新</button>`;
  const l=$('#yt-cl');if(!l)return;let a=cmAll(v);if(cs.sort==='hot')a=a.slice().sort((x,y)=>(y.lk||0)-(x.lk||0));else a=[...a.filter(x=>x.me),...a.filter(x=>!x.me)];
- l.innerHTML=a.map(c=>cmRow(v,c)).join('')||'<div class="yt-hn" style="padding:40px;text-align:center">還沒有留言</div>'}
+ l.innerHTML=a.map(c=>cmRow(v,c)).join('')||'<div class="yt-hn" style="padding:40px;text-align:center">还没有留言</div>'}
 function cmOpen(id){
  const v=find(id);if(!v)return;YT.cs={id,sort:'hot',open:{}};
- const o=sheet(`<i class="yt-grab"></i><div class="yt-cmh"><h3>留言</h3><button data-a="cmi" aria-label="資訊"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg></button><button data-a="cmx" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg></button></div><div class="yt-chp" id="yt-chp"></div><div class="yt-nt">務必遵守《YouTube 社群規範》，發布留言時請尊重他人。<b>瞭解詳情</b></div><div class="yt-cl" id="yt-cl"></div><div class="yt-cin"><input id="yt-ci" placeholder="留言…" autocomplete="off"><button data-a="csend:${id}">送出</button></div>`);
+ const o=sheet(`<i class="yt-grab"></i><div class="yt-cmh"><h3>留言</h3><button data-a="cmi" aria-label="资讯"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg></button><button data-a="cmx" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg></button></div><div class="yt-chp" id="yt-chp"></div><div class="yt-nt">务必遵守《YouTube 社群规范》，发布留言时请尊重他人。<b>了解详情</b></div><div class="yt-cl" id="yt-cl"></div><div class="yt-cin"><input id="yt-ci" placeholder="留言…" autocomplete="off"><button data-a="csend:${id}">送出</button></div>`);
  o.querySelector('.yt-shx').classList.add('cmx');cmRefresh()}
 function cmPreview(v){const a=cmAll(v).slice().sort((x,y)=>(y.lk||0)-(x.lk||0)),c=a[0];return `<button class="yt-cpv" data-a="cmt:${v.id}"><div class="yt-cph"><b>留言</b><span>${ccount(v)}</span></div>${c?`<div class="yt-cpr"><span class="yt-av" style="background:hsl(${hash(c.n)%360} 30% 38%);color:#fff">${E((c.n||'?')[0])}</span><p>${E(c.t)}</p></div>`:''}</button>`}
 function watch(id){
  const v=find(id);if(!v)return;hist(v);const d=yd(),sub=d.subs.includes(v.ch),live=v.k==='l';
  let player=`<div class="yt-pl" id="yt-pl" style="${bg(v)}">${v.th?'':`<em class="yt-tt">${E(v.t)}</em>`}${v.mine&&v.m==='video'?`<video id="yt-pv" data-m="${v.id}" controls playsinline></video>`:v.mine&&v.m==='image'?`<img data-m="${v.id}" class="yt-pimg" alt="">`:`<button class="yt-pp" data-a="pp">${I.play}</button>`}${live?`<span class="yt-bd">${I.live}直播</span>`:''}<i class="yt-pbar"><u id="yt-pu"></u></i></div>`;
- openOv(`<div class="yt-wh"><button class="yt-bk" data-a="ovx">‹</button><span class="yt-sp"></span><button data-a="mo:${v.id}">${I.more}</button></div>${player}<div class="yt-wb"><h2>${E(v.t)}</h2><small class="yt-ws">${live?'<span id="yt-vw">'+E(v.v)+'</span> 人正在觀看':'▷'+E(v.v)+'　'+E(v.ago)}</small><div class="yt-r3 w"><span class="yt-av" style="${chcol(v)}">${chav(v)}</span><b>@${E(v.ch)}</b><button class="yt-sb${sub?' on':''}" data-a="subw:${v.id}">${sub?'已訂閱':'訂閱'}</button></div><div class="yt-chips"><button data-a="likew:${v.id}">${has('liked',v.id)?I.likeF:I.like}<span>喜歡</span></button><button data-a="svw:${v.id}">${has('later',v.id)?I.svF:I.sv}<span>稍後觀看</span></button><button data-a="share:${v.id}">${I.share}<span>分享</span></button>${v.mine?`<button data-a="del:${v.id}">${I.more}<span>刪除</span></button>`:''}</div>${v.cap?`<div class="yt-ds">${E(v.cap)}</div>`:''}${live&&v.mine?`<button class="yt-end" data-a="endlive:${v.id}">結束直播</button>`:''}${cmPreview(v)}</div>`,'w');
+ openOv(`<div class="yt-wh"><button class="yt-bk" data-a="ovx">‹</button><span class="yt-sp"></span><button data-a="mo:${v.id}">${I.more}</button></div>${player}<div class="yt-wb"><h2>${E(v.t)}</h2><small class="yt-ws">${live?'<span id="yt-vw">'+E(v.v)+'</span> 人正在观看':'▷'+E(v.v)+'　'+E(v.ago)}</small><div class="yt-r3 w"><span class="yt-av" style="${chcol(v)}">${chav(v)}</span><b>@${E(v.ch)}</b><button class="yt-sb${sub?' on':''}" data-a="subw:${v.id}">${sub?'已订阅':'订阅'}</button></div><div class="yt-chips"><button data-a="likew:${v.id}">${has('liked',v.id)?I.likeF:I.like}<span>喜欢</span></button><button data-a="svw:${v.id}">${has('later',v.id)?I.svF:I.sv}<span>稍后观看</span></button><button data-a="share:${v.id}">${I.share}<span>分享</span></button>${v.mine?`<button data-a="del:${v.id}">${I.more}<span>删除</span></button>`:''}</div>${v.cap?`<div class="yt-ds">${E(v.cap)}</div>`:''}${live&&v.mine?`<button class="yt-end" data-a="endlive:${v.id}">结束直播</button>`:''}${cmPreview(v)}</div>`,'w');
  const m=ov().querySelector('[data-m]');if(m)media(m.dataset.m).then(u=>{if(u)m.src=u});
  if(live){const e=()=>{const s=$('#yt-vw');if(!s){clearInterval(YT.ovt);return}const x=+String(v.v).replace(/[^\d]/g,'')||100;s.textContent=String(Math.max(1,x+rnd(9)-3)).replace(/\B(?=(\d{3})+$)/g,',')};clearInterval(YT.ovt);YT.ovt=setInterval(e,2500)}
 }
-function listOv(title,arr){YT.tmp=[...arr,...YT.tmp];openOv(`<div class="yt-wh"><button class="yt-bk" data-a="ovx">‹</button><b class="yt-wt">${E(title)}</b><span class="yt-sp"></span></div><div class="yt-sc2">${arr.length?arr.map(card).join(''):empty('這裡還沒有影片')}</div>`,'l')}
+function listOv(title,arr){YT.tmp=[...arr,...YT.tmp];openOv(`<div class="yt-wh"><button class="yt-bk" data-a="ovx">‹</button><b class="yt-wt">${E(title)}</b><span class="yt-sp"></span></div><div class="yt-sc2">${arr.length?arr.map(card).join(''):empty('这里还没有影片')}</div>`,'l')}
 function searchOv(){
- openOv(`<div class="yt-wh"><button class="yt-bk" data-a="ovx">‹</button><form class="yt-sf" id="yt-sf"><input id="yt-sq" type="search" placeholder="搜尋 YouTube" autocomplete="off" enterkeyhint="search"></form></div><div class="yt-sc2" id="yt-sr">${empty('輸入關鍵詞，按搜尋會生成相關影片')}</div>`,'l');
+ openOv(`<div class="yt-wh"><button class="yt-bk" data-a="ovx">‹</button><form class="yt-sf" id="yt-sf"><input id="yt-sq" type="search" placeholder="搜寻 YouTube" autocomplete="off" enterkeyhint="search"></form></div><div class="yt-sc2" id="yt-sr">${empty('输入关键词，按搜寻会生成相关影片')}</div>`,'l');
  setTimeout(()=>{const i=$('#yt-sq');if(i)i.focus()},60);
  $('#yt-sf').onsubmit=async e=>{e.preventDefault();const q=$('#yt-sq').value.trim();if(!q)return;$('#yt-sq').blur();const box=$('#yt-sr');
   const loc=allv().filter(v=>(v.t+v.ch+(v.cap||'')).includes(q));const seen=new Set();const l0=loc.filter(v=>!seen.has(v.id)&&seen.add(v.id)).slice(0,10);
-  box.innerHTML=l0.map(card).join('')+empty('正在搜尋…');const r=await gen('feed',q,6);if(!$('#yt-sr'))return;
-  if(r)YT.tmp=[...r,...YT.tmp];box.innerHTML=[...l0,...(r||[])].map(card).join('')||empty('沒有結果')}}
+  box.innerHTML=l0.map(card).join('')+empty('正在搜寻…');const r=await gen('feed',q,6);if(!$('#yt-sr'))return;
+  if(r)YT.tmp=[...r,...YT.tmp];box.innerHTML=[...l0,...(r||[])].map(card).join('')||empty('没有结果')}}
 function sheet(html){const o=document.createElement('div');o.className='yt-mask';o.innerHTML=`<div class="yt-shx">${html}</div>`;o.onclick=e=>{if(e.target===o)o.remove()};$('#v-youtube').appendChild(o);return o}
 function createSheet(){
- const o=sheet(`<h3>建立</h3><button class="yt-cr" data-a="cr:cam"><i>${I.cam}</i>拍攝短影片</button><button class="yt-cr" data-a="cr:up"><i>${I.up}</i>上傳影片</button><button class="yt-cr" data-a="cr:live"><i>${I.live}</i>直播</button>`);return o}
+ const o=sheet(`<h3>建立</h3><button class="yt-cr" data-a="cr:cam"><i>${I.cam}</i>拍摄短影片</button><button class="yt-cr" data-a="cr:up"><i>${I.up}</i>上传影片</button><button class="yt-cr" data-a="cr:live"><i>${I.live}</i>直播</button>`);return o}
 function thumb(file){return new Promise(res=>{const u=URL.createObjectURL(file),done=o=>{URL.revokeObjectURL(u);res(o)};
  const cv=(el,w,h,dur)=>{try{const k=Math.min(1,480/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext('2d').drawImage(el,0,0,c.width,c.height);return {th:c.toDataURL('image/jpeg',.62),dur,vert:h>w}}catch(e){return {th:'',dur,vert:h>w}}};
  if(/^image\//.test(file.type)){const im=new Image();im.onload=()=>done(cv(im,im.naturalWidth,im.naturalHeight,0));im.onerror=()=>done({th:'',dur:0,vert:false});im.src=u}
  else{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='metadata';v.onloadeddata=()=>{try{v.currentTime=Math.min(.4,(v.duration||1)/2)}catch(e){done({th:'',dur:v.duration||0,vert:false})}};v.onseeked=()=>done(cv(v,v.videoWidth||16,v.videoHeight||9,v.duration));v.onerror=()=>done({th:'',dur:0,vert:false});v.src=u}})}
 async function addFile(file,cam){
- if(!file)return;if(file.size>200*1048576){toast('檔案太大（超過 200MB）');return}
- toast('處理中…');const m=await thumb(file);
- const t=await sgPrompt(cam?'短影片標題':'影片標題',(file.name||'').replace(/\.[^.]+$/,'').slice(0,40),'');if(t===null)return;
- const d=yd(),id=uid();try{await ytPut(id,file)}catch(e){toast('儲存失敗：'+(e.message||e));return}
+ if(!file)return;if(file.size>200*1048576){toast('档案太大（超过 200MB）');return}
+ toast('处理中…');const m=await thumb(file);
+ const t=await sgPrompt(cam?'短影片标题':'影片标题',(file.name||'').replace(/\.[^.]+$/,'').slice(0,40),'');if(t===null)return;
+ const d=yd(),id=uid();try{await ytPut(id,file)}catch(e){toast('储存失败：'+(e.message||e));return}
  const isS=cam||m.vert||(/^video\//.test(file.type)&&m.dur<=60&&m.vert);
- d.mine.unshift({id,k:isS?'s':'v',t:(t.trim()||'未命名').slice(0,60),ch:myName(),v:'0',ago:'剛剛',dur:fmt(m.dur),cap:'',hue:rnd(360),th:m.th,mine:1,m:/^video\//.test(file.type)?'video':'image'});
- save();toast('已發佈');YT.tab=isS?'shorts':'home';YT.sub='home';render()}
+ d.mine.unshift({id,k:isS?'s':'v',t:(t.trim()||'未命名').slice(0,60),ch:myName(),v:'0',ago:'刚刚',dur:fmt(m.dur),cap:'',hue:rnd(360),th:m.th,mine:1,m:/^video\//.test(file.type)?'video':'image'});
+ save();toast('已发布');YT.tab=isS?'shorts':'home';YT.sub='home';render()}
 function pick(cam){const f=$('#yt-file');f.value='';f.accept=cam?'video/*':'video/*,image/*';if(cam)f.setAttribute('capture','environment');else f.removeAttribute('capture');f.onchange=()=>addFile(f.files[0],cam);f.click()}
 async function goLive(){
- const t=await sgPrompt('直播標題','','');if(t===null)return;const d=yd();
+ const t=await sgPrompt('直播标题','','');if(t===null)return;const d=yd();
  const v={id:uid(),k:'l',t:(t.trim()||'我的直播').slice(0,60),ch:myName(),v:String(20+rnd(80)),ago:'',dur:'',cap:'',hue:rnd(360),mine:1};
  d.mine.unshift(v);save();YT.tab='home';YT.sub='live';render();watch(v.id)}
 
@@ -12291,63 +12260,63 @@ const I2={ban:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 function ymenu(items,title){const o=sheet('<i class="yt-grab"></i>'+(title?'<h3>'+E(title)+'</h3>':'')+items.map((x,i)=>`<button class="yt-mi${x.red?' red':''}" data-i="${i}"><span>${x.ic}</span>${E(x.label)}${x.on?'<svg class="yt-ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>':''}</button>`).join(''));o.querySelectorAll('[data-i]').forEach(b=>b.onclick=e=>{e.stopPropagation();o.remove();items[+b.dataset.i].run()});return o}
 const ytCard=v=>{const o={id:v.id,k:v.k,t:v.t,ch:v.ch,v:v.v,ago:v.ago,dur:v.dur,cap:v.cap,hue:v.hue};if(v.th&&v.th.length<60000)o.th=v.th;return o};
 function shareChat(v){
- const ps=(S.personas||[]).filter(p=>!p.blocked&&p.boundUser===S.activeUserProfile);if(!ps.length)return toast('這個用戶還沒有綁定的角色');
+ const ps=(S.personas||[]).filter(p=>!p.blocked&&p.boundUser===S.activeUserProfile);if(!ps.length)return toast('这个用户还没有绑定的角色');
  const d=yd(),url='https://www.youtube.com/'+(v.k==='s'?'shorts/':'watch?v=')+v.id;
- const o=sheet(`<i class="yt-grab"></i><div class="yt-sh2"><h3>分享</h3><span class="yt-swl">分享後前往聊天</span><button type="button" class="yt-sw${d.goChat?' on':''}" id="yt-sw" aria-label="分享後前往聊天"><u></u></button></div><div class="yt-ppl">${ps.map(p=>`<button type="button" data-p="${p.id}"><span class="yt-pa2">${av(p)}</span><small>${E(p.name)}</small></button>`).join('')}</div><hr class="yt-hr"><button type="button" class="yt-mi big" data-cp><span class="yt-cic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="12" rx="1.6"/><path d="M15.5 5.5V4.6a1.1 1.1 0 0 0-1.1-1.1H5.6a1.1 1.1 0 0 0-1.1 1.1v10.8a1.1 1.1 0 0 0 1.1 1.1h.9"/></svg></span>複製連結</button>`);
+ const o=sheet(`<i class="yt-grab"></i><div class="yt-sh2"><h3>分享</h3><span class="yt-swl">分享后前往聊天</span><button type="button" class="yt-sw${d.goChat?' on':''}" id="yt-sw" aria-label="分享后前往聊天"><u></u></button></div><div class="yt-ppl">${ps.map(p=>`<button type="button" data-p="${p.id}"><span class="yt-pa2">${av(p)}</span><small>${E(p.name)}</small></button>`).join('')}</div><hr class="yt-hr"><button type="button" class="yt-mi big" data-cp><span class="yt-cic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="12" rx="1.6"/><path d="M15.5 5.5V4.6a1.1 1.1 0 0 0-1.1-1.1H5.6a1.1 1.1 0 0 0-1.1 1.1v10.8a1.1 1.1 0 0 0 1.1 1.1h.9"/></svg></span>复制连结</button>`);
  const sw=o.querySelector('#yt-sw');sw.onclick=e=>{e.stopPropagation();d.goChat=!d.goChat;sw.classList.toggle('on',d.goChat);save()};
- o.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{e.stopPropagation();const p=P(b.dataset.p);if(!p)return;(S.chats[p.id]=S.chats[p.id]||[]).push({role:'user',content:'[用户分享了一个YouTube'+(v.k==='s'?'短视频':v.k==='l'?'直播':'视频')+'：《'+v.t+'》—@'+v.ch+']',yt:ytCard(v),t:Date.now()});save();o.remove();if(d.goChat){cur=p.id;go('chat')}else toast('已分享給 '+p.name)});
- o.querySelector('[data-cp]').onclick=e=>{e.stopPropagation();const ok=()=>{o.remove();toast('已複製連結')};try{navigator.clipboard.writeText(url).then(ok,()=>{o.remove();toast(url,3000)})}catch(x){o.remove();toast(url,3000)}}}
+ o.querySelectorAll('[data-p]').forEach(b=>b.onclick=e=>{e.stopPropagation();const p=P(b.dataset.p);if(!p)return;(S.chats[p.id]=S.chats[p.id]||[]).push({role:'user',content:'[用户分享了一个YouTube'+(v.k==='s'?'短视频':v.k==='l'?'直播':'视频')+'：《'+v.t+'》—@'+v.ch+']',yt:ytCard(v),t:Date.now()});save();o.remove();if(d.goChat){cur=p.id;go('chat')}else toast('已分享给 '+p.name)});
+ o.querySelector('[data-cp]').onclick=e=>{e.stopPropagation();const ok=()=>{o.remove();toast('已复制连结')};try{navigator.clipboard.writeText(url).then(ok,()=>{o.remove();toast(url,3000)})}catch(x){o.remove();toast(url,3000)}}}
 window.ytMsgHTML=x=>{const th=x.th?`background:#111 url("${x.th}") center/cover`:'background:#fff';return `<div class="msc-card ytc"><div class="ytc-th" style="${th}">${x.th?'':`<em>${E(x.t)}</em>`}${x.dur?`<b>${E(x.dur)}</b>`:''}${x.k==='l'?'<b class="lv">直播</b>':''}</div><div class="ytc-b"><b>${E(x.t)}</b><small>@${E(x.ch)}</small></div><div class="msc-ft">${I.logo}<span>YouTube</span></div></div>`};
 window.ytOpen=x=>{go('youtube');YT.tmp.unshift(x);setTimeout(()=>watch(x.id),30)};
 
 function acct(){
  const us=S.userProfiles||[];if(!us.length)return;
- ymenu(us.map(u=>({ic:`<span class="yt-pav">${av(u)}</span>`,label:u.name||'未命名',on:u.id===S.activeUserProfile,run:()=>{if(u.id===S.activeUserProfile)return;switchUser(u.id);S.me={name:u.name||'',handle:u.handle||'',bio:u.bio||'',avatar:u.avatar||''};YT.tmp=[];saveNow();render();toast('已切換到 '+(u.name||'未命名'))}})),'切換帳戶')}
+ ymenu(us.map(u=>({ic:`<span class="yt-pav">${av(u)}</span>`,label:u.name||'未命名',on:u.id===S.activeUserProfile,run:()=>{if(u.id===S.activeUserProfile)return;switchUser(u.id);S.me={name:u.name||'',handle:u.handle||'',bio:u.bio||'',avatar:u.avatar||''};YT.tmp=[];saveNow();render();toast('已切换到 '+(u.name||'未命名'))}})),'切换帐户')}
 function ytSettings(){
  const d=yd(),ask=(m,f)=>{if(confirm(m)){f();save();render();toast('已完成',1200)}};
  ymenu([
-  {ic:I.clock,label:'清除觀看記錄',run:()=>ask('清除觀看記錄？',()=>{d.hist=[]})},
-  {ic:I.sv,label:'清除「稍後觀看」',run:()=>ask('清空「稍後觀看」？',()=>{d.later=[]})},
-  {ic:I.like,label:'清除「喜歡的影片」',run:()=>ask('清空「喜歡的影片」？',()=>{d.liked=[]})},
-  {ic:I.bell,label:'取消所有訂閱',run:()=>ask('取消所有頻道的訂閱？',()=>{d.subs=[]})},
-  {ic:I.home,label:'重置推薦內容',run:()=>ask('清除目前的推薦並恢復預設內容？（你上傳的影片不受影響）',()=>{d.feed=[];d.shorts=[];d.music=[];d.live=[]})},
-  {ic:I2.trash,label:'刪除我上傳的所有影片',red:1,run:()=>ask('刪除你上傳的所有影片？此操作無法復原',()=>{d.mine.forEach(v=>ytDel(v.id));d.mine=[];['hist','later','liked'].forEach(k=>d[k]=d[k].filter(v=>!v.mine))})}
- ],'YouTube 設定')}
+  {ic:I.clock,label:'清除观看记录',run:()=>ask('清除观看记录？',()=>{d.hist=[]})},
+  {ic:I.sv,label:'清除「稍后观看」',run:()=>ask('清空「稍后观看」？',()=>{d.later=[]})},
+  {ic:I.like,label:'清除「喜欢的影片」',run:()=>ask('清空「喜欢的影片」？',()=>{d.liked=[]})},
+  {ic:I.bell,label:'取消所有订阅',run:()=>ask('取消所有频道的订阅？',()=>{d.subs=[]})},
+  {ic:I.home,label:'重置推荐内容',run:()=>ask('清除目前的推荐并恢复预设内容？（你上传的影片不受影响）',()=>{d.feed=[];d.shorts=[];d.music=[];d.live=[]})},
+  {ic:I2.trash,label:'删除我上传的所有影片',red:1,run:()=>ask('删除你上传的所有影片？此操作无法复原',()=>{d.mine.forEach(v=>ytDel(v.id));d.mine=[];['hist','later','liked'].forEach(k=>d[k]=d[k].filter(v=>!v.mine))})}
+ ],'YouTube 设定')}
 const H={
  nav(x){if(x==='plus'){createSheet();return}if(YT.tab===x){if(x==='home'&&YT.sub==='home')more('feed');else if(x==='shorts')more('shorts');return}YT.tab=x;render()},
  sub(x){YT.sub=x;render()},
  load(x){more(x)},
- bell(){toast('沒有新通知')},prem(){toast('這是模擬頁面')},gear(){ytSettings()},acct(){acct()},
+ bell(){toast('没有新通知')},prem(){toast('这是模拟页面')},gear(){ytSettings()},acct(){acct()},
  search(){searchOv()},
  play(x){const v=find(x);if(v)watch(x)},
  ovx(){closeOv()},
  like(x,el){const v=find(x);if(!v)return;const on=tog('liked',v),sm=el.querySelector('small');el.classList.toggle('on',on);el.innerHTML=(on?I.likeF:I.like)+(sm?'<small>'+sm.textContent+'</small>':'')},
- sv(x,el){const v=find(x);if(!v)return;const on=tog('later',v);const sm=el.querySelector('small');el.innerHTML=(on?I.svF:I.sv)+(sm?'<small>儲存</small>':'');toast(on?'已加入「稍後觀看」':'已從「稍後觀看」移除',1400)},
- likew(x,el){const v=find(x);if(!v)return;const on=tog('liked',v);el.innerHTML=(on?I.likeF:I.like)+'<span>喜歡</span>'},
- svw(x,el){const v=find(x);if(!v)return;const on=tog('later',v);el.innerHTML=(on?I.svF:I.sv)+'<span>稍後觀看</span>';toast(on?'已加入「稍後觀看」':'已移除',1400)},
+ sv(x,el){const v=find(x);if(!v)return;const on=tog('later',v);const sm=el.querySelector('small');el.innerHTML=(on?I.svF:I.sv)+(sm?'<small>储存</small>':'');toast(on?'已加入「稍后观看」':'已从「稍后观看」移除',1400)},
+ likew(x,el){const v=find(x);if(!v)return;const on=tog('liked',v);el.innerHTML=(on?I.likeF:I.like)+'<span>喜欢</span>'},
+ svw(x,el){const v=find(x);if(!v)return;const on=tog('later',v);el.innerHTML=(on?I.svF:I.sv)+'<span>稍后观看</span>';toast(on?'已加入「稍后观看」':'已移除',1400)},
  cmt(x){cmOpen(x)},
  cmx(){const m=document.querySelector('#v-youtube .yt-mask');if(m)m.remove()},
- cmi(){toast('留言由模擬內容生成')},
+ cmi(){toast('留言由模拟内容生成')},
  cst(x){YT.cs.sort=x;cmRefresh()},
- cth(){toast('主題分類僅為擺設')},
+ cth(){toast('主题分类仅为摆设')},
  crt(x){YT.cs.open[x]=!YT.cs.open[x];cmRefresh()},
  crp(x){const i=$('#yt-ci');if(i){i.value='@'+x+' ';i.focus()}},
- cmo(x,el){const [id,key]=x.split('|');ymenu([{ic:I2.ban,label:'檢舉',run:()=>toast('已檢舉',1200)}])},
+ cmo(x,el){const [id,key]=x.split('|');ymenu([{ic:I2.ban,label:'检举',run:()=>toast('已检举',1200)}])},
  clk(x){const [id,key,t]=x.split('|'),d=yd(),k=id+'|'+key;if(d.cl[k]===t)delete d.cl[k];else d.cl[k]=t;save();cmRefresh()},
- csend(x){const i=$('#yt-ci');if(!i||!i.value.trim())return;const d=yd();(d.cm[x]=d.cm[x]||[]).unshift({id:uid(),n:myName(),t:i.value.trim().slice(0,300),lk:0,ago:'剛剛'});i.value='';save();YT.cs.sort='new';cmRefresh();const l=$('#yt-cl');if(l)l.scrollTop=0},
+ csend(x){const i=$('#yt-ci');if(!i||!i.value.trim())return;const d=yd();(d.cm[x]=d.cm[x]||[]).unshift({id:uid(),n:myName(),t:i.value.trim().slice(0,300),lk:0,ago:'刚刚'});i.value='';save();YT.cs.sort='new';cmRefresh();const l=$('#yt-cl');if(l)l.scrollTop=0},
  share(x){const v=find(x);if(v)shareChat(v)},
- rx(){toast('Remix 僅為擺設')},
- mo(x){const v=find(x);if(!v)return;const d=yd(),it=[{ic:has('later',x)?I.svF:I.sv,label:has('later',x)?'從「稍後觀看」移除':'儲存到「稍後觀看」',run:()=>{tog('later',v);toast('已更新',1200);if(YT.tab==='me')render()}},{ic:I.share,label:'分享到聊天',run:()=>shareChat(v)}];if(!v.mine)it.push({ic:I2.ban,label:'不感興趣',run:()=>{['feed','shorts','music','live'].forEach(k=>d[k]=d[k].filter(y=>y.id!==x));save();closeOv();render()}});else it.push({ic:I2.trash,label:'刪除',red:1,run:()=>H.del(x)});ymenu(it)},
- del(x){if(!confirm('刪除這部影片？'))return;const d=yd();d.mine=d.mine.filter(v=>v.id!==x);['hist','later','liked'].forEach(k=>d[k]=d[k].filter(v=>v.id!==x));ytDel(x);save();closeOv();render()},
- endlive(x){const d=yd();d.mine=d.mine.filter(v=>v.id!==x);save();closeOv();render();toast('直播已結束')},
- subc(x,el){const d=yd(),i=d.subs.indexOf(x);if(i>=0)d.subs.splice(i,1);else d.subs.push(x);save();$('#v-youtube').querySelectorAll('.yt-sb').forEach(b=>{if(b.dataset.a==='subc:'+x){b.classList.toggle('on',i<0);b.textContent=i<0?'已訂閱':'訂閱'}})},
- subw(x,el){const v=find(x);if(!v)return;H.subc(v.ch,el);const on=yd().subs.includes(v.ch);el.classList.toggle('on',on);el.textContent=on?'已訂閱':'訂閱'},
+ rx(){toast('Remix 仅为摆设')},
+ mo(x){const v=find(x);if(!v)return;const d=yd(),it=[{ic:has('later',x)?I.svF:I.sv,label:has('later',x)?'从「稍后观看」移除':'储存到「稍后观看」',run:()=>{tog('later',v);toast('已更新',1200);if(YT.tab==='me')render()}},{ic:I.share,label:'分享到聊天',run:()=>shareChat(v)}];if(!v.mine)it.push({ic:I2.ban,label:'不感兴趣',run:()=>{['feed','shorts','music','live'].forEach(k=>d[k]=d[k].filter(y=>y.id!==x));save();closeOv();render()}});else it.push({ic:I2.trash,label:'删除',red:1,run:()=>H.del(x)});ymenu(it)},
+ del(x){if(!confirm('删除这部影片？'))return;const d=yd();d.mine=d.mine.filter(v=>v.id!==x);['hist','later','liked'].forEach(k=>d[k]=d[k].filter(v=>v.id!==x));ytDel(x);save();closeOv();render()},
+ endlive(x){const d=yd();d.mine=d.mine.filter(v=>v.id!==x);save();closeOv();render();toast('直播已结束')},
+ subc(x,el){const d=yd(),i=d.subs.indexOf(x);if(i>=0)d.subs.splice(i,1);else d.subs.push(x);save();$('#v-youtube').querySelectorAll('.yt-sb').forEach(b=>{if(b.dataset.a==='subc:'+x){b.classList.toggle('on',i<0);b.textContent=i<0?'已订阅':'订阅'}})},
+ subw(x,el){const v=find(x);if(!v)return;H.subc(v.ch,el);const on=yd().subs.includes(v.ch);el.classList.toggle('on',on);el.textContent=on?'已订阅':'订阅'},
  pp(x,el){const p=$('#yt-pl');if(!p)return;const on=p.classList.toggle('run');el.innerHTML=on?I.pause:I.play},
- mr(x){if(x==='電影與電視節目'||x==='排行榜'||x==='遊戲'||x==='Podcast'||x==='遊戲角落'){toast('正在生成…');gen('feed',x,6).then(r=>{if(r)listOv(x,r)})}else toast('這是模擬頁面')},
- br(x){if(x==='m'){YT.sub='music';render()}else toast('這是模擬頁面')},
- chan(){const d=yd();sgPrompt(d.chan?'頻道名稱':'建立頻道',d.chan||user().name||'','頻道名稱').then(v=>{if(v===null)return;v=v.trim();if(!v)return;d.chan=v.slice(0,24);save();render()})},
- histall(){listOv('觀看記錄',yd().hist)},
- lib(x){const d=yd();listOv(x==='later'?'Watch later':x==='liked'?'喜歡的影片':'我的影片',d[x])},
+ mr(x){if(x==='电影与电视节目'||x==='排行榜'||x==='游戏'||x==='Podcast'||x==='游戏角落'){toast('正在生成…');gen('feed',x,6).then(r=>{if(r)listOv(x,r)})}else toast('这是模拟页面')},
+ br(x){if(x==='m'){YT.sub='music';render()}else toast('这是模拟页面')},
+ chan(){const d=yd();sgPrompt(d.chan?'频道名称':'建立频道',d.chan||user().name||'','频道名称').then(v=>{if(v===null)return;v=v.trim();if(!v)return;d.chan=v.slice(0,24);save();render()})},
+ histall(){listOv('观看记录',yd().hist)},
+ lib(x){const d=yd();listOv(x==='later'?'Watch later':x==='liked'?'喜欢的影片':'我的影片',d[x])},
  cr(x){const m=$('.yt-mask');if(m)m.remove();if(x==='cam')pick(true);else if(x==='up')pick(false);else goLive()},
 };
 const V0=()=>$('#v-youtube');
