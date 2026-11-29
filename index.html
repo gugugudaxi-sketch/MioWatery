@@ -3426,11 +3426,30 @@ function usableTranslation(source,translation,target='简体中文'){
  const result=normalize(translation);
  return !!result&&normalize(source)!==result;
 }
-const ofForeign=p=>{const c=p&&CC(p.id);return !!(c&&c.trOn&&(c.trOut||[]).length)};
 const ofZh=t=>String(t||'').split('\n').map(l=>{const k=l.indexOf('|||');return k<0?l:(l.slice(k+3).trim()||l.slice(0,k).trim())}).join('\n');
 function ofFmt(t){t=String(t||'');let r='',i=0,m;const re=/「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"/g;while((m=re.exec(t))){r+=esc(t.slice(i,m.index))+'<u class="of-q">'+esc(m[0])+'</u>';i=m.index+m[0].length}return r+esc(t.slice(i))}
 function ofRich(text){const t=String(text||'');if(!/\|\|\|/.test(t))return ofFmt(t).replace(/\n/g,'<br>');const d=ofD(),show=!d||d.showTr!==false;return t.split('\n').filter(l=>l.trim()).map(l=>{const k=l.indexOf('|||');if(k<0)return'<div class="of-zh">'+ofFmt(l.trim())+'</div>';const o=l.slice(0,k).trim(),z=l.slice(k+3).trim();return z?'<div class="of-zh">'+ofFmt(o||z)+'</div>'+(show&&o?'<div class="of-or">'+ofFmt(z)+'</div>':''):'<div class="of-zh">'+ofFmt(o||z)+'</div>'}).join('')}
-function ofTrNote(p,fan){const c=CC(p.id),to=c.trTo||'简体中文';return '\n\n【外语与翻译格式】你（'+p.name+'）的设定语种是「'+c.trOut.join('、')+'」，'+(fan?'整篇番外':'对白和叙述')+'都用该语种写。按行（段落）输出，每一行写成：原文 ||| '+to+'译文。每一行都必须带译文，不能省略，译文要自然准确；||| 只用来分隔原文和译文，不要用在别处，也不要另外附加说明。'+(fan?'第一行标题也写成：标题原文 ||| 标题译文。':'')+cantoneseTranslationRule(to)}
+function roleDialogueLanguage(p){
+ const chat=p&&CC(p.id),languages=chat?.trOn?(chat.trOut||[]):[];
+ return '角色对白'+(languages.length?'使用角色设定的语种「'+languages.join('、')+'」':'使用符合角色人设的原有语言')+'；其他人物对白按各自身份选择语言。';
+}
+function storyLanguageRule(p,to='简体中文'){
+ return '\n\n【叙事与对白】标题、旁白、动作、神态、心理、环境和说明直接用简体中文；叙述单独成段。'+roleDialogueLanguage(p)+
+ '每句真正说出口的对白用引号单独占一行。只有该句与'+translationLanguageName(to)+'不同时，才在关闭引号后加 ||| 和该句的译文。'+(to==='简体中文'?'例如：\n他把伞往她那边移了移。\n“你唔使等我嘅。” ||| 你不用等我的。\n':'')+'已经是译文目标语言的对白直接写原句。只翻译对白，不生成整段或整篇译文。'+cantoneseTranslationRule(to);
+}
+function quotedDialogue(line){
+ const match=String(line).trim().match(/^(?:“([^”]+)”|「([^」]+)」|『([^』]+)』|"([^"]+)")$/);
+ return match?(match[1]||match[2]||match[3]||match[4]):'';
+}
+function storyDialogueHtml(line,format){
+ const [original,translation]=line.split('|||').map(part=>part.trim());
+ return translation&&quotedDialogue(original)
+  ?format(original)+'<span class="of-or" style="display:block">'+format(translation)+'</span>'
+  :format(line);
+}
+function storyOriginal(text){
+ return String(text||'').split('\n').map(line=>line.split('|||')[0].trimEnd()).join('\n');
+}
 function ofApplyCss(){let e=document.getElementById('ofcss');if(!e){e=document.createElement('style');e.id='ofcss';document.head.appendChild(e)}e.textContent=(S.off&&S.off.css)||''}
 function ofRender(){
   const root=$('#v-offline');if(!root)return;const o=ofS();
@@ -3444,15 +3463,15 @@ function ofRender(){
 }
 function ofBody(){const o=ofS(),p=P(o.char);if(!p||!ofD()){$('#of-body').innerHTML='<p class="of-empty">先点右上角的头像，选择一个角色</p>';return}o.tab==='fan'?ofFanView():ofMainView()}
 function ofNameHtml(me,p){const nm=esc(me?(S.me.name||'我'):(p.name||''));return me?`<span>${nm}</span><i class="of-na">${av(S.me)}</i>`:`<i class="of-na">${av(p)}</i><span>${nm}</span>`}
-function ofTranslationButton(text,pid,title=''){
- const lines=String(text||'').split('\n');
- const source=lines.map(line=>line.split('|||')[0].trim()).join('\n').trim();
+function ofTranslationButton(text,pid){
  const target=S.cc?.[pid]?.trTo||'简体中文';
- if(lines.every(line=>{
-  const [original,translation]=line.split('|||');
-  return !original.trim()||usableTranslation(original,translation,target);
- }))return '';
- return generatedTranslationButton([title,source].filter(Boolean).join('\n'),pid);
+ const missing=String(text||'').split('\n').flatMap(line=>{
+  const [original,translation]=line.split('|||'),dialogue=quotedDialogue(original);
+  if(!dialogue||usableTranslation(dialogue,translation,target))return [];
+  if(target==='简体中文'&&!hasCantoneseText(dialogue)&&!/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(dialogue)&&!/[A-Za-z]{2,}\s+[A-Za-z]{2,}/.test(dialogue))return [];
+  return [dialogue];
+ });
+ return generatedTranslationButton(missing.join('\n'),pid);
 }
 function ofMsgHtml(m,i){const me=m.role==='user',p=P(ofS().char)||{};return `<div class="of-m ${me?'me':'ta'}" data-i="${i}"><div class="of-n">${ofNameHtml(me,p)}</div><div class="of-b">${me?ofFmt(m.content||'').replace(/\n/g,'<br>'):ofRich(m.content)}${!me?ofTranslationButton(m.content,p.id):''}</div></div>`}
 function ofMainView(){
@@ -3470,7 +3489,7 @@ function ofSys(p){
   const online=(S.chats[p.id]||[]).slice(-14).map(m=>(m.t?'['+tsAI(m.t)+'] ':'')+(m.role==='user'?(S.me.name||'用户'):p.name)+'：'+qc(m)).join('\n');
   const dd=ofD();let sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...dd.msgs.slice(-6)],false,{noTr:true,wbIds:dd.wb||undefined})[0].content;
   sys+='\n\n【线下模式】\n'+prFill('off',p,dd);sys+='\n\n'+OFF_RULE;
-  if(ofForeign(p))sys+=ofTrNote(p,0);
+  sys+=storyLanguageRule(p,CC(p.id).trTo||'简体中文');
   if(online)sys+='\n\n【最近的线上聊天】线上和线下是同一条时间线，下面是线上刚发生的事，你都记得；线下场景自然承接这些（聊过的话题、约定、情绪），但本次线下剧情往哪走仍以线下对话为准，不要被线上的旧话题拖着走。\n'+online;
   return sys;
 }
@@ -3478,7 +3497,7 @@ async function ofGen(mode,note,idx){
   if(OF.busy)return toast('正在生成中，请稍等');
   const p=P(ofS().char),d=ofD();if(!p||!d)return;if(!S.cfg.key)return toast('请先在设置里填写 API Key');
   const profile=S.activeUserProfile;
-  const removed=[],sep=ofForeign(p)?'\n':'\n\n';let base='';
+  const removed=[],sep='\n\n';let base='';
   if(mode==='redo'){if(typeof idx==='number'&&idx>=0&&idx<d.msgs.length){d.msgs.splice(idx).reverse().forEach(m=>removed.push(m))}while(d.msgs.length&&d.msgs[d.msgs.length-1].role==='assistant')removed.push(d.msgs.pop())}
   if(mode==='cont'){const l=d.msgs[d.msgs.length-1];if(l&&l.role==='assistant')base=l.content;else mode='reply'}
   OF.busy=1;OF.kind='main';OF.stopped=0;OF.ctl=new AbortController();
@@ -3486,7 +3505,7 @@ async function ofGen(mode,note,idx){
   const shown=base?d.msgs.slice(0,-1):d.msgs,draw=t=>{const l=$('#of-list');if(!l)return;l.innerHTML=shown.map(ofMsgHtml).join('')+`<div class="of-m ta"><div class="of-n">${ofNameHtml(0,p)}</div><div class="of-b">${t?ofRich(t):'<span style="color:var(--sub)">…</span>'}</div></div>`;l.scrollTop=l.scrollHeight};
   OF.draw=draw;OF.lt=base;OF.dch=p.id;draw(base);
   try{
-    const hist=[];d.msgs.slice(-40).forEach(m=>{const l=hist[hist.length-1];if(l&&l.role===m.role)l.content+='\n'+m.content;else hist.push({role:m.role,content:m.content})});
+    const hist=[];d.msgs.slice(-40).forEach(m=>{const l=hist[hist.length-1];const content=m.role==='assistant'?storyOriginal(m.content):m.content;if(l&&l.role===m.role)l.content+='\n'+content;else hist.push({role:m.role,content})});
     if(!hist.length)hist.push({role:'user',content:'（线下场景开始，请你先开场。）'});
     else if(hist[0].role==='assistant')hist.unshift({role:'user',content:'（线下场景开始）'});
     if(hist[hist.length-1].role==='assistant')hist.push({role:'user',content:mode==='cont'?'（请紧接上文继续往下写，不要重复已有内容，不要总结，不要重新开头。）':'（请继续推进这一幕。）'});
@@ -3677,13 +3696,13 @@ function ofSettings(){
   const d=ofD(),p=P(ofS().char),w=$('#v-offline .of-wrap');if(!d||!p||!w)return;
   const ov=document.createElement('div');ov.className='of-ov';
   const sw=(id,on)=>`<span class="of-sw"><input type="checkbox" id="${id}" ${on?'checked':''}><i></i></span>`,wbTxt=()=>(d.wb?'已选 '+d.wb.length+' 个':'默认')+' ›';
-  const pov=d.pov||'3',fr=ofForeign(p);
+  const pov=d.pov||'3';
   ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">设置</button></h1></div><div class="of-fan">
     <div class="of-gh">叙述人称</div><div class="of-g"><div class="of-r"><div class="of-m3" id="of-pov">${[['1','第一人称'],['2','第二人称'],['3','第三人称']].map(([k,l])=>`<button data-k="${k}" class="${pov===k?'on':''}" type="button">${l}</button>`).join('')}</div></div></div>
     <div class="of-gh">每次回复字数（仅线下，番外不限制）</div><div class="of-g"><div class="of-r"><span>最少字数（0 = 不限）</span><input class="of-num" id="of-lmin" type="number" min="0" max="20000" value="${d.lenMin===undefined?150:d.lenMin}"></div><div class="of-r"><span>最多字数（0 = 不限）</span><input class="of-num" id="of-lmax" type="number" min="0" max="20000" value="${d.lenMax===undefined?400:d.lenMax}"></div></div>
     <div class="of-gh">记忆</div><div class="of-g"><label class="of-r"><span>自动总结记忆</span>${sw('of-sa',d.auto!==false)}</label><div class="of-r"><span>总结间隔（线下消息条数）</span><input class="of-num" id="of-ev" type="number" min="10" max="500" value="${d.every||30}"></div><div class="of-r of-tap" id="of-sumnow"><span>立即总结记忆</span><span class="v" id="of-sumv"></span></div><div class="of-r of-tap" id="of-memv"><span>查看 / 编辑记忆</span><span class="v" id="of-memc"></span></div></div>
     <div class="of-gh">世界书</div><div class="of-g"><div class="of-r of-tap" id="of-wbo"><span>生效的世界书</span><span class="v" id="of-wbv">${wbTxt()}</span></div></div>
-    ${fr?`<div class="of-gh">翻译</div><div class="of-g"><label class="of-r"><span>显示中文翻译</span>${sw('of-st',d.showTr!==false)}</label></div>`:''}
+    <div class="of-gh">翻译</div><div class="of-g"><label class="of-r"><span>显示对白译文</span>${sw('of-st',d.showTr!==false)}</label></div>
     <div class="of-gh">线下专属 CSS（与线上美化互不影响）</div><div class="of-g" style="padding:12px"><div class="of-chips" id="of-chips"></div><textarea class="of-css" id="of-css" spellcheck="false" placeholder="例如：.of-b{font-size:16px}">${esc((S.off&&S.off.css)||'')}</textarea><p class="of-hint">可用类名：.of-list .of-m .of-m.me .of-m.ta .of-n .of-na .of-b .of-q（对白下划线） .of-zh .of-or .of-bar .of-in .of-top .of-seg .of-pill .of-card</p><div class="of-ops"><button class="of-mini" id="of-cssa" type="button">保存并应用</button><button class="of-mini" id="of-cssn" type="button">另存为预设</button><button class="of-mini" id="of-cssd" type="button">删除预设</button><button class="of-mini" id="of-cssc" type="button">清空</button><button class="of-mini" id="of-cssi" type="button">导入</button><button class="of-mini" id="of-csse" type="button">导出</button></div></div></div>`;
   ov.querySelector('#of-ovx').onclick=()=>{ov.remove();ofRender()};
   ov.querySelectorAll('#of-pov [data-k]').forEach(b=>b.onclick=()=>{d.pov=b.dataset.k;save();ov.querySelectorAll('#of-pov [data-k]').forEach(x=>x.classList.toggle('on',x===b));toast('下一次生成起生效')});
@@ -3719,7 +3738,7 @@ function ofWbView(cb){
 }
 function ofFanView(){
   const d=ofD(),o=ofS(),sub=o.fanSub==='fav'?'fav':'gen',box=$('#of-body');
-  const card=(x,fav)=>`<div class="of-card" data-id="${x.id}"><h3>${esc(x.titleOr||x.title||'无题')}</h3>${x.titleOr&&x.title&&d.showTr!==false?`<small>${esc(x.title)}</small><br>`:''}<small>${x.createdAt?new Date(x.createdAt).toLocaleString('zh-CN',{hour12:false}):''}${x.theme?' · '+esc(x.theme):''}</small><div class="of-b">${ofRich(x.body)}</div>${ofTranslationButton(x.body,o.char,x.titleOr||x.title)}<div class="of-ops"><button class="of-mini" data-a="fav" type="button">${d.fav.some(f=>f.id===x.id)?'取消收藏':'收藏'}</button><button class="of-mini" data-a="copy" type="button">复制</button>${fav?'':'<button class="of-mini" data-a="redo" type="button">重回</button><button class="of-mini" data-a="del" type="button">删除</button>'}</div></div>`;
+  const card=(x,fav)=>`<div class="of-card" data-id="${x.id}"><h3>${esc(x.titleOr||x.title||'无题')}</h3>${x.titleOr&&x.title&&d.showTr!==false?`<small>${esc(x.title)}</small><br>`:''}<small>${x.createdAt?new Date(x.createdAt).toLocaleString('zh-CN',{hour12:false}):''}${x.theme?' · '+esc(x.theme):''}</small><div class="of-b">${ofRich(x.body)}</div>${ofTranslationButton(x.body,o.char)}<div class="of-ops"><button class="of-mini" data-a="fav" type="button">${d.fav.some(f=>f.id===x.id)?'取消收藏':'收藏'}</button><button class="of-mini" data-a="copy" type="button">复制</button>${fav?'':'<button class="of-mini" data-a="redo" type="button">重回</button><button class="of-mini" data-a="del" type="button">删除</button>'}</div></div>`;
   const favItem=x=>`<button class="of-fi" type="button" data-fid="${x.id}"><i class="of-fi-i"><b></b></i><span class="of-fi-t"><b>${esc(x.titleOr||x.title||'无题')}</b><small>${x.createdAt?new Date(x.createdAt).toLocaleDateString('zh-CN'):''}　·　${x.theme?esc(String(x.theme).slice(0,16)):'自由发挥'}　·　${ofZh(x.body).replace(/\s/g,'').length}字</small></span><span class="of-fi-c">›</span></button>`;
   const openFav=id=>{const x=d.fav.find(i=>i.id===id),w=$('#v-offline .of-wrap');if(!x||!w)return;const ov=document.createElement('div');ov.className='of-ov';
     ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">番外</button></h1></div><div class="of-fan">${card(x,1)}</div>`;
@@ -3754,7 +3773,7 @@ async function ofFanGen(theme,redoId,note){
   OF.busy=1;OF.kind='fan';OF.live='';OF.stopped=0;OF.ctl=new AbortController();const btn=$('#of-fgen'),live=$('#of-flive');if(btn)btn.textContent='终止';if(live){live.style.display='block';live.querySelector('.of-b').innerHTML='<span style="color:var(--sub)">…</span>'}
   try{
     const redoTip=redoId?'\n\n（重回要求：上一版已丢弃，请重新写一篇，不要沿用上一版的情节和措辞。'+(note?'上一版的问题与改进方向：'+note+'。':'')+'不要提及这条说明。）':'';
-    const sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...d.msgs.slice(-6)],false,{noTr:true,wbIds:d.wb||undefined})[0].content+(ofForeign(p)?ofTrNote(p,1):'')+'\n\n【番外创作】请用小说笔法写。'+ofPov(d)+'对白放进引号里（日语用「」，其他语言用“”），为你（'+p.name+'）和用户「'+(S.me.name||'用户')+'」写一篇番外（日常、平行世界、后日谈或某个未被写出的片段都可以），贴合人设和你们已有的关系与共同经历，可自然参考线上聊天和线下记忆，但不要照抄。第一行只写标题（不加书名号、引号、井号），空一行后是正文，正文 500-1000 字。不输出 JSON 和 Markdown，不替用户做过多决定。\n\n'+OFF_RULE;
+    const sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...d.msgs.slice(-6)],false,{noTr:true,wbIds:d.wb||undefined})[0].content+storyLanguageRule(p,CC(p.id).trTo||'简体中文')+'\n\n【番外创作】请用小说笔法写。'+ofPov(d)+'对白放进引号里（日语用「」，其他语言用“”），为你（'+p.name+'）和用户「'+(S.me.name||'用户')+'」写一篇番外（日常、平行世界、后日谈或某个未被写出的片段都可以），贴合人设和你们已有的关系与共同经历，可自然参考线上聊天和线下记忆，但不要照抄。第一行只写标题（不加书名号、引号、井号），空一行后是正文，正文 500-1000 字。不输出 JSON 和 Markdown，不替用户做过多决定。\n\n'+OFF_RULE;
     const out=ofScrub(String(await ask([{role:'system',content:sys},{role:'user',content:(theme?('番外主题：'+theme):'（请自由发挥，写一篇番外。）')+redoTip}],t=>{OF.live=t;const l=$('#of-flive .of-b');if(l)l.innerHTML=ofRich(t)},undefined,undefined,OF.ctl.signal)||'').trim());
     const lines=out.split('\n'),t0=(lines.shift()||'').replace(/^[#\s《「"“]+|[》」"”\s]+$/g,''),k0=t0.indexOf('|||'),titleOr=k0<0?'':t0.slice(0,k0).trim().slice(0,60),title=(k0<0?t0:(t0.slice(k0+3).trim()||t0.slice(0,k0).trim())).slice(0,60),body=lines.join('\n').trim();
     if(!body)throw new Error('模型没有返回正文');
@@ -4028,9 +4047,7 @@ let rolePhonePersonaId='',rolePhoneActiveApp='';
 function rolePhoneStore(id){S.rolePhones=S.rolePhones||{};S.rolePhones[id]=S.rolePhones[id]||{apps:{}};S.rolePhones[id].apps=S.rolePhones[id].apps||{};return S.rolePhones[id]}
 function rolePhoneConfig(){return {base:(S.cfg.secondaryBase||'').trim()||S.cfg.base,key:(S.cfg.secondaryKey||'').trim()||S.cfg.key,model:(S.cfg.secondaryModel||'').trim()||S.cfg.model,temp:.85,stream:false}}
 function rolePhoneLanguage(p){
- const cc=CC(p.id),languages=cc.trOn?(cc.trOut||[]):[];
- const source='按人设和当前场景选择角色及其他说话者的语言。'+(languages.length?'角色的聊天用语设置「'+languages.join('、')+'」仅供参考。':'');
- return source+' 对每个要译的字段单独判断，只有已经是简体字书面普通话的内容才可省略译文。粤语角色的原文保留粤语，各条译文放在指定字段。'+cantoneseTranslationRule();
+ return '标题、正文描述、说明、备注和心情直接写简体中文。'+roleDialogueLanguage(p)+'只有发给别人的消息、帖子和评论这类角色原话，才按该应用的格式为非简体书面普通话的原句配简体中文译文。品牌、网址和真实曲目保留原名。'+cantoneseTranslationRule();
 }
 function rolePhonePrompt(p){return `今天是${new Date().toLocaleDateString('zh-CN')}。你正在模拟角色「${p.name}」的私人手机内容。${rolePhoneLanguage(p)}${S.me.bio?`用户「${S.me.name||'用户'}」的人设：${S.me.bio}。请让手机内容里的关系与称呼符合这份人设。`:''}请完全依据角色设定、角色简介、聊天上下文来创作，内容要像真实个人手机里的碎片，具体、有生活感、前后一致，不要解释自己是AI，不要写成设定分析。\n角色简介：${p.bio||'无'}\n角色人设：${p.prompt||'无'}\n与用户最近的聊天：${(((S.chats||{})[p.id]||H(p.id)||[])).slice(-18).map(m=>(m.role==='user'?'用户':'角色')+'：'+(m.content||'[多媒体]')).join('\n').slice(-7000)||'暂无聊天记录'}\n请保持角色口吻与已知事实，不要凭空改写双方关系。`}
 const RPS_WIFI='<svg viewBox="0 0 16 12"><path d="M1 4.2a10 10 0 0 1 14 0M3.3 6.8a6.7 6.7 0 0 1 9.4 0M5.7 9.2a3.3 3.3 0 0 1 4.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="10.8" r="1.1" fill="currentColor"/></svg>';
@@ -4120,10 +4137,7 @@ function rolePhoneTranslationFields(app,data){
   const sourceKey=sourceKeys.find(k=>record[k]);
   if(!sourceKey||typeof record[sourceKey]!=='string')return;
   const source=record[sourceKey];
-  const legacy={
-   message:record.translation,notes:record.contentTr,phone:record.noteTr||record.tr,shop:record.reasonTr
-  }[app];
-  const current=record[key]||(key==='tr'||key==='relationTr'?legacy:'');
+  const current=record[key]||(app==='message'?record.translation:'');
   if(hasCantoneseText(source)&&!usableTranslation(source,current)){
    fields.push({record,key,sourceKey,source,previous:record[key]});
   }
@@ -4131,31 +4145,14 @@ function rolePhoneTranslationFields(app,data){
  const items=Array.isArray(data)?data:rows(data?.items);
  switch(app){
   case 'message': items.forEach(x=>add(x,'tr','text','content')); break;
-  case 'notes': items.forEach(x=>{add(x,'titleTr','title','name');add(x,'tr','content','text','description')}); break;
-  case 'phone': items.forEach(x=>add(x,'relationTr','relation','note')); break;
   case 'twitter':
-   add(data?.profile,'bioTr','bio');
    for(const post of [...rows(data?.tweets),...rows(data?.likes),...rows(data?.feed),...rows(data?.replies)]){
     add(post,'tr','text','content');
     add(post?.to,'tr','text','content');
     rows(post?.comments).forEach(x=>add(x,'tr','text','content'));
    }
    break;
-  case 'monologue':
-   rows(data?.measures).forEach(x=>add(x,'noteTr','note'));
-   [...rows(data?.hr),...rows(data?.bp)].forEach(x=>add(x,'reasonTr','reason'));
-   break;
-  case 'shop':
-   for(const item of [...rows(data?.orders),...rows(data?.cart)]){
-    add(item,'titleTr','title','name');add(item,'specTr','spec');add(item,'tr','reason');
-   }
-   break;
-  case 'safari':
-   [...rows(data?.bookmarks),...rows(data?.private),...rows(data?.history)].forEach(x=>add(x,'titleTr','title','query'));
-   break;
-  case 'music':
-   rows(data?.playlists).forEach(x=>{add(x,'nameTr','name','title');add(x,'moodTr','mood')});
-   break;
+
  }
  return fields;
 }
@@ -4378,7 +4375,7 @@ function rpTw(tw){
  const tabs=['Tweets','Tweets & replies','Media','Likes'];
  return `<div class="tw"><div class="tw-sc"><div class="tw-ban"><button class="tw-bn l" data-rp-home>${twSvg('bk')}</button><button class="tw-bn r tw-gen" data-tw-gen="all">${twSvg('dt')}</button></div><div class="tw-ph"><div class="tw-avb">${av(p)}</div><div class="tw-btns"><span class="tw-ic">${twSvg('ml')}</span><span class="tw-ic">${twSvg('bl')}</span><span class="tw-fl">Following</span></div></div><div class="tw-inf"><div class="tw-nm">${esc(p.name)}${pr.verified?TW_VF:''}</div><div class="tw-hn">@${esc(pr.handle)}<i>Follows you</i></div>${pr.bio?`<div class="tw-bio">${esc(pr.bio)}</div>`:''}${pr.bioTr?`<div class="tw-bio" style="margin-top:4px">${esc(pr.bioTr)}</div>`:''}<div class="tw-mt">${pr.location?`<span>${twSvg('lc')}${esc(pr.location)}</span>`:''}${pr.link?`<span>${twSvg('ln')}<u>${esc(pr.link)}</u></span>`:''}${pr.joined?`<span>${twSvg('cl')}${esc(pr.joined)}</span>`:''}</div><div class="tw-ct"><span><b>${twN(pr.following)}</b> Following</span><span><b>${twN(pr.followers)}</b> Followers</span></div></div><div class="tw-tabs">${tabs.map((t,i)=>`<button data-tw-sub="${i}"${i===sub?' class="on"':''}>${t}</button>`).join('')}</div>${list||'<div class="tw-e">还没有内容</div>'}</div><div class="tw-fab">${twSvg('cp')}</div>${nav}</div>`}
 /* ---- generation ---- */
-const TW_LANG_RULE='按实际语言给帖子、评论、回复和被引用的正文配简体中文译文 tr，个人简介的译文放 bioTr。lang 写实际使用的语言名称。路人的语言应符合角色所处的环境。';
+const TW_LANG_RULE='个人简介 bio 和图片描述 img 直接写简体中文。帖子、评论、回复和引用的原话，只有使用非简体书面普通话时才给该条配 tr。lang 写实际使用的语言名称。路人的语言应符合角色所处的环境。';
 const TW_MIX_RULE='内容比例：约 70% 日常向（生活、工作学习、吐槽、美食、天气、追星、梗、心情等），约 30% 成年向（成年人之间的暧昧、调情、荷尔蒙、深夜情绪、擦边玩笑、对欲望的直白吐槽等，点到为止，保持社交平台上常见的含蓄擦边程度，不写露骨的性行为描写，不涉及未成年人、胁迫或非自愿内容）；每一批至少要有 1 条成年向，并标 adult:true，其余 adult:false。';
 const TW_POST_RULE='每条帖子的字段：text（正文，像真实推特，长短不一，可带话题标签和 emoji）、tr（仅外语时）、img（可选；这条带图时，用一句话描述图片内容，它会显示成灰底文字占位，约三分之一的帖子带图，不带图就省略）、ago（发布距今多少分钟，整数）、adult（true/false）、comments（评论数组，每项 name、handle（不含@）、text、tr（仅外语时）、ago（必须比所属帖子的 ago 小））。角色本人的评论写成 self:true 且不写 name/handle，内容要符合角色性格和人设。';
 function twProfile(o,p){o=o&&typeof o==='object'?o:{};const h=String(o.handle||'').replace(/^@/,'').replace(/[^\w]/g,'');
@@ -4397,7 +4394,7 @@ async function rpTwGen(id,mode,quiet){
  try{
   const cfg=rolePhoneConfig(),base=Date.now();let next=has?Object.assign({},old):{};
   if(mode==='all'){
-   const sys=rolePhonePrompt(p)+'\n你要生成该角色的 Twitter 账号。'+TW_LANG_RULE+TW_MIX_RULE+TW_POST_RULE+'只输出严格 JSON 对象，不要 Markdown：{"lang":"","profile":{"handle":"","bio":"","bioTr":"","location":"","link":"","joined":"","following":0,"followers":0,"verified":false},"tweets":[],"replies":[],"likes":[]}。tweets：角色自己发的 6 条帖子，其中 1 条 pinned:true，ago 跨度从几小时到几个月，每条 comments 2-4 条（路人为主，角色自己偶尔回复一条 self:true）；replies：角色回复别人帖子的 4 条，每项 {"to":{"name","handle","text","tr"},"text","tr","ago"}；likes：角色点赞过的路人帖子 4 条，每条 comments 1-2 条。handle 要像真实账号（字母数字下划线）；link 可为空；joined 外语角色写如 Joined April 2019，中文角色写如 2019年4月加入；following/followers 为符合角色身份的整数；bioTr 仅外语时写。';
+   const sys=rolePhonePrompt(p)+'\n你要生成该角色的 Twitter 账号。'+TW_LANG_RULE+TW_MIX_RULE+TW_POST_RULE+'只输出严格 JSON 对象，不要 Markdown：{"lang":"","profile":{"handle":"","bio":"","location":"","link":"","joined":"","following":0,"followers":0,"verified":false},"tweets":[],"replies":[],"likes":[]}。tweets：角色自己发的 6 条帖子，其中 1 条 pinned:true，ago 跨度从几小时到几个月，每条 comments 2-4 条（路人为主，角色自己偶尔回复一条 self:true）；replies：角色回复别人帖子的 4 条，每项 {"to":{"name","handle","text","tr"},"text","tr","ago"}；likes：角色点赞过的路人帖子 4 条，每条 comments 1-2 条。handle 要像真实账号（字母数字下划线）；link 可为空；joined 外语角色写如 Joined April 2019，中文角色写如 2019年4月加入；following/followers 为符合角色身份的整数；bioTr 仅外语时写。';
    const a=rolePhoneParse(await ask([{role:'system',content:sys},{role:'user',content:'为 '+p.name+' 生成 Twitter 账号和个人主页内容。'}],null,{max_tokens:6000},cfg));
    if(!a||typeof a!=='object'||!a.profile)throw new Error('返回内容不是有效 JSON');
    const prof=twProfile(a.profile,p);
@@ -4470,12 +4467,12 @@ async function rpHlGen(id,quiet){
 const RPS_SHOP='<svg class="full" viewBox="0 0 100 100"><defs><linearGradient id="rpssh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8fe3"/><stop offset="1" stop-color="#9ccff6"/></linearGradient></defs><rect x="22" y="14" width="40" height="40" fill="#d9d9dc"/><text x="42" y="25" text-anchor="middle" font-size="9" font-weight="700" font-family="serif" fill="#222">News</text><path d="M26 30h32M26 35h32M26 40h32" stroke="#bdbdc2" stroke-width="1.4"/><rect x="8" y="36" width="30" height="46" fill="#f6c232"/><text x="12" y="46" font-size="7.5" font-weight="700" font-family="sans-serif" fill="#3a3a3a">ART</text><circle cx="23" cy="57" r="6" fill="#3aa0ee"/><rect x="12" y="66" width="11" height="11" fill="#ee4438"/><path d="M26 78l6-9 6 9z" fill="#fff" opacity=".85"/><rect x="32" y="27" width="31" height="55" fill="url(#rpssh)"/><text x="47.5" y="36" text-anchor="middle" font-size="7" font-weight="700" font-family="serif" fill="#1c2f86">TRAVEL</text><path d="M47.5 48c1.3 0 2.2 1 2.2 3v7l9 5v3l-9-3v6l3 2.5v2.5l-5.2-1.5-5.2 1.5v-2.5l3-2.5v-6l-9 3v-3l9-5v-7c0-2 .9-3 2.2-3z" fill="#fff"/><rect x="58" y="36" width="34" height="46" fill="#5cc043"/><text x="75" y="45" text-anchor="middle" font-size="6.6" font-weight="700" font-family="serif" fill="#fff">SPORTS</text><circle cx="75" cy="58" r="7.5" fill="#e6ee45"/><path d="M69.5 52.8c3 3 3 9.4 0 12.4M80.5 52.8c-3 3-3 9.4 0 12.4" fill="none" stroke="#fff" stroke-width="1.2"/><path d="M60 82l5-12h20l5 12M62.5 76h25M75 70v12" fill="none" stroke="#fff" stroke-width="1.2"/></svg>';
 RPS_IC.shop={l:'Shopping',g:'#fff',h:RPS_SHOP};
 ROLE_PHONE_APPS.push({id:'shop',name:'Shopping',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12H4z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',desc:'最近购买与购物车'});
-const SH_LANG_RULE='商品标题 title、规格 spec、购买或加购理由 reason 按人设的语言写，需要翻译时分别给 titleTr、specTr、tr。店铺名 shop 保留原名。';
-const HL_LANG_RULE='身体量测备注 note 需要翻译时加 noteTr，心率和血压备注 reason 需要翻译时加 reasonTr，身体量测的 name 使用简体中文。';
+const SH_LANG_RULE='商品标题 title、规格 spec、购买或加购理由 reason 直接写简体中文。店铺名 shop 保留原名。';
+const HL_LANG_RULE='身体量测的 name、备注 note、心率和血压的原因 reason 直接写简体中文。';
 const WX_LANG_RULE='每条消息的 text 按说话者实际使用的语言写，需要翻译时加 tr，逐条判断。';
-const PH_LANG_RULE='通话记录备注 relation 按人设的语言写，需要翻译时加 relationTr。';
-const MU_LANG_RULE='歌单名称 name 和心情描述 mood 按人设的语言写，需要翻译时加 nameTr 和 moodTr。歌名和歌手名保留原名。';
-const NT_LANG_RULE='备忘录标题和正文按人设的语言写，需要翻译时加 titleTr 和 tr，正文译文保持原有换行。';
+const PH_LANG_RULE='通话记录备注 relation 直接写简体中文。';
+const MU_LANG_RULE='歌单名称 name 和心情描述 mood 直接写简体中文。歌名和歌手名保留原名。';
+const NT_LANG_RULE='备忘录标题和正文直接写简体中文。';
 let rolePhoneShTab=0,rolePhoneShItem='',shScroll=0;
 const SH_CATS=['clothes','shoes','bag','snack','drink','wine','book','beauty','digital','home','flower','jewelry','toy','pet','sport','watch','gift','fruit'];
 const SH_BG={clothes:['#fff1f3','#ffd9df'],shoes:['#eaf4ff','#d0e4ff'],bag:['#fff2e8','#ffdcc7'],snack:['#fff7e6','#ffe8bf'],drink:['#f6efe9','#e8d8c9'],wine:['#f8ecf2','#ead0de'],book:['#edf2ff','#d7e1ff'],beauty:['#ffecf3','#ffd5e4'],digital:['#eff0ff','#dcdfff'],home:['#fff9e5','#ffedb8'],flower:['#fff0f7','#ffd9ea'],jewelry:['#eefaff','#d8f2ff'],toy:['#fff4e4','#ffe2bb'],pet:['#fff2e8','#ffdfc8'],sport:['#ebf9f0','#d0efdd'],watch:['#f0f2f7','#dfe4ee'],gift:['#fff1f1','#ffd8d8'],fruit:['#f0faea','#dbf3ce']};
@@ -4580,7 +4577,7 @@ async function rpShGen(id,quiet){
 RPS_IC.safari={l:'Safari',g:'#fff',h:RPS_SAFARI};
 ROLE_PHONE_APPS.push({id:'safari',name:'Safari',icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',desc:'收藏、私密浏览与浏览记录'});
 let rolePhoneSfTab=2;const rolePhoneSfCol=new Set();
-const SF_LANG_RULE='页面标题或搜索词 title 和网址关键词按人设的语言写，需要翻译时加 titleTr。';
+const SF_LANG_RULE='页面标题或搜索词 title 直接写简体中文，网址保留原样。';
 const SFI={
  bk:'<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M14 8.5C12 6.8 8.6 6.2 4.5 6.5v14c4.1-.3 7.5.3 9.5 2 2-1.7 5.4-2.3 9.5-2v-14c-4.1-.3-7.5.3-9.5 2Z"/><path d="M14 8.5v14"/></svg>',
  pv:'<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><circle cx="8.6" cy="16.2" r="4.3"/><circle cx="19.4" cy="16.2" r="4.3"/><path d="M12.9 15.4q1.1-1 2.2 0M4.3 15.6 6.2 9.4M23.7 15.6 21.8 9.4"/></svg>',
@@ -4633,7 +4630,7 @@ async function rpSfGen(id,quiet){
  if(!quiet&&old&&typeof old==='object'&&!Array.isArray(old)&&(Array.isArray(old.history)||Array.isArray(old.bookmarks))&&!confirm('重新生成会覆盖现有的 Safari 内容，继续吗？'))return;
  const el=$('#rp-body .sf');if(el)el.classList.add('busy');if(!quiet)toast('正在生成「Safari」，请稍等…',90000);
  try{
-  const sys=rolePhonePrompt(p)+'\n你要生成该角色手机里 Safari 浏览器的内容：收藏夹、私密浏览记录、普通浏览记录。内容要符合人设（年龄、职业、爱好、生活习惯、所在地区）和近期聊天，具体、真实、前后一致。'+SF_LANG_RULE+'网址写成像真实网址的样子（域名/路径，不带 https://），成年向内容请用虚构或泛化的域名，不要出现真实的成人网站。只输出严格 JSON 对象，不要 Markdown：{"bookmarks":[],"private":[],"history":[]}。bookmarks：收藏夹 8-12 条，每项 {"title","titleTr","url"}，是角色长期收藏的网页（工作资料、爱好、常用工具、喜欢的店、攻略等）。private：私密浏览 8-12 条，每项 {"kind":"search"或"page","title"（搜索词或页面标题）,"titleTr","url"（搜索写成 google.com/search?q=关键词 的样子）,"ago"（距今多少分钟，跨度几小时到几个月）}，内容是成年向的：成年人之间的暧昧与亲密、情趣好奇、亲密关系里的困惑、深夜情绪、不想让人看到的欲望相关搜索等，点到为止，保持含蓄擦边，不写露骨的性行为描写，不涉及未成年人、胁迫或非自愿内容，其中 2-3 条可以和用户有关。history：普通浏览记录 14-20 条，每项 {"title","titleTr","url","ago"（分钟，整数，由近到远，跨度从几十分钟到两周）}，像真实的浏览痕迹（搜索、新闻、购物、查资料、地图、视频、社交），其中 2-3 条与用户有关（查对方提过的东西、挑礼物、找约会的地方等）。';
+  const sys=rolePhonePrompt(p)+'\n你要生成该角色手机里 Safari 浏览器的内容：收藏夹、私密浏览记录、普通浏览记录。内容要符合人设（年龄、职业、爱好、生活习惯、所在地区）和近期聊天，具体、真实、前后一致。'+SF_LANG_RULE+'网址写成像真实网址的样子（域名/路径，不带 https://），成年向内容请用虚构或泛化的域名，不要出现真实的成人网站。只输出严格 JSON 对象，不要 Markdown：{"bookmarks":[],"private":[],"history":[]}。bookmarks：收藏夹 8-12 条，每项 {"title","url"}，是角色长期收藏的网页（工作资料、爱好、常用工具、喜欢的店、攻略等）。private：私密浏览 8-12 条，每项 {"kind":"search"或"page","title"（搜索词或页面标题）,"url"（搜索写成 google.com/search?q=关键词 的样子）,"ago"（距今多少分钟，跨度几小时到几个月）}，内容是成年向的：成年人之间的暧昧与亲密、情趣好奇、亲密关系里的困惑、深夜情绪、不想让人看到的欲望相关搜索等，点到为止，保持含蓄擦边，不写露骨的性行为描写，不涉及未成年人、胁迫或非自愿内容，其中 2-3 条可以和用户有关。history：普通浏览记录 14-20 条，每项 {"title","url","ago"（分钟，整数，由近到远，跨度从几十分钟到两周）}，像真实的浏览痕迹（搜索、新闻、购物、查资料、地图、视频、社交），其中 2-3 条与用户有关（查对方提过的东西、挑礼物、找约会的地方等）。';
   const d=rolePhoneParse(await ask([{role:'system',content:sys},{role:'user',content:'为 '+p.name+' 生成 Safari 数据。'}],null,{max_tokens:6000},rolePhoneConfig()));
   if(!d||typeof d!=='object'||(!Array.isArray(d.history)&&!Array.isArray(d.bookmarks)&&!Array.isArray(d.private)))throw new Error('返回内容不是有效 JSON');
   const n=sfNorm(d,Date.now());if(!n.history.length&&!n.bookmarks.length&&!n.private.length)throw new Error('内容为空');
@@ -5299,12 +5296,12 @@ function cpAnnV(){const L=cpD.ann.map(a=>({a,i:cpAnn(a)})).sort((x,y)=>x.i.sort-
  const rows=sec('在一起',fx)+sec('即将到来',up)+sec('已经过去',ps)||'<p class="cpmu2">还没有纪念日</p>';
  return cpPanel('纪念日',`<div class="cpw-tb"><button data-act="annnew">${cpI('plus')}新纪念日</button></div><div class="cpmain">${cpCpl()}${rows}</div>`,`<span>共 ${cpD.ann.length} 个</span>`)}
 function cpDayV(){const g={};cpD.days.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).forEach(d=>(g[d.date]=g[d.date]||[]).push(d));const p=cpPt()||{name:''},u=cpUser();
- const body=Object.keys(g).map(k=>`<div class="cpw-dh">${cpFmt(k)} ${cpWk(k)}</div><div class="cpw-dl">${g[k].map(d=>`<div class="cpw-bl ${d.by}" data-act="dayedit" data-id="${d.id}"><div class="cpw-bh"><i class="cpw-sq">${av(d.by==='u'?u:p)}</i><b>${esc(d.by==='u'?u.name:p.name)}</b><span>${cpTm(d.ts).split(' ')[1]}</span><em class="cpw-mood">${cpI(d.mood||'calm')}</em></div><p>${esc(d.t)}</p>${d.by==='c'?cpTrB(d):''}</div>`).join('')}</div>`).join('')||'<p class="cpmu2">还没有记录，写下今天的一件小事吧。</p>';
+ const body=Object.keys(g).map(k=>`<div class="cpw-dh">${cpFmt(k)} ${cpWk(k)}</div><div class="cpw-dl">${g[k].map(d=>`<div class="cpw-bl ${d.by}" data-act="dayedit" data-id="${d.id}"><div class="cpw-bh"><i class="cpw-sq">${av(d.by==='u'?u:p)}</i><b>${esc(d.by==='u'?u.name:p.name)}</b><span>${cpTm(d.ts).split(' ')[1]}</span><em class="cpw-mood">${cpI(d.mood||'calm')}</em></div><p>${esc(d.t)}</p>${d.by==='c'&&d.tr?cpTrB(d):''}</div>`).join('')}</div>`).join('')||'<p class="cpmu2">还没有记录，写下今天的一件小事吧。</p>';
  return cpPanel('你我之间',`<div class="cpw-tb"><button data-act="daynew">${cpI('pen')}记一笔</button><button data-act="daygen" ${cpN.busy==='day'?'disabled':''}>${cpI('heart')}${cpN.busy==='day'?'TA 在写…':'让 TA 写一条'}</button></div><div class="cpmain">${body}</div>`,`<span>共 ${cpD.days.length} 条</span>`)}
 function cpWishV(){const L=cpD.wishes.slice().sort((a,b)=>(a.done-b.done)||b.ts-a.ts),u=cpUser(),p=cpPt()||{name:''},dn=cpD.wishes.filter(w=>w.done).length;
  const sr=`<div class="cpw-sr"><div class="cpw-sf"><input id="cpf-w" placeholder="我们一起想做的事…" autocomplete="off"><button data-act="wishadd" aria-label="添加">${cpI('plus')}</button></div></div>`;
  const tb=`<div class="cpw-tb"><button data-act="wishgen" ${cpN.busy==='wish'?'disabled':''}>${cpI('wish')}${cpN.busy==='wish'?'TA 在想…':'让 TA 许一个愿'}</button></div>`;
- const rows=L.map(w=>`<div class="cpw-r ${w.done?'dn':''}"><button class="cpw-ck ${w.done?'on':''}" data-act="wishtog" data-id="${w.id}" aria-label="完成">${cpI('check')}</button><div class="cpw-t tx"><div><b>${esc(w.t)}</b></div>${w.by==='c'?cpTrB(w):''}<div>– ${w.done?'完成于 '+cpFmt(cpISO(new Date(w.dts||w.ts))):esc(w.by==='u'?u.name:p.name)+' 许的愿 · '+cpFmt(cpISO(new Date(w.ts)))}</div></div><div class="cpw-rt"><i class="cpw-sq">${av(w.by==='u'?u:p)}</i></div><button class="cpw-x" data-act="wishdel" data-id="${w.id}" aria-label="删除">${cpI('x')}</button></div>`).join('')||'<p class="cpmu2">还没有愿望，写下第一个吧。</p>';
+ const rows=L.map(w=>`<div class="cpw-r ${w.done?'dn':''}"><button class="cpw-ck ${w.done?'on':''}" data-act="wishtog" data-id="${w.id}" aria-label="完成">${cpI('check')}</button><div class="cpw-t tx"><div><b>${esc(w.t)}</b></div>${w.by==='c'&&w.tr?cpTrB(w):''}<div>– ${w.done?'完成于 '+cpFmt(cpISO(new Date(w.dts||w.ts))):esc(w.by==='u'?u.name:p.name)+' 许的愿 · '+cpFmt(cpISO(new Date(w.ts)))}</div></div><div class="cpw-rt"><i class="cpw-sq">${av(w.by==='u'?u:p)}</i></div><button class="cpw-x" data-act="wishdel" data-id="${w.id}" aria-label="删除">${cpI('x')}</button></div>`).join('')||'<p class="cpmu2">还没有愿望，写下第一个吧。</p>';
  return cpPanel(`愿望清单　${dn} / ${L.length} 已完成`,sr+tb+`<div class="cpmain">${rows}</div>`,`<span>共 ${L.length} 个</span>`)}
 function cpShell(){const u=cpUser(),p=cpPt()||{name:''},n=cpN.nav,unread=cpD.cards.filter(c=>cpF.inbox(c)&&cpUnread(c)).length;
  const it=([k,i,t])=>`<button class="cpw-ni ${n===k?'on':''}" data-act="nav" data-v="${k}">${cpI(i)}<span>${t}</span>${k==='inbox'&&unread?`<em>${unread}</em>`:''}</button>`;
@@ -5330,7 +5327,7 @@ function cpR(){const s=cpN.sub.at(-1),sc=[...cpr.querySelectorAll('.cpmain')].ma
 function cpRender(){cpLoad();cpN.sub=[];cpN.nav='inbox';cpN.q='';cpN.busy=null;cpN.menu=null;cpN.edit=null;cpN.key='';if(!cpD.partner||!cpPt())cpN.sub=[{k:'setup',first:1}];cpR()}
 const cpSys=(p,x)=>build(p,[])[0].content+'\n你和用户「'+cpUser().name+'」是恋人，正在你们的「情侣空间」里互动。\n请读取并遵循上文中的角色设定、传统记忆和自动总结记忆条目；生成内容时结合已有关系、共同经历、称呼偏好与最近聊天上下文，保持角色一致，不得无视记忆或凭空编造已发生的重大事实。'+x+'\n口语化，用你的口吻，不用 markdown，不加名字前缀。';
 const cpChat=()=>{const cc=CC(cpD.partner),msgs=S.chats[cpD.partner]||[];return msgs.slice(-20).map(m=>(m.role==='user'?'用户：':m.role==='assistant'?'角色：':'系统：')+String(m.content||'')).join('\n')};
-async function cpQ(){const p=cpPt(),prev=cpD.cards.slice(-5).map(c=>c.msgs[0].t).join('；');const raw=await cpGen(p,'以你自己的身份，在情绪树洞里给用户挂一张问题卡片：问题温柔、具体、能引出真心话。已有问题（不要重复）：'+(prev||'暂无'),'只写问题本身，一句话，不超过40字，不加引号。');const[o,tr]=cpSplit(raw),q=cpClean(o);return q&&q.length<=80?{q,tr:cpClean(tr)}:null}
+async function cpQ(){const p=cpPt(),prev=cpD.cards.slice(-5).map(c=>c.msgs[0].t).join('；');const raw=await cpGen(p,'以你自己的身份，在情绪树洞里给用户挂一张问题卡片：问题温柔、具体、能引出真心话。已有问题（不要重复）：'+(prev||'暂无'),'只写问题本身，一句话，不超过40字，不加引号。'+cpTrRule(p));const[o,tr]=cpSplit(raw),q=cpClean(o);return q&&q.length<=80?{q,tr:cpClean(tr)}:null}
 const cpPre=()=>{const used=cpD.cards.map(c=>c.msgs[0].t),a=CPPRE.filter(x=>!used.includes(x));const l=a.length?a:CPPRE;return l[rnd(l.length)]};
 function cpSlot(){const used=cpD.cards.filter(c=>!c.arch&&!c.trash).map(c=>c.slot),f=CPSL.findIndex((_,i)=>!used.includes(i));if(f>=0)return f;const o=cpD.cards.filter(c=>!c.arch&&!c.trash).sort((a,b)=>a.ts-b.ts)[0];o.arch=1;const s=o.slot;o.slot=-1;return s}
 function cpMk(kind,q,tr){const s=cpN.slot!=null&&!cpD.cards.some(c=>!c.arch&&!c.trash&&c.slot===cpN.slot)?cpN.slot:cpSlot();cpN.slot=null;const c={id:cpid(),kind,slot:s,ts:Date.now(),msgs:[{f:kind==='taq'?'c':'u',t:q,tr:tr||'',ts:Date.now()}]};if(kind==='taq')c.seen=Date.now();cpD.cards.push(c);cpSave();return c}
@@ -5340,12 +5337,12 @@ async function cpReply(c){if(cpN.busy)return;cpN.busy=c.id;cpR();const p=cpPt(),
  try{const context=cpChat();const r=await ask([{role:'system',content:cpSys(p,ins+cpTrRule(p)+'\n请优先遵循你已有的角色设定、传统记忆和自动总结记忆；结合最近聊天中已经发生的事情、双方的称呼与关系变化自然回应，不要假装不知道已有信息，也不要机械复述。')},{role:'user',content:'【情侣空间当前卡片对话】\n'+L+'\n\n【你与用户最近的聊天上下文】\n'+(context||'暂无可用的近期聊天记录') }]);const[o,tr]=cpSplit(String(r).trim());c.msgs.push({f:'c',t:o,tr,ts:Date.now()});c.seen=Date.now()}catch(e){toast('回复失败：'+e.message)}cpN.busy=null;cpSave();cpR()}
 async function cpDayGen(){if(cpN.busy)return;cpN.busy='day';cpR();const p=cpPt();
  const prior=cpD.days.filter(d=>d.by==='c').slice(-18).map((d,i)=>`${i+1}. ${d.t}`).join('\n');
- try{const r=await ask([{role:'system',content:cpSys(p,'你要为「你我之间」写一条有新意的恋人记忆点滴，60-100字。必须把角色设定、传统记忆、长期记忆、自动总结记忆条目、关系细节和共同经历当作主要素材来源。近期聊天只能在确实没有可用旧记忆时才补充，绝不能每次都复述当天聊天。\n\n【选材与去重规则】\n1. 写之前先在全部可用记忆中寻找具体、不同的事件或细节，再决定写什么；不要默认挑最显眼或最近出现的事件。\n2. 必须参考下方「最近已经写过的点滴」，动态提取其中重复的事件、场景、物件和核心意象，并优先避开；换一种说法重写同一件事也算重复。不要把某个角色的具体经历当成其他角色的记忆。\n3. 不要预设或全局禁止任何题材、地点、物件或意象。应只根据当前角色实际拥有的记忆和「最近已经写过的点滴」动态判断哪些内容近期重复；如果某类素材刚写过，就优先选择记忆中的其他事件或细节。只有当角色记忆确实支持该题材、且为避免重复没有更合适的素材时，才再次使用它。不同角色之间不得共享具体记忆、禁用词或题材偏好。\n4. 尽量轮换素材类型：相处习惯、某次出行、家里生活、吃饭、工作/学习、礼物、称呼、某个小物件、照顾彼此、一次误会后的和好、未来约定、角色成长等；只选择记忆实际支持的内容，不要为了轮换硬编重大经历。\n5. 若记忆中有多件事，优先挑从未写过或很久没写过的一件；若只有零散细节，可以自然扩写成普通生活片段，但不要伪称具体重大事件真实发生过。\n6. 角色用第一人称记录「我和你」之间的小事；不要写成对用户说教，不要复述聊天记录。\n仅输出JSON：{"mood":"smile|calm|sad|love|tired","text":"...","tr":"如果 text 需要翻译，这里写译成目标语种的译文；已是目标语种时留空"}'+' 译文目标：'+translationLanguageName(CC(p.id).trTo||'简体中文')+'。'+cantoneseTranslationRule(CC(p.id).trTo||'简体中文'))},{role:'user',content:'【近期聊天，仅作弱辅助背景；优先不要取材于此】\n'+cpChat()+'\n\n【最近已经写过的点滴，严禁重复这些事件或核心意象】\n'+(prior||'暂无已生成点滴')+'\n\n请在角色全部记忆中寻找一件不同的事或细节再写。'}]);let j=null;try{j=JSON.parse(String(r).match(/\{[\s\S]*\}/)[0])}catch(e){}
+ try{const r=await ask([{role:'system',content:cpSys(p,'你要为「你我之间」写一条有新意的恋人记忆点滴，60-100字。必须把角色设定、传统记忆、长期记忆、自动总结记忆条目、关系细节和共同经历当作主要素材来源。近期聊天只能在确实没有可用旧记忆时才补充，绝不能每次都复述当天聊天。\n\n【选材与去重规则】\n1. 写之前先在全部可用记忆中寻找具体、不同的事件或细节，再决定写什么；不要默认挑最显眼或最近出现的事件。\n2. 必须参考下方「最近已经写过的点滴」，动态提取其中重复的事件、场景、物件和核心意象，并优先避开；换一种说法重写同一件事也算重复。不要把某个角色的具体经历当成其他角色的记忆。\n3. 不要预设或全局禁止任何题材、地点、物件或意象。应只根据当前角色实际拥有的记忆和「最近已经写过的点滴」动态判断哪些内容近期重复；如果某类素材刚写过，就优先选择记忆中的其他事件或细节。只有当角色记忆确实支持该题材、且为避免重复没有更合适的素材时，才再次使用它。不同角色之间不得共享具体记忆、禁用词或题材偏好。\n4. 尽量轮换素材类型：相处习惯、某次出行、家里生活、吃饭、工作/学习、礼物、称呼、某个小物件、照顾彼此、一次误会后的和好、未来约定、角色成长等；只选择记忆实际支持的内容，不要为了轮换硬编重大经历。\n5. 若记忆中有多件事，优先挑从未写过或很久没写过的一件；若只有零散细节，可以自然扩写成普通生活片段，但不要伪称具体重大事件真实发生过。\n6. 角色用第一人称记录「我和你」之间的小事；不要写成对用户说教，不要复述聊天记录。\ntext 直接写简体中文。仅输出JSON：{"mood":"smile|calm|sad|love|tired","text":"..."}')},{role:'user',content:'【近期聊天，仅作弱辅助背景；优先不要取材于此】\n'+cpChat()+'\n\n【最近已经写过的点滴，严禁重复这些事件或核心意象】\n'+(prior||'暂无已生成点滴')+'\n\n请在角色全部记忆中寻找一件不同的事或细节再写。'}]);let j=null;try{j=JSON.parse(String(r).match(/\{[\s\S]*\}/)[0])}catch(e){}
   const t=(j&&j.text)||String(r).trim(),m=j&&CPMOODS.some(x=>x[0]===j.mood)?j.mood:'calm';cpD.days.push({id:cpid(),date:cpISO(new Date()),mood:m,t,tr:(j&&j.tr)||'',by:'c',ts:Date.now()});toast('TA 写了一条点滴')}catch(e){toast('生成失败：'+e.message)}cpN.busy=null;cpSave();cpR()}
-async function cpGen(p,task,fmt){const r=await ask([{role:'system',content:cpSys(p,'')},{role:'user',content:'【背景：你与用户最近的聊天，仅供参考，不要回复它】\n'+cpChat()+'\n\n【现在的任务，请只完成这一件事】\n'+task+'\n输出要求：'+fmt+cpTrRule(p)+'\n不要寒暄，不要接着聊天，不要解释，只输出结果本身。'}]);return String(r||'').trim()}
+async function cpGen(p,task,fmt){const r=await ask([{role:'system',content:cpSys(p,'')},{role:'user',content:'【背景：你与用户最近的聊天，仅供参考，不要回复它】\n'+cpChat()+'\n\n【现在的任务，请只完成这一件事】\n'+task+'\n输出要求：'+fmt+'\n不要寒暄，不要接着聊天，不要解释，只输出结果本身。'}]);return String(r||'').trim()}
 const cpClean=s=>String(s||'').replace(/^(愿望|願い|问题|質問|wish|question)\s*[:：]\s*/i,'').replace(/^["“「『]|["”」』]$/g,'').split('\n')[0].trim();
 async function cpWishGen(){if(cpN.busy)return;cpN.busy='wish';cpR();const p=cpPt(),prev=cpD.wishes.map(w=>w.t).slice(-20).join('；');
- try{const raw=await cpGen(p,'以你自己的身份，在「情侣空间·愿望清单」里许下一个你想和用户一起去完成的愿望：一件具体、可执行的事，符合你们的关系与共同经历。已有愿望（不要重复）：'+(prev||'暂无'),'只写愿望本身，一句话，不超过24字，不加引号和序号，不要用问句。');
+ try{const raw=await cpGen(p,'以你自己的身份，在「情侣空间·愿望清单」里许下一个你想和用户一起去完成的愿望：一件具体、可执行的事，符合你们的关系与共同经历。已有愿望（不要重复）：'+(prev||'暂无'),'只用简体中文写愿望本身，一句话，不超过24字，不加引号和序号，不要用问句。');
   const[o,tr]=cpSplit(raw),t=cpClean(o);
   if(t&&t.length<=40&&!/[?？]/.test(t)){cpD.wishes.push({id:cpid(),t,tr:cpClean(tr),by:'c',done:0,ts:Date.now()});toast('TA 许了一个愿')}else toast('这次没生成出像样的愿望，再试一次')}catch(e){toast('生成失败：'+e.message)}
  cpN.busy=null;cpSave();cpR()}
@@ -6363,7 +6360,7 @@ function fcxChatCtx(ch){
 }
 function fcxLang(ch){
   const cc=CC(ch.id);
-  if(cc.trOn&&(cc.trOut||[]).length)return`使用「${cc.trOut.join('、')}」写（这是该角色被设定的输出语种），translation 给出自然准确的简体中文译文`+cantoneseTranslationRule();
+  if(cc.trOn&&(cc.trOut||[]).length)return`使用「${cc.trOut.join('、')}」写；只有非简体书面普通话的原句才在 translation 给出简体中文译文`+cantoneseTranslationRule();
   return'使用角色按人设最自然的语言。原文已是简体字书面普通话时，translation 留空；其他语言在 translation 附简体中文译文。'+cantoneseTranslationRule()
 }
 async function fcxCharSpeak(ch,post,task,withImage){
@@ -7143,12 +7140,12 @@ async function summarizeRange(chatId,start,end,automatic){
  if(!summary.trim())throw new Error('模型返回了空总结');cc.memoryEntries=cc.memoryEntries||[];const nid=uid();cc.memoryEntries.push({id:nid,text:summary.trim(),createdAt:Date.now(),rangeStart:start+1,rangeEnd:end});if((S.cfg.memoryMode||'traditional')==='vector'){cc.vectorMemories=cc.vectorMemories||[];splitNote(summary.trim()).forEach(t=>cc.vectorMemories.push({id:uid(),text:t,embedding:null,createdAt:Date.now(),src:nid}))}if(automatic)cc.lastAutoSummaryCount=end;save();return msgs.length;
 }
 async function maybeAutoSummarize(chatId){const cc=CC(chatId),h=S.chats[chatId]||[],interval=Math.max(20,Math.min(2000,Number(cc.summaryInterval)||200));if(!cc.autoSummary)return;const last=Number(cc.lastAutoSummaryCount)||0;if(h.length-last<interval)return;if(cc.autoSumFail&&Date.now()-cc.autoSumFail<6e5)return;const end=h.length;try{await summarizeRange(chatId,last,end,true);cc.autoSumFail=0;toast('已自动总结聊天记忆')}catch(e){cc.autoSumFail=Date.now();save();toast('自动记忆总结失败，10 分钟后重试：'+e.message)}}
-const SONG_PROMPT='【心声歌曲】在输出的 JSON 里再加一个 song 字段：{"title":"歌名","artist":"歌手","lyric":"一小句歌词","tag":"专辑或曲风，可留空"}。song 是你此刻的内心想法让你联想到的一首歌，要贴合 thought 和当前对话的气氛；歌曲不限语言和形式（真实存在的歌、纯音乐、童谣、你自己编的歌都可以）；lyric 只写一小句（不超过一行），也可以是你自己仿写的一句；歌名、歌手、歌词都不要加书名号或引号。另外再加一个 thought_tr 字段：把 thought 翻译成简体中文；如果 thought 本身就是简体中文，thought_tr 留空字符串。';
+const SONG_PROMPT='【心声歌曲】在输出的 JSON 里再加一个 song 字段：{"title":"歌名","artist":"歌手","lyric":"一小句歌词","tag":"专辑或曲风，可留空"}。song 是你此刻的内心想法让你联想到的一首歌，要贴合 thought 和当前对话的气氛；歌曲不限语言和形式（真实存在的歌、纯音乐、童谣、你自己编的歌都可以）；lyric 只写一小句（不超过一行），也可以是你自己仿写的一句；歌名、歌手、歌词都不要加书名号或引号。thought 直接写简体中文。';
 function narrPrompt(arr){
   const rec=(arr||[]).filter(m=>m&&m.narr&&m.role==='assistant').slice(-3).map(m=>String(m.content||'').trim()).filter(x=>x.length>2);
   return NARR_PROMPT+'旁白必须前后一致：你此刻在做什么、在哪里、手里拿着什么、看着什么，都要延续此前旁白和聊天里已经交代的状态，不能前一条旁白写他在看房源、后一条又写成别的；状态确实变了，要写出变化的过程（例如「他退出页面，换成了……」）。用户问到你在做什么、看什么时，你说的话和新写的旁白都必须与最近的旁白一致。不要无端编造屏幕内容、手里物品这类容易被追问的具体细节，没把握就写得笼统一些。'+(rec.length?'\n你最近写过的旁白（按时间顺序，状态必须延续）：\n'+rec.map(x=>'· '+x).join('\n'):'')}
 const NARR_PROMPT='【线上旁白已开启】messages 数组里，除普通聊天消息外，可以穿插旁白条目，写成对象 {"narr":"旁白内容"}：用第三人称描写你的动作、神态、语气、心理或周围环境，每条都必须写出主语：用你的名字或「他/她」，提到用户时用用户的名字，不要省略主语，不要写成没有主语的碎句（例如：他低头笑了一下，指尖在屏幕上停了很久），每条 10-40 字，不要加括号，不要写成台词。旁白一律使用简体中文书写，不受「输出语言」设置影响，也不需要翻译。旁白要自然穿插，通常 1-2 条，不要每次都出现。用户发来的以 [旁白] 开头的内容是用户的动作或神态描写，请当作剧情自然地回应。';
-const trMsgPrompt=lang=>'【随消息附带译文】翻译已开启：messages 里的每条聊天消息都必须写成对象 {"text":"消息原文","tr":"译成「'+lang+'」的译文"}，不要再写成普通字符串；需要引用时可再加 quote 字段。译文要保留语气和表情符号；如果原文本身已经是'+translationLanguageName(lang)+'，tr 原样重复原文。tr 只是给用户点开查看的译文，不要在 text 里夹带翻译或括号注释。旁白条目 {"narr":"…"} 不需要 tr。'+cantoneseTranslationRule(lang);
+const trMsgPrompt=lang=>'【对白译文】仅当角色说的话不是'+translationLanguageName(lang)+'时，用对象 {"text":"对白原句","tr":"该句译文"}。已是目标语言的消息直接写原句，省略 tr。动作、旁白、内心想法和说明直接写简体中文。'+cantoneseTranslationRule(lang);
 async function gen(){
   const redoNote=window.__redoNote||'';window.__redoNote='';
   const p=P(cur),h=S.chats[cur],gid=cur;setBusy(1);const el=bub({role:'assistant',content:'···'},-1,1,0);THK={cid:gid,el};
@@ -7515,7 +7512,7 @@ function vcOn(cid){return !!vcPreset(cid)}
 function vcClose(anim){if(!VC)return;const el=VC.el,app=VC.app;VC=null;if(anim&&app){el.classList.add('vc-out');setTimeout(()=>{try{el.remove()}catch(_){}},230)}else el.remove()}
 document.addEventListener('pointerdown',e=>{window.__vcLast={x:e.clientX,y:e.clientY,t:Date.now()}},true);
 function vcSystemPrompt(cid){const c=vcPreset(cid);if(!c)return SONG_PROMPT;
- return '【自定义心声】在输出的 JSON 里再加一个 voice 字段，它是一个对象，用来填写角色此刻的“心声卡片”。thought 字段仍然要写（此刻未说出口的内心想法）。voice 里的键名和内容严格按下面的要求，每个值都写成字符串，不要加书名号或多余引号，要贴合人设和当前对话的气氛。另外再加一个 thought_tr 字段：把 thought 翻译成简体中文；如果 thought 本身就是简体中文，thought_tr 留空字符串。\n'+(String(c.prompt||'').trim()||VC_DEF_PROMPT)}
+ return '【自定义心声】在输出的 JSON 里再加一个 voice 字段，它是一个对象，用来填写角色此刻的“心声卡片”。thought 字段仍然要写（此刻未说出口的内心想法）。voice 里的键名和内容严格按下面的要求，每个值都写成字符串，不要加书名号或多余引号，要贴合人设和当前对话的气氛。thought 直接写简体中文。\n'+(String(c.prompt||'').trim()||VC_DEF_PROMPT)}
 function vcParse(x){if(!x||typeof x!=='object'||Array.isArray(x))return null;const o={};for(const k of Object.keys(x)){let v=x[k];if(v==null)continue;if(Array.isArray(v))v=v.map(i=>typeof i==='object'?'':String(i)).filter(Boolean).join('、');
   if(typeof v==='object'){const s={};for(const k2 of Object.keys(v))if(v[k2]!=null&&typeof v[k2]!=='object')s[k2]=String(v[k2]).trim();v=s}else v=String(v).trim();o[String(k).slice(0,40)]=v}
  return Object.keys(o).length?o:null}
@@ -8179,7 +8176,7 @@ try{
 {const g1=gen;gen=async function(){const p=P(cur);if(blkLocked(p)){blkDeny(p);return}return g1.apply(this,arguments)}}
 /* ===== v9.57 主动发消息 / 接着说 ===== */
 const ANTI_ECHO='【不要复述用户的话，每次回复都必须遵守】1. 不要把用户刚说的话原样重复、换个说法重述，也不要用「你是说……」「你刚才说……」「也就是说……」「所以你……」这类句式把用户的意思再总结一遍；用户自己知道自己说了什么。2. 不要先复述或确认用户的话再回答，第一句就给出你自己的反应：想法、情绪、新信息、追问、动作，或把事情往前推一步。3. 只有确有必要时才引用用户的原话，比如反驳、翻旧账、接梗，而且最多引用几个字，并立刻带出你自己的新内容。4. 每条回复都要比用户的话多提供一点新东西（观点、细节、感受、问题、话题推进），不要只是附和、同义反复，或把对方当镜子照回去。5. 对你自己说过的话同理：不要换种说法重复自己，也不要把旁白里已经写出的动作再用台词讲一遍。';
-const FMT_RULE='【输出格式硬性规定，每次都必须遵守】1. 只输出一个 JSON 对象，前后不要有任何文字、解释或 Markdown 代码块（不要出现 ```）。2. 必须有 messages 数组：每个元素是一个聊天气泡，写成字符串，或对象（{"text":"内容","quote":"引用原文"}、带译文的 {"text":..,"tr":..}、旁白 {"narr":"内容"}，对象写法以其他提示的要求为准）；不要把多个气泡塞进同一个字符串，也不要用换行硬拆。3. 字符串里的双引号必须转义，换行写成 \\n，括号和引号必须闭合。4. messages 里只放角色说的话（开启旁白时的旁白除外），不要出现字段名、系统提示、括号里的格式说明，也不要加「角色名：」前缀。5. 旁白（narr）一律使用简体中文，即使角色的输出语种是日语、英语等外语也不例外，旁白不翻译。6. 其他提示要求的可选字段（thought、narr、song、call、tr、image_prompt 等）仍按各自要求放在对应位置，没有就留空或不写。7. 始终保持角色人设，不要跳出角色去解释格式。';
+const FMT_RULE='【输出格式硬性规定，每次都必须遵守】1. 只输出一个 JSON 对象，前后不要有任何文字、解释或 Markdown 代码块（不要出现 ```）。2. 必须有 messages 数组：每个元素是一个聊天气泡，写成字符串，或对象（{"text":"内容","quote":"引用原文"}、带译文的 {"text":..,"tr":..}、旁白 {"narr":"内容"}，对象写法以其他提示的要求为准）；不要把多个气泡塞进同一个字符串，也不要用换行硬拆。3. 字符串里的双引号必须转义，换行写成 \\n，括号和引号必须闭合。4. messages 里只放角色说的话（开启旁白时的旁白除外），不要出现字段名、系统提示、括号里的格式说明，也不要加「角色名：」前缀。5. 旁白（narr）、内心想法（thought）和心声卡片的描述一律直接写简体中文。译文只给角色实际说的话。6. 其他提示要求的可选字段（thought、narr、song、call、tr、image_prompt 等）仍按各自要求放在对应位置，没有就留空或不写。7. 始终保持角色人设，不要跳出角色去解释格式。';
 const RECALL_RULE='\n【撤回】你可以像真人一样撤回消息：发错话、说了冲动的话、后悔了、手滑、或故意逗对方时，把那条气泡写成对象 {"text":"被撤回的内容","recall":true}，系统会先发出再显示“对方撤回了一条消息”，用户点开能看到原话。如果用户叫你撤回你之前已经发出的话，而你愿意这么做，就在 messages 里加一个 {"recall_last":true}，它会撤回你上一条发出的消息。注意：recall:true 只用于“这条刚写的话本身发出就撤回”；要撤回之前已经发出的消息必须用 recall_last，不要把旧消息的内容再写一遍当作新消息。绝不要自己在文字里写“[xx撤回了一条消息]”这类占位文字，想撤回就用 recall 或 recall_last。不是每次都撤回，别频繁用。';
 function salvageAI(t){
  const mm=t.match(/"messages"\s*:\s*\[/);if(!mm)return null;
@@ -8422,7 +8419,7 @@ function callSys(C){
 }
 function trRule(C){
  const cc=CC(C.pid),to=cc.trTo||'简体中文',out=(cc.trOut||[]);
- if(cc.trOn&&out.length)return '\n【翻译格式】你这次通话要使用「'+out.join('、')+'」说话。每一句话后面紧跟 ||| 再写该句的'+to+'译文，格式：原文 ||| 译文。每个换行分出来的短句都要带译文。'+cantoneseTranslationRule(to);
+ if(cc.trOn&&out.length)return '\n【翻译格式】你这次通话要使用「'+out.join('、')+'」说话。每一句话后面紧跟 ||| 再写该句的'+to+'译文，格式：原文 ||| 译文。已经是目标语言的短句省略译文和分隔符。'+cantoneseTranslationRule(to);
  return '\n【翻译格式】每句独立判断。原句不是'+translationLanguageName(to)+'时，在该句后用 ||| 分隔原文和'+to+'译文；原句已是'+translationLanguageName(to)+'时，省略 ||| 和译文。'+cantoneseTranslationRule(to);
 }
 function splitTr(t){const m=String(t).split(/\s*(?:\|\|\||｜｜｜)\s*/);return[m[0].trim(),(m.slice(1).join(' ')||'').trim()]}
@@ -8743,8 +8740,9 @@ const iffSu=s=>s.uid||S.activeUserProfile;
 const iffCur=()=>iffD().stories.find(s=>s.id===IFQ.id);
 const iffDate=t=>{const d=t?new Date(t):new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'.'+z(d.getMonth()+1)+'.'+z(d.getDate())};
 const iffTm=t=>{if(!t)return'';const d=new Date(t),z=n=>String(n).padStart(2,'0');return z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())};
-const iffP=t=>String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('');
-const iffCtx=(s,un)=>{const a=s.paras.map(x=>x.by==='me'?'【'+un+'的行动】'+x.t:x.t).join('\n\n');return a.length>7000?a.slice(0,600)+'\n……\n'+a.slice(-6000):a};
+const iffP=(t,generated=false)=>String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean)
+ .map(x=>'<p>'+(generated?storyDialogueHtml(x,esc):esc(x))+'</p>').join('');
+const iffCtx=(s,un)=>{const a=s.paras.map(x=>x.by==='me'?'【'+un+'的行动】'+x.t:storyOriginal(x.t)).join('\n\n');return a.length>7000?a.slice(0,600)+'\n……\n'+a.slice(-6000):a};
 const IF_STR='引语：（此刻角色心里浮现的一句文艺的话，像题记或短诗，12–28字，不加引号）\n好感：（角色此刻对「你」的好感度，0–100整数，要随剧情有升降）\n心跳：（角色此刻每分钟心率，整数；平静60–80，紧张或心动可到100–140）\n想做：（角色此刻最想对「你」做的事，30字内；可以是日常小事，也可以是暧昧、带欲望的念头，措辞含蓄克制、不写露骨描写；仅当设定里两人都是成年人时才可偏成人向）\n内心：（角色没说出口的其他想法，60–120字，第一人称）';
 function iffSt(b){b=String(b||'');const g=k=>{const m=b.match(new RegExp(k+'[:：]\\s*([^\\n]*)'));return m?m[1].trim():''},mi=b.match(/内心[:：]\s*([\s\S]*?)(?=\n(?:引语|好感|心跳|想做)[:：]|$)/),aff=parseInt(g('好感')),hr=parseInt(g('心跳')),o={q:g('引语').replace(/^[「“"]|[」”"]$/g,''),aff:isNaN(aff)?null:Math.max(0,Math.min(100,aff)),hr:isNaN(hr)?null:Math.max(30,Math.min(220,hr)),want:g('想做'),mind:mi?mi[1].trim():''};return(o.q||o.want||o.mind||o.aff!=null)?o:null}
 function iffParse(raw){raw=String(raw||'');const si=raw.indexOf('【状态】'),st=si>=0?iffSt(raw.slice(si+4)):null,m=(si>=0?raw.slice(0,si):raw).split('【选择】'),ch=(m[1]||'').split('\n').map(x=>x.replace(/^\s*(?:[0-9]+|[一二三四甲乙丙丁]|[A-Da-d])\s*[.、．)）:：]\s*/,'').trim()).filter(Boolean).slice(0,4);return{t:m[0].trim(),ch,st}}
@@ -8754,13 +8752,13 @@ async function iffGen(s,watch){
  const p=P(s.cid);if(!p)return toast('这个角色已被删除');
  IFQ.busy=true;IFQ.err='';iffDraw();const rt=$('#iff-root');if(rt)rt.scrollTop=rt.scrollHeight;
  const u=iffU(iffSu(s)),un=u.name||'我',cn=p.name||'角色',first=!s.paras.length;
- const base=iffBase(s,p,u,un,cn);const sys=base+'\n规则：①只写「你」已经做出的行动和说出的话，绝不替「你」做决定、编新台词；②'+cn+'和其他人物要对「你」的行动给出鲜活具体的反应，推动剧情向前，别原地绕圈；③每次约'+iffLen(s)+'字，结束在一个需要「你」做决定的时刻，不要收尾总结；④正文之后另起一行写【选择】，再给3个「你」可能的行动或台词，每行一个，不超过20字，态度各不相同（坦率/回避/出人意料之类）。⑤【选择】之后另起一行写【状态】，再严格按下面每行一项写（不要多写别的）：\n'+IF_STR;
+ const base=iffBase(s,p,u,un,cn);const sys=base+storyLanguageRule(p,CC(p.id).trTo||'简体中文')+'\n规则：①只写「你」已经做出的行动和说出的话，绝不替「你」做决定、编新台词；②'+cn+'和其他人物要对「你」的行动给出鲜活具体的反应，推动剧情向前，别原地绕圈；③每次约'+iffLen(s)+'字，结束在一个需要「你」做决定的时刻，不要收尾总结；④正文之后另起一行写【选择】，再用简体中文给3个「你」可能的行动或台词，每行一个，不超过20字，态度各不相同（坦率/回避/出人意料之类）。⑤【选择】之后另起一行写【状态】，再用简体中文严格按下面每行一项写（不要多写别的）：\n'+IF_STR;
  const um=first?'请写故事开篇（约'+iffLen(s)+'字），从一个具体场景切入，让「你」立刻置身其中。'+(s.dir?'开篇方向：'+s.dir:''):'【故事至今】\n'+iffCtx(s,un)+'\n\n'+(watch?'「你」这次选择旁观，没有任何行动。请让故事自行向前发展一小步。':'请写出「你」的这个行动之后发生的事。');
   const rd=IFQ.redo&&IFQ.redo.sid===s.id?IFQ.redo:null,nonce=Math.random().toString(36).slice(2,8),
    rdTxt=(rd?'\n\n【重写要求】这是重新生成：上一版已作废。这次必须换一种写法——换切入点、换细节、换人物的反应和剧情走向，不要复用下面这段里的句子、意象或事件：\n'+String(rd.t).slice(0,500):'')+'\n（随机标记：'+nonce+'）',
    baseCfg=chatCfg(p.id),rdCfg=rd?Object.assign({},baseCfg||S.cfg,{temp:Math.max(+((baseCfg||S.cfg).temp)||0,.95)}):baseCfg;
  try{
-  const out=await ask([{role:'system',content:sys},{role:'user',content:um+rdTxt}],t=>{const l=document.querySelector('#iff-live');if(l){const i=t.search(/【选择】|【状态】/);l.innerHTML=iffP(i>=0?t.slice(0,i):t)+(i>=0?'<p class="iff-wait">选项与状态排版中……</p>':'')}},undefined,rdCfg);
+  const out=await ask([{role:'system',content:sys},{role:'user',content:um+rdTxt}],t=>{const l=document.querySelector('#iff-live');if(l){const i=t.search(/【选择】|【状态】/);l.innerHTML=iffP(i>=0?t.slice(0,i):t,true)+(i>=0?'<p class="iff-wait">选项与状态排版中……</p>':'')}},undefined,rdCfg);
   const r=iffParse(out);if(!r.t)throw new Error('没有返回内容');
   s.paras.push({id:uid(),t:r.t,by:'ai',ch:r.ch,st:r.st,at:Date.now()});IFQ.redo=null;s.upd=Date.now();save();
  }catch(e){IFQ.err=e.message||'未知错误';toast('生成失败：'+IFQ.err)}
@@ -8772,7 +8770,7 @@ async function iffStGen(s,done){
  IFQ.stBusy=true;if(done)done();
  const u=iffU(iffSu(s)),un=u.name||'我',cn=p.name||'角色';
  try{
-  const out=await ask([{role:'system',content:iffBase(s,p,u,un,cn)+'\n\n现在不写故事，只写出角色此刻的状态，严格按下面每行一项输出（不要多写别的）：\n'+IF_STR},{role:'user',content:'【故事至今】\n'+iffCtx(s,un)+'\n\n请写出故事进行到现在（最后一段结束时）'+cn+'的状态。'}],null,undefined,chatCfg(p.id));
+  const out=await ask([{role:'system',content:iffBase(s,p,u,un,cn)+'\n\n现在只用简体中文写出角色此刻的状态，严格按下面每行一项输出（不要多写别的）：\n'+IF_STR},{role:'user',content:'【故事至今】\n'+iffCtx(s,un)+'\n\n请写出故事进行到现在（最后一段结束时）'+cn+'的状态。'}],null,undefined,chatCfg(p.id));
   const st=iffSt(out);if(!st)throw new Error('没有解析出状态');l.st=st;save();
  }catch(e){toast('生成失败：'+e.message)}
  IFQ.stBusy=false;if(done)done()}
@@ -8781,7 +8779,7 @@ function iffStatus(){
  const o=v.querySelector('.iff-mask');if(o)o.remove();
  const m=document.createElement('div');m.className='iff-mask c';
  m.innerHTML='<div class="iff-stc"><div class="iff-sth"><span>本轮状态'+(l?' · 快讯 '+String(ai.length).padStart(2,'0'):'')+'</span><span><u data-s="re">'+(IFQ.stBusy?'生成中…':(st?'重写':'生成'))+'</u><u data-s="x">✕</u></span></div>'+(st?'<div class="iff-stg"><div class="iff-vq">'+esc(st.q)+'</div><div class="iff-str"><div><small>好感度</small><b>'+(st.aff==null?'—':st.aff)+'</b><i class="iff-bar2"><u style="width:'+(st.aff||0)+'%"></u></i></div><div><small>心跳</small><b>'+(st.hr==null?'—':st.hr)+'<em>bpm</em></b><span class="iff-hb" style="animation-duration:'+(st.hr?(60/st.hr).toFixed(2):'.8')+'s">♥</span></div><div><small>想做的事</small><p>'+esc(st.want||'—')+'</p></div></div><div class="iff-pic">'+av(p)+'</div></div><div class="iff-mind"><small>内心其他想法</small><p>'+esc(st.mind||'—')+'</p></div>':'<div class="iff-stn">这一轮还没有状态。'+(l?'点右上角「生成」让 TA 写一份；之后每次写故事会自动带上。':'故事还没开篇。')+'</div>')+'</div>';
- if(st){const area=m.querySelector('.iff-stg');if(area)area.insertAdjacentHTML('beforeend',generatedTranslationButton([st.q,st.want,st.mind].filter(Boolean).join('\n'),s.cid))}
+
  m.onclick=e=>{const x=e.target.closest('[data-s]');if(x){if(x.dataset.s==='x')m.remove();else iffStGen(s,()=>{if(document.querySelector('#v-iff .iff-mask.c'))iffStatus()});return}if(e.target===m)m.remove()};
  v.appendChild(m)}
 const iffWbLabel=x=>x.wb?'已选 '+x.wb.length+' 个 ›':'默认 ›';
@@ -8811,10 +8809,10 @@ function iffDraw(){
   h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="sset" type="button">保存</button></div><div class="iff-hd"><div><h1 data-a="read">故事设定</h1><small>点标题返回，不保存；改完之后每一段都按新设定写</small></div></div><div class="iff-form"><label>标题</label><input id="iff-sti" value="${esc(s.title)}"><label>关系线</label><input id="iff-srel" value="${esc(s.rel)}"><label>你在故事里是</label><input id="iff-sur" value="${esc(s.ur||'')}" placeholder="留空则不设定"><label>TA 在故事里是</label><input id="iff-scr" value="${esc(s.cr||'')}" placeholder="留空则不设定"><label>背景设定</label><textarea id="iff-sbg" rows="9">${esc(s.bg||'')}</textarea><label>开篇方向（只在重新生成开篇时用）</label><input id="iff-sdir" value="${esc(s.dir||'')}"><label>每段大约多少字（80–3000）</label><input id="iff-slen" type="number" inputmode="numeric" value="${iffLen(s)}"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="s"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(s)}</b></button></div></div>`;
  }else{
   const s=iffCur();if(!s){IFQ.view='home';return iffDraw()}const p=P(s.cid),u=iffU(iffSu(s)),un=u.name||'我',last=s.paras[s.paras.length-1],cf=D.folders.find(x=>x.id===s.fid);let k=0;
-  const body=s.paras.length?s.paras.map((x,i)=>x.by==='me'?`<div class="iff-card me"><div class="iff-chd"><span>▍${esc(un)} 的回应</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx">${iffP(x.t)}</div></div>`:`<div class="iff-card"><div class="iff-chd"><span>快讯 ${String(++k).padStart(2,'0')}</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx${i===0?' first':''}">${iffP(x.t)}${generatedTranslationButton(x.t,s.cid)}</div></div>`).join(''):(IFQ.busy?'':`<div class="iff-card"><div class="iff-cb iff-tx"><p class="iff-wait" style="text-indent:0">还没有开篇。${IFQ.err?'上次生成失败：'+esc(IFQ.err)+'。':''}点下面的「生成开篇」重新来过，也可以先在输入框写下开篇方向再点发送。</p></div></div>`);
+  const body=s.paras.length?s.paras.map((x,i)=>x.by==='me'?`<div class="iff-card me"><div class="iff-chd"><span>▍${esc(un)} 的回应</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx">${iffP(x.t)}</div></div>`:`<div class="iff-card"><div class="iff-chd"><span>快讯 ${String(++k).padStart(2,'0')}</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx${i===0?' first':''}">${iffP(x.t,true)}${ofTranslationButton(x.t,s.cid)}</div></div>`).join(''):(IFQ.busy?'':`<div class="iff-card"><div class="iff-cb iff-tx"><p class="iff-wait" style="text-indent:0">还没有开篇。${IFQ.err?'上次生成失败：'+esc(IFQ.err)+'。':''}点下面的「生成开篇」重新来过，也可以先在输入框写下开篇方向再点发送。</p></div></div>`);
   const ch=!IFQ.busy&&last&&last.by==='ai'&&last.ch&&last.ch.length?last.ch.map((c,i)=>`<button type="button" class="iff-pk" data-a="pick" data-i="${i}"><i>${IF_KJ[i]}</i>${esc(c)}</button>`).join(''):'';
   const lb=!s.paras.length?'生成开篇':(last.by==='me'?'重新生成':'旁观'),err=!IFQ.busy&&IFQ.err&&s.paras.length?`<div class="iff-err">上次生成失败：${esc(IFQ.err)}</div>`:'';
-  h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="menu" type="button">···</button></div><div class="iff-hd"><div><h1 data-a="home">${esc(s.title)}</h1><small>${esc((p?p.name:'已删除')+' × '+un+' · '+s.rel)}</small></div><button class="iff-av" data-a="st" type="button" aria-label="本轮状态">${av(p)}</button></div><div class="iff-info top"><span>记者 ${esc(p?p.name:'已删除')} · 读者 ${esc(un)}</span><span>${esc(cf?cf.name:'未归档')}</span></div><div style="height:14px"></div>${body}${IFQ.busy?'<div class="iff-card"><div class="iff-chd"><span>执笔中</span><span></span></div><div class="iff-cb iff-tx" id="iff-live"><p class="iff-wait">……</p></div></div>':''}<div class="iff-bar">${err}${ch}${ch?generatedTranslationButton(last.ch.map((item,i)=>IF_KJ[i]+'：'+item).join('\n'),s.cid):''}<div class="iff-io"><textarea id="iff-in" rows="1" placeholder="${s.paras.length?'说点什么，或做点什么…':'（可选）开篇方向'}"${IFQ.busy?' disabled':''}></textarea><button data-a="watch" type="button"${IFQ.busy?' disabled':''}>${lb}</button><button data-a="send" type="button"${IFQ.busy?' disabled':''}>发送</button></div></div></div>`;
+  h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="menu" type="button">···</button></div><div class="iff-hd"><div><h1 data-a="home">${esc(s.title)}</h1><small>${esc((p?p.name:'已删除')+' × '+un+' · '+s.rel)}</small></div><button class="iff-av" data-a="st" type="button" aria-label="本轮状态">${av(p)}</button></div><div class="iff-info top"><span>记者 ${esc(p?p.name:'已删除')} · 读者 ${esc(un)}</span><span>${esc(cf?cf.name:'未归档')}</span></div><div style="height:14px"></div>${body}${IFQ.busy?'<div class="iff-card"><div class="iff-chd"><span>执笔中</span><span></span></div><div class="iff-cb iff-tx" id="iff-live"><p class="iff-wait">……</p></div></div>':''}<div class="iff-bar">${err}${ch}<div class="iff-io"><textarea id="iff-in" rows="1" placeholder="${s.paras.length?'说点什么，或做点什么…':'（可选）开篇方向'}"${IFQ.busy?' disabled':''}></textarea><button data-a="watch" type="button"${IFQ.busy?' disabled':''}>${lb}</button><button data-a="send" type="button"${IFQ.busy?' disabled':''}>发送</button></div></div></div>`;
  }
  root.innerHTML=h;root.scrollTop=IFQ.view==='read'?keep:0;
 }
@@ -10055,7 +10053,7 @@ async function lfGenerate(kind){
   if(LFGEN)return;if(!S.cfg.key)return toast('请先在设置里填写 API Key');
   const p=P(lfPid()),q=(LFS.q||'').trim(),hr=new Date().getHours(),isF=kind==='food';
   LFGEN=kind;lifeRender();
-  const sys=(p?rolePhonePrompt(p):'今天是'+new Date().toLocaleDateString('zh-CN')+'。')+'\n你要为手机里的「'+(isF?'外卖':'购物')+'」App 生成一份商品列表，供用户和「'+(p?p.name:'角色')+'」挑选，互相赠送或给自己买。商品要贴合这个角色的审美、年龄、生活习惯和与用户的关系，也要适合用户；具体、真实、有生活感，不要全是同一类，价格档次要拉开。'+(isF?'现在是 '+hr+' 点，餐品要适合这个时间段；店铺名用真实感的连锁店或小店名，餐品名写清规格和口味。':'商品标题写成电商风格的具体名称（品牌或品类加规格），店铺名用真实感的旗舰店名。')+(q?'用户想找的方向：「'+q+'」，请围绕它生成，可以搭配少量相关项。':'')+'价格按人民币，写数字。每件商品写一句话描述 d（15 到 40 字，说明外观、口味或卖点，会显示在商品图的位置），全部文字都不要使用 emoji 或表情符号。只输出严格 JSON 数组，不要 Markdown：[{"t":"商品或餐品名","s":"店铺名","d":"一句话描述","p":数字}]，共 12 项。';
+  const sys=(p?rolePhonePrompt(p):'今天是'+new Date().toLocaleDateString('zh-CN')+'。')+'\n你要为手机里的「'+(isF?'外卖':'购物')+'」App 生成一份商品列表，供用户和「'+(p?p.name:'角色')+'」挑选，互相赠送或给自己买。商品要贴合这个角色的审美、年龄、生活习惯和与用户的关系，也要适合用户；具体、真实、有生活感，不要全是同一类，价格档次要拉开。'+(isF?'现在是 '+hr+' 点，餐品要适合这个时间段；店铺名用真实感的连锁店或小店名，餐品名写清规格和口味。':'商品标题写成电商风格的具体名称（品牌或品类加规格），店铺名用真实感的旗舰店名。')+(q?'用户想找的方向：「'+q+'」，请围绕它生成，可以搭配少量相关项。':'')+'价格按人民币，写数字。商品标题和描述直接写简体中文。每件商品写一句话描述 d（15 到 40 字，说明外观、口味或卖点，会显示在商品图的位置），全部文字都不要使用 emoji 或表情符号。只输出严格 JSON 数组，不要 Markdown：[{"t":"商品或餐品名","s":"店铺名","d":"一句话描述","p":数字}]，共 12 项。';
   try{
     const raw=rolePhoneParse(await ask([{role:'system',content:sys},{role:'user',content:'请生成'+(isF?'外卖':'购物')+'列表。'}],null,{max_tokens:3000},rolePhoneConfig()));
     const arr=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.items)?raw.items:[]);
@@ -10079,7 +10077,7 @@ function lfMake(o){const L=lfData();const r=Object.assign({id:uid(),t:Date.now()
 function lfPush(o,role){const h=S.chats[o.pid]||(S.chats[o.pid]=[]);const m={role,content:lfText(o),life:{id:o.id},t:Date.now()};h.push(m);S.last=o.pid;return m}
 function lifeCardHTML(m){if(m.life&&m.life.cp)return lfCpChatHTML(m.life.cp);const o=lfData().orders.find(x=>x.id===(m.life&&m.life.id));if(!o)return '<div class="lf-card"><div class="lf-bd"><div class="lf-t"><b>订单记录已删除</b></div></div></div>';const st=lfStage(o),rel=o.by===o.to?lfWho(o.by)+' 给自己'+lfVerb(o.kind):lfWho(o.by)+' 给 '+lfWho(o.to)+lfVerb(o.kind);return '<div class="lf-card"><div class="lf-hd">'+esc(rel)+'</div><div class="lf-bd"><span class="lf-ic">'+LF_IC[o.kind]+'</span><div class="lf-t"><b>'+esc(o.kind==='ride'?(o.from||'当前位置')+' → '+(o.dest||''):o.title+(o.qty>1?' ×'+o.qty:''))+'</b><small>'+esc((o.kind==='ride'?o.title+' · ':(o.shop?o.shop+' · ':''))+'¥'+fmtAmt(o.price))+'</small></div></div><div class="lf-ft"><span>'+LF_ST[o.kind][st]+'</span><span>'+(st<3?'预计 '+lfEta(o)+' 分钟':'已完成')+'</span></div></div>'}
 function lfEstimate(carId){const km=Math.round((3+(msHash((LFS.from||'')+'>'+(LFS.dest||''))%200)/10)*10)/10,c=LF_CAR.find(x=>x.id===(carId||LFS.car))||LF_CAR[0];return {km,price:Math.round((c.b+km*2.3*c.k)*10)/10,eta:Math.round(km*2+4),c}}
-function lfListHTML(){const k=LFS.tab,src=lfItems(k),q=LFS.q.trim().toLowerCase();const ls=src.map((x,i)=>({x,i})).filter(o=>!q||(o.x.t+o.x.s+(o.x.d||'')).toLowerCase().includes(q));return '<div class="lf-grid">'+ls.map(o=>'<div class="lf-result"><button type="button" class="lf-item" data-a="item:'+k+':'+o.i+'"><div class="lf-img"><span>'+esc(o.x.d||o.x.t)+'</span></div><b>'+esc(o.x.t)+'</b><small>'+esc(o.x.s)+'</small><div class="lf-pr"><em>¥'+fmtAmt(o.x.p)+'</em><i data-a="cadd:'+k+':'+o.i+'" aria-label="加入购物车">＋</i></div></button>'+(lfData().items?.[k]?.list===src?generatedTranslationButton([o.x.t,o.x.d].filter(Boolean).join('\n'),lfData().items[k].pid):'')+'</div>').join('')+'<button type="button" class="lf-item lf-custom" data-a="custom:'+k+'"><b>＋ 自己输入</b><small>'+(k==='food'?'想吃的别的东西':'想买的别的东西')+'</small></button></div>'}
+function lfListHTML(){const k=LFS.tab,src=lfItems(k),q=LFS.q.trim().toLowerCase();const ls=src.map((x,i)=>({x,i})).filter(o=>!q||(o.x.t+o.x.s+(o.x.d||'')).toLowerCase().includes(q));return '<div class="lf-grid">'+ls.map(o=>'<div class="lf-result"><button type="button" class="lf-item" data-a="item:'+k+':'+o.i+'"><div class="lf-img"><span>'+esc(o.x.d||o.x.t)+'</span></div><b>'+esc(o.x.t)+'</b><small>'+esc(o.x.s)+'</small><div class="lf-pr"><em>¥'+fmtAmt(o.x.p)+'</em><i data-a="cadd:'+k+':'+o.i+'" aria-label="加入购物车">＋</i></div></button>'+'</div>').join('')+'<button type="button" class="lf-item lf-custom" data-a="custom:'+k+'"><b>＋ 自己输入</b><small>'+(k==='food'?'想吃的别的东西':'想买的别的东西')+'</small></button></div>'}
 function lfMetaHTML(k){const g=lfData().items&&lfData().items[k];if(!g||!g.list||!g.list.length)return '<div class="lf-meta"><span>If the future seems far away, hold me tight now</span></div>';const p=P(g.pid);return '<div class="lf-meta"><span>If the future seems far away, hold me tight now</span><button type="button" data-a="reset:'+k+'">恢复内置</button></div>'}
 function lfCarsHTML(){const e=lfEstimate();return '<div class="lf-cars">'+LF_CAR.map(c=>'<button type="button" class="'+(c.id===LFS.car?'on':'')+'" data-a="car:'+c.id+'"><b>'+c.n+'</b><small>¥'+fmtAmt(lfEstimate(c.id).price)+'</small></button>').join('')+'</div><div class="lf-est">约 '+e.km+' 公里 · 约 '+e.eta+' 分钟</div>'}
 function lfProfileHTML(){
@@ -10430,7 +10428,7 @@ setTimeout(()=>{try{lfFloatSync()}catch(_){}},1500);
 function lfDetail(id){
   const o=lfData().orders.find(x=>x.id===id);if(!o)return;const el=lfSheet(),st=lfStage(o),d=new Date(o.t);
   const rows=[['类型',LF_KIND[o.kind]],['付款人',lfWho(o.by)],[o.kind==='ride'?'乘车人':'送给',o.by===o.to?'自己':lfWho(o.to)]].concat(o.kind==='ride'?[['路线',(o.from||'当前位置')+' → '+(o.dest||'')]]:[['数量',String(o.qty||1)]]).concat([['金额','¥'+fmtAmt(o.price)],['下单时间',(d.getMonth()+1)+'月'+d.getDate()+'日 '+hm(o.t)]]).concat(o.note?[['留言',o.note]]:[]).concat(o.card?[['支付方式','亲属卡']]:[]);
-  el.innerHTML='<div class="lfs-box"><div class="lfs-hd"><b>'+esc(o.kind==='ride'?o.title:o.title)+'</b><button type="button" data-s="x">关闭</button></div><ul class="lfs-tl">'+LF_ST[o.kind].map((s,i)=>'<li class="'+(i<=st?'on':'')+(i===st?' cur':'')+'"><i></i><span>'+s+'</span></li>').join('')+'</ul><div class="lfs-info">'+rows.map(r=>'<div><span>'+r[0]+'</span><b>'+esc(r[1])+'</b></div>').join('')+'</div>'+(o.ai?generatedTranslationButton([o.title,o.shop,o.note].filter(Boolean).join('\n'),o.pid):'')+'<button type="button" class="lfs-del" data-s="del">删除这条记录</button></div>';
+  el.innerHTML='<div class="lfs-box"><div class="lfs-hd"><b>'+esc(o.kind==='ride'?o.title:o.title)+'</b><button type="button" data-s="x">关闭</button></div><ul class="lfs-tl">'+LF_ST[o.kind].map((s,i)=>'<li class="'+(i<=st?'on':'')+(i===st?' cur':'')+'"><i></i><span>'+s+'</span></li>').join('')+'</ul><div class="lfs-info">'+rows.map(r=>'<div><span>'+r[0]+'</span><b>'+esc(r[1])+'</b></div>').join('')+'</div>'+(o.ai&&o.note?generatedTranslationButton(o.note,o.pid):'')+'<button type="button" class="lfs-del" data-s="del">删除这条记录</button></div>';
   el.classList.add('on');el.oninput=null;
   el.onclick=e=>{if(e.target===el){el.classList.remove('on');return}const b=e.target.closest('[data-s]');if(!b)return;if(b.dataset.s==='x'){el.classList.remove('on');return}if(b.dataset.s==='del'){if(!confirm('删除这条订单记录？钱款不会退回。'))return;const L=lfData();L.orders=L.orders.filter(x=>x.id!==id);save();el.classList.remove('on');lifeRender()}};
 }
@@ -10497,13 +10495,13 @@ function wlRecTitle(r){const other=r.pid==='me'?(lfUser().name||S.me.name||'我'
 function wlPanel0(w,own){
  const tab=WLS.tab;
  if(tab==='cards')return w.cards.map((c,i)=>'<div class="wl-bank" style="background:'+WL_BANK[msHash(c.bank||'')%WL_BANK.length]+'" data-wl-edit="cards:'+i+'"><div class="wl-bt"><b>'+esc(c.bank||'银行')+'</b><span>'+esc(c.type||'储蓄卡')+'</span></div><div class="wl-no">•••• •••• •••• '+esc(c.last4||'0000')+'</div><div class="wl-bb"><span>'+(c.type==='信用卡'?'额度':'余额')+'</span><b>'+fmtMoney(Number(c.balance)||0)+'</b></div></div>').join('')+'<button type="button" class="wl-add" data-wl-add="cards">添加银行卡</button>';
- if(tab==='houses'||tab==='cars'){const k=tab,ic=k==='houses'?'hm':'car';return w[k].map((x,i)=>'<div class="wl-asset" data-wl-edit="'+k+':'+i+'"><span class="wl-i">'+rpSvg(ic)+'</span><div class="wl-t"><b>'+esc(x.name||'未命名')+'</b><small>'+esc((k==='houses'?(x.area?x.area+'㎡ · ':''):(x.plate?x.plate+' · ':''))+'估值 '+fmtBig(Number(x.value)||0)+(x.note?' · '+x.note:''))+'</small>'+(own!=='me'?generatedTranslationButton([x.name,x.note].filter(Boolean).join('\n'),own):'')+'</div></div>').join('')+'<button type="button" class="wl-add" data-wl-add="'+k+'">'+(k==='houses'?'添加房产':'添加车辆')+'</button>'}
+ if(tab==='houses'||tab==='cars'){const k=tab,ic=k==='houses'?'hm':'car';return w[k].map((x,i)=>'<div class="wl-asset" data-wl-edit="'+k+':'+i+'"><span class="wl-i">'+rpSvg(ic)+'</span><div class="wl-t"><b>'+esc(x.name||'未命名')+'</b><small>'+esc((k==='houses'?(x.area?x.area+'㎡ · ':''):(x.plate?x.plate+' · ':''))+'估值 '+fmtBig(Number(x.value)||0)+(x.note?' · '+x.note:''))+'</small>'+'</div></div>').join('')+'<button type="button" class="wl-add" data-wl-add="'+k+'">'+(k==='houses'?'添加房产':'添加车辆')+'</button>'}
  return '<div class="wl-list">'+(w.records.map(r=>{const sg=({recv:1,refund:1,topup:1})[r.type]?1:-1,d=new Date(r.t);return '<div class="wl-r"><span class="wl-i">'+rpSvg(WL_META[r.type]||'tfr')+'</span><div class="wl-t"><b>'+esc(wlRecTitle(r))+'</b><small>'+esc((r.note?r.note+' · ':'')+(d.getMonth()+1)+'月'+d.getDate()+'日 '+hm(r.t))+'</small></div><span class="wl-a'+(sg>0?' p':'')+'">'+(sg>0?'+':'-')+fmtAmt(r.amount)+'</span></div>'}).join('')||'<div class="wl-e">还没有账单</div>')+'</div>';
 }
 
 function wlMonthly(w){return (w.incomes||[]).reduce((a,i)=>{const n=Number(i.amount)||0,pr=String(i.period||'每月');return a+(/一次|单次|偶/.test(pr)?0:/年/.test(pr)?n/12:/周/.test(pr)?n*4.33:/日|天/.test(pr)?n*30:n)},0)}
 function wlPanel(w,own){
- if(WLS.tab==='incomes'){const m=wlMonthly(w);return '<div class="wl-inc-sum">预估月收入<b>'+fmtMoney(m)+'</b></div>'+w.incomes.map((x,i)=>'<div class="wl-asset" data-wl-edit="incomes:'+i+'"><span class="wl-i">'+rpSvg('dl')+'</span><div class="wl-t"><b>'+esc(x.name||'未命名')+'</b><small>'+esc((x.amount?'¥'+fmtAmt(x.amount)+(x.period?' / '+String(x.period).replace(/^每/,''):'')+' ':'')+(x.note?'· '+x.note:''))+'</small>'+(own!=='me'?generatedTranslationButton([x.name,x.note].filter(Boolean).join('\n'),own):'')+'</div></div>').join('')+'<button type="button" class="wl-add" data-wl-add="incomes">添加收入来源</button>'}
+ if(WLS.tab==='incomes'){const m=wlMonthly(w);return '<div class="wl-inc-sum">预估月收入<b>'+fmtMoney(m)+'</b></div>'+w.incomes.map((x,i)=>'<div class="wl-asset" data-wl-edit="incomes:'+i+'"><span class="wl-i">'+rpSvg('dl')+'</span><div class="wl-t"><b>'+esc(x.name||'未命名')+'</b><small>'+esc((x.amount?'¥'+fmtAmt(x.amount)+(x.period?' / '+String(x.period).replace(/^每/,''):'')+' ':'')+(x.note?'· '+x.note:''))+'</small>'+'</div></div>').join('')+'<button type="button" class="wl-add" data-wl-add="incomes">添加收入来源</button>'}
  if(WLS.tab==='cards')return w.cards.map((c,i)=>c.kin?kinCardHTML(c,own,i):'<div class="wl-bank" style="background:'+WL_BANK[msHash(c.bank||'')%WL_BANK.length]+'" data-wl-edit="cards:'+i+'"><div class="wl-bt"><b>'+esc(c.bank||'银行')+'</b><span>'+esc(c.type||'储蓄卡')+'</span></div><div class="wl-no">•••• •••• •••• '+esc(c.last4||'0000')+'</div><div class="wl-bb"><span>'+(c.type==='信用卡'?'额度':'余额')+'</span><b>'+fmtMoney(Number(c.balance)||0)+'</b></div></div>').join('')+'<button type="button" class="wl-add" data-wl-add="cards">添加银行卡</button>';
  return wlPanel0(w,own)}
 function wlRender(){
@@ -10534,7 +10532,7 @@ async function wlGenerate(pid){
  const btn=document.querySelector('[data-wl="gen"]');if(btn){btn.disabled=true;btn.textContent='生成中…'}
  try{
   const sec=S.cfg.secondaryKey&&(S.cfg.secondaryBase||S.cfg.base),cfg=sec?{base:S.cfg.secondaryBase||S.cfg.base,key:S.cfg.secondaryKey,model:S.cfg.secondaryModel||S.cfg.model,temp:.8}:Object.assign({},S.cfg,{temp:.8});
-  const raw=await ask([{role:'system',content:(p.prompt||'')+'\n\n你要为这个角色生成一份模拟的钱包与资产，必须符合人设（职业、财力、生活方式）。只输出严格 JSON：{"balance":数字,"cards":[{"bank":"银行名","type":"储蓄卡或信用卡","last4":"4位数字","balance":数字}],"houses":[{"name":"房产名称或位置","area":数字,"value":数字,"note":"备注"}],"cars":[{"name":"品牌型号","plate":"车牌","value":数字,"note":"备注"}],"incomes":[{"name":"收入来源，如工资、稿费、投资收益","amount":数字,"period":"每月、每年或一次性","note":"备注"}]}。cards 1-4 张，incomes 1-3 条，houses 和 cars 可以是空数组，金额单位为元，银行和地点用虚构或泛称。'},{role:'user',content:'生成'}],null,{},cfg);
+  const raw=await ask([{role:'system',content:(p.prompt||'')+'\n\n你要为这个角色生成一份模拟的钱包与资产，必须符合人设（职业、财力、生活方式）。只输出严格 JSON：{"balance":数字,"cards":[{"bank":"银行名","type":"储蓄卡或信用卡","last4":"4位数字","balance":数字}],"houses":[{"name":"房产名称或位置","area":数字,"value":数字,"note":"备注"}],"cars":[{"name":"品牌型号","plate":"车牌","value":数字,"note":"备注"}],"incomes":[{"name":"收入来源，如工资、稿费、投资收益","amount":数字,"period":"每月、每年或一次性","note":"备注"}]}。cards 1-4 张，incomes 1-3 条，houses 和 cars 可以是空数组，金额单位为元，银行和地点用虚构或泛称。名称、类型、位置和备注直接写简体中文，品牌名保留原名。'},{role:'user',content:'生成'}],null,{},cfg);
   const j=JSON.parse(String(raw).replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim().replace(/^[^{]*/,'').replace(/[^}]*$/,''));
   w.balance=Math.max(0,Number(j.balance)||0);
   const _kin=w.cards.filter(c=>c.kin);w.cards=(j.cards||[]).slice(0,6).map(c=>({id:uid(),bank:String(c.bank||''),type:/信用/.test(c.type)?'信用卡':'储蓄卡',last4:String(c.last4||'0000').replace(/\D/g,'').slice(-4).padStart(4,'0'),balance:Number(c.balance)||0}));
@@ -10643,7 +10641,7 @@ function dyParse(raw){
 
 function dyCtx(p,pid,n,at=Date.now()){const h=(S.chats[pid]||[]).filter(m=>!m.t||m.t<=at),recent=h.filter(m=>!m.recalled&&m.content).slice(-n).map(m=>(m.role==='user'?(S.me.name||'用户'):p.name)+'：'+String(m.content).slice(0,120)).join('\n');return{base:build(p,h)[0].content,recent:recent||'（暂无聊天记录）',now:new Date(at).toLocaleString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long',hour:'2-digit',minute:'2-digit'})}}
 const DY_TRANSLATE='译文一律使用中国大陆通用的书面普通话和简体字。'+cantoneseTranslationRule()+' 保留第一人称、专有名称和原文段落。红线、荧光标记分别用 [[红:对应译文]]、[[蓝:对应译文]] 放到对应片段。';
-const dyCantonese=s=>hasCantoneseText(dyPlain(s));
+
 function dyTranslationValid(content,tr){
  const original=dyPlain(content),translated=dyPlain(tr),plain=translationComparisonText(translated);
  return !!plain&&translationComparisonText(original)!==plain&&usableTranslation(original,translated);
@@ -10660,16 +10658,10 @@ async function dyGenerateEntry(pid,number,entry){
  if(!p)throw new Error('角色不存在');if(!cfg.key)throw new Error('请先在设置里填写 API 密钥');
  const at=entry?.time||Date.now(),x=dyCtx(p,pid,16,at);
  const prev=S.diaries.filter(d=>d.pid===pid&&(d.type||'long')==='long'&&d!==entry&&(!entry||d.time<=at)).slice(-4).map(d=>d.title||d.content.slice(0,16)).join('、');
- const redo=entry?'这是重写同一日期的日记，请重新构思和表述。'+(dyCantonese(entry.content)?'原文用粤语写作，保留粤语作为原文语言。':'')+'\n':'';
- const raw=await askClean([{role:'system',content:x.base+'\n\n【日记写作】\n'+c.sys+(c.extra?'\n'+c.extra:'')+'\n\n【译文规则】'+DY_TRANSLATE},{role:'user',content:`日记时间是${x.now}。\n这时能参考的聊天片段：\n${x.recent}\n${prev?'你之前写过的日记标题（避免重复）：'+prev+'\n':''}${number>1?'这是今天的第'+number+'篇，请换一个角度或话题。\n':''}${redo}请写日记，约${c.len}字。格式：第一行写“标题：……”，空一行后写正文，不要其他说明。\n【重点标记】写完后，请你自己挑 1-3 处最想强调的片段做标记：用 [[红:原句]] 标出（红色下划线，给最扎心、最重要的话），用 [[蓝:原句]] 标出（蓝色荧光笔，给想记住的、甜的或具体的细节）。标记只能包住正文里已有的文字，不能嵌套、不能跨段、不要标在标题上，每处不超过 30 字。\n【格式再强调】标题只写在第一行“标题：……”，正文第一句直接开始写日记，不要在正文里重复标题。\n【译文】若原文使用粤语、外语或非简体书面普通话，正文之后另起一行写【译文】，下一行写“标题：标题的译文”，再换行给出完整译文。原文已是标准简体书面普通话时省略译文。`}],cfg);
+ const redo=entry?'这是重写同一日期的日记，请重新构思和表述。\n':'';
+ const raw=await askClean([{role:'system',content:x.base+'\n\n【日记写作】\n'+c.sys+(c.extra?'\n'+c.extra:'')+storyLanguageRule(p)},{role:'user',content:`日记时间是${x.now}。\n这时能参考的聊天片段：\n${x.recent}\n${prev?'你之前写过的日记标题（避免重复）：'+prev+'\n':''}${number>1?'这是今天的第'+number+'篇，请换一个角度或话题。\n':''}${redo}请写日记，约${c.len}字。格式：第一行写“标题：……”，空一行后写正文，不要其他说明。\n【重点标记】写完后，请你自己挑 1-3 处最想强调的片段做标记：用 [[红:原句]] 标出（红色下划线，给最扎心、最重要的话），用 [[蓝:原句]] 标出（蓝色荧光笔，给想记住的、甜的或具体的细节）。标记只能包住正文里已有的文字，不能嵌套、不能跨段、不要标在标题上，每处不超过 30 字。\n【格式再强调】标题只写在第一行“标题：……”，正文第一句直接开始写日记，不要在正文里重复标题。重点标记只用于简体中文叙述段落。`}],cfg);
  const e=dyParse(raw);if(!e.content){if(entry)throw new Error('模型没有返回日记正文');return null}
- const title=e.title||p.name+'的日记',content=e.content;
- let translation={tr:'',trTitle:''};
- if(dyTranslationValid(content,e.tr))translation={tr:e.tr,trTitle:e.trTitle};
- else if(dyCantonese(content)||e.tr){
-  try{translation=await dyTranslate(title,content,cfg)}catch(e){}
- }
- return {title,content,...translation};
+ return {title:e.title||p.name+'的日记',content:e.content,tr:'',trTitle:'',dialogueOnly:true};
 }
 async function dyGenLong(pid){
  const N=Math.max(1,Math.min(5,+D().count||1));let n=0;
@@ -10681,7 +10673,7 @@ async function dyGenLong(pid){
 }
 async function dyRerollEntry(d){
  if(dyRerolling.has(d.id)||!confirm('重新生成这篇日记？成功后会替换原文和译文，保留日期和点评。'))return;
- const fields=['title','content','tr','trTitle'],before=Object.fromEntries(fields.map(key=>[key,d[key]]));
+ const fields=['title','content','tr','trTitle','dialogueOnly'],before=Object.fromEntries(fields.map(key=>[key,d[key]]));
  const refresh=()=>{if(stack[stack.length-1]==='diary')rDiary(1)};
  dyRerolling.add(d.id);refresh();
  try{
@@ -10825,15 +10817,14 @@ function dyOpen(id,edit,draft){
   const cmSrc=c.cmAv||me.avatar,cmInner=cmSrc?`<img src="${cmSrc}" alt="">`:SIL;
   ov.classList.toggle('dy-still',!first);
   const bar=ed?`<div class="dy-rbar"><button data-cancel>取消</button><span>${isNew?'写日记':'编辑'}</span><button data-ok class="ok">完成</button></div>`:'';
-  const inner=ed?`<div class="dv dv-edit"><input class="dy-t-in" maxlength="40" placeholder="标题" value="${esc(d.title||'')}"><div class="dy-tools"><button data-mk="红"><u>红线</u></button><button data-mk="蓝"><i>荧光笔</i></button><button data-mk="x">清除标记</button></div><textarea class="dy-b-in" data-min="320" placeholder="写点什么…">${esc(d.content||'')}</textarea><div class="dv-rl">译文（可选） <button type="button" data-dy-translate>重新翻译</button></div><input class="dy-rt-in" maxlength="60" placeholder="标题译文" value="${esc(d.trTitle||'')}"><textarea class="dy-r-in" data-min="80" placeholder="简体中文译文，点正文时显示">${esc(d.tr||'')}</textarea></div>`
+  const inner=ed?`<div class="dv dv-edit"><input class="dy-t-in" maxlength="40" placeholder="标题" value="${esc(d.title||'')}"><div class="dy-tools"><button data-mk="红"><u>红线</u></button><button data-mk="蓝"><i>荧光笔</i></button><button data-mk="x">清除标记</button></div><textarea class="dy-b-in" data-min="320" placeholder="写点什么…">${esc(d.content||'')}</textarea><div class="dv-rl">译文（可选） ${d.dialogueOnly?'':'<button type="button" data-dy-translate>重新翻译</button>'}</div><input class="dy-rt-in" maxlength="60" placeholder="标题译文" value="${esc(d.trTitle||'')}"><textarea class="dy-r-in" data-min="80" placeholder="简体中文译文，点正文时显示">${esc(d.tr||'')}</textarea></div>`
   :`<div class="dv">
   <div class="dv-head dy-it" style="--i:0">${avt(u,'button',' data-x aria-label="返回"')}<div class="dv-id"><div class="dv-nm"><b>${esc(u.name)}</b><span class="dv-hd">@${esc(u.handle||o)}</span></div><div class="dv-sub" data-dv="dev">${sub}</div></div></div>
   <p class="dv-copy dy-it${dc.text?'':' empty'}" style="--i:1" data-dv="copy">${esc(dc.text||'点此写一段文案')}</p>
   <div class="dv-line dy-it" style="--i:2" data-dv="line">${icon}<em>${esc(line)}</em></div>
   ${d.title?`<h2 class="dv-title dy-it${d.trTitle?' dv-fo':''}" style="--i:3"><span>${esc(d.title)}</span></h2>`:''}
   ${d.tr||d.trTitle?'<div class="dv-tip dy-it" style="--i:3">点一下文字，查看简体中文译文</div>':''}
-  ${o!=='me'&&!usableTranslation(dyBodyOf(d),d.tr)?generatedTranslationButton([d.title,dyBodyOf(d)].filter(Boolean).join('\n'),o):''}
-  <div class="dv-body${d.tr?' dv-fo':''}">${paras.map((p,i)=>`<p class="dy-it" style="--i:${i+4}">${dyMark(p)}</p>`).join('')}</div>
+  <div class="dv-body${d.tr?' dv-fo':''}">${paras.map((p,i)=>`<p class="dy-it" style="--i:${i+4}">${d.dialogueOnly?storyDialogueHtml(p,dyMark):dyMark(p)}</p>`).join('')}</div>
   <hr class="dv-hr dy-it" style="--i:${paras.length+4}">
   ${d.comment?`<div class="dv-cm dy-it" style="--i:${paras.length+5}"><div class="dv-head dv-uh">${avt(me,'div','',cmInner)}<div class="dv-id"><div class="dv-nm"><b>${esc(S.me.name||'我')}</b>${badge}</div><div class="dv-sub" data-dv="cm">${esc(c.cmLine)}</div></div></div><p class="dv-ct" data-dv="cmt">${esc(d.comment)}</p></div>`:''}
   </div>`;
@@ -11799,7 +11790,7 @@ function xkHead(){const o=$('#v-xinji .xk-tk');if(!o||!XK.p)return;const p=XK.p,
  o.querySelector('#xk-in').placeholder='';const fv=o.querySelector('#xk-fav');if(fv){fv.classList.toggle('on',!!p.fav);fv.setAttribute('aria-label',p.fav?'取消收藏':'收藏')}}
 function xkDraw(){const o=$('#v-xinji .xk-tk');if(!o||!XK.p)return;xkHead();const p=XK.p,bd=o.querySelector('#xk-body'),top=bd.scrollTop,un=(XK.u&&XK.u.name)||'我',cn=(XK.c&&XK.c.name)||'char',e=xkEra(p);
  const cards=(p.talks||[]).map((c,i)=>{const busy=XK.busy===c.id,last=c.th[c.th.length-1];
-  return `<div class="xk-card"><div class="xk-no">№ ${String(i+1).padStart(2,'0')} · ${XK_ERA[e][0]}</div><div class="xk-t">${esc(c.topic||'议题')}</div><p class="xk-q">${esc(c.q)}</p>${c.userQuestion?'':generatedTranslationButton(c.q,XK.c?.id)}`+
+  return `<div class="xk-card"><div class="xk-no">№ ${String(i+1).padStart(2,'0')} · ${XK_ERA[e][0]}</div><div class="xk-t">${esc(c.topic||'议题')}</div><p class="xk-q">${esc(c.q)}</p>`+
    c.th.map(x=>`<div class="xk-v${x.by==='me'?' me':''}"><div class="xk-who">${esc(x.by==='me'?un:cn)}</div><p>${esc(x.t)}</p>${x.by!=='me'?generatedTranslationButton(x.t,XK.c?.id):''}</div>`).join('')+
    (busy?`<div class="xk-wait">${esc(cn)} 正在想…</div>`:'')+
    `<div class="xk-say"><textarea rows="1" data-draft="${c.id}">${esc(XK.draft[c.id]||'')}</textarea><button data-k="say" data-id="${c.id}" aria-label="发表"><svg viewBox="0 0 24 24"><path d="M21 3L3 9.8l7.4 3.4L14 21z"/><path d="M10.4 13.2L21 3"/></svg></button><button data-k="more" data-id="${c.id}" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button></div></div>`}).join('');
@@ -11833,7 +11824,7 @@ function xkSys(){const p=XK.p,u=XK.u||{},c=XK.c,un=u.name||'我',cn=c.name||'角
 function xkJson(out,q){const m=String(out||'').match(/\{[\s\S]*\}/);if(m){try{const o=JSON.parse(m[0]);if(o&&o.view)return{topic:String(o.topic||'').slice(0,12),q:String(o.q||q||'').trim(),view:String(o.view).trim()}}catch(_){}}return{topic:'随想',q:q||'一个值得想一想的问题',view:String(out||'').replace(/[{}"]/g,'').trim()}}
 async function xkNew(q){if(XK.busy)return;const p=XK.p,c=XK.c;if(!c)return toast('先选一个 char');if(!S.cfg.key)return toast('请先在设置里填写 API Key');
  const un=(XK.u&&XK.u.name)||'我',done=(p.talks||[]).map(x=>x.topic).filter(Boolean).join('、');XK.busy='new';XK.ask=!!q;XK.stick=1;xkDraw();
- const sys=xkSys()+'\n\n'+(q?'有人问了你这个问题：'+q:'请你自己抛出一个深度议题（方向任选，不要和已聊过的重复：'+(done||'无')+'），要具体、有张力、有可以争论的分歧点。')+'\n严格只输出一个JSON对象，不要别的文字：{"topic":"6字内标题","q":"'+(q?'问题，照用户原意，可略润色':'问题，40字内')+'","view":"你对这个问题的看法，120到220字，口语，聚焦问题本身，有立场、有理由、有一点个人经历，可以保留矛盾；不提问，不把问题抛给任何人"}';
+ const sys=xkSys()+'\n'+roleDialogueLanguage(c)+' view 是角色原话。\n\n'+(q?'有人问了你这个问题：'+q:'请你自己抛出一个深度议题（方向任选，不要和已聊过的重复：'+(done||'无')+'），要具体、有张力、有可以争论的分歧点。')+'\n严格只输出一个JSON对象，不要别的文字：{"topic":"6字内简体中文标题","q":"'+(q?'问题，照用户原意，可略润色':'简体中文问题，40字内')+'","view":"你对这个问题的看法，120到220字，口语，聚焦问题本身，有立场、有理由、有一点个人经历，可以保留矛盾；不提问，不把问题抛给任何人"}';
  try{const out=await ask([{role:'system',content:sys},{role:'user',content:'开始。（随机标记：'+uid()+'）'}],null,undefined,chatCfg(c.id)),r=xkJson(out,q);
   p.talks.push({id:uid(),topic:r.topic,q:r.q,userQuestion:!!q,th:[{by:'char',t:r.view}],t:Date.now()});save()}
  catch(e){toast('生成失败：'+(e.message||'未知错误'))}
@@ -11843,7 +11834,7 @@ async function xkReply(card,regen){if(XK.busy)return;const c=XK.c,u=XK.u||{};if(
  const msgs=[{role:'user',content:'议题：「'+card.q+'」\n请你先说说看法。'}];base.forEach(x=>{const r=x.by==='me'?'user':'assistant',l=msgs[msgs.length-1];if(l.role===r)l.content+='\n'+x.t;else msgs.push({role:r,content:x.t})});
  if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'（请继续说）'});
  XK.busy=card.id;XK.stick=1;if(regen)card.th=base;xkDraw();
- const sys=xkSys()+'\n\n这是一张议题卡片，议题：「'+card.q+'」。'+un+'（也就是正在和你当面说话的人）刚发表了自己的看法。你要说的仍是你自己的看法：可以直接对'+un+'刚说的话回应一两句，用「你」称呼（同意、反驳或补充），但重点是继续阐明你对这个问题的想法和理由；80到180字；不要提问，不要用反问收尾，不要每次都点名；严格不出戏（OOC）；只输出你要说的话，不加引号、标签、JSON。';
+ const sys=xkSys()+'\n'+roleDialogueLanguage(c)+'\n\n这是一张议题卡片，议题：「'+card.q+'」。'+un+'（也就是正在和你当面说话的人）刚发表了自己的看法。你要说的仍是你自己的看法：可以直接对'+un+'刚说的话回应一两句，用「你」称呼（同意、反驳或补充），但重点是继续阐明你对这个问题的想法和理由；80到180字；不要提问，不要用反问收尾，不要每次都点名；严格不出戏（OOC）；只输出你要说的话，不加引号、标签、JSON。';
  try{const out=await ask([{role:'system',content:sys},...msgs],null,undefined,chatCfg(c.id));const t=String(out||'').trim();if(!t)throw new Error('没有返回内容');card.th.push({by:'char',t});save()}
  catch(e){toast('生成失败：'+(e.message||'未知错误'))}
  XK.busy='';XK.stick=1;xkDraw()}
@@ -12209,7 +12200,7 @@ function keepScroll(fn){const sc=$('#yt-sc'),y=sc?sc.scrollTop:0;fn();const n=$(
 const KD={feed:['v','影片推薦（各種領域：生活、科技、美食、故事、旅行、科普…）'],music:['v','音樂類影片（MV、現場演出、歌單、純音樂）'],shorts:['s','短影片 Shorts（搞笑、治癒、動物、日常、小知識）'],live:['l','正在直播的直播間（v 填觀看人數，如 7528；dur 留空字串）']};
 async function gen(kind,q,n){
  const cfg={base:(S.cfg.secondaryBase||'').trim()||S.cfg.base,key:(S.cfg.secondaryKey||'').trim()||S.cfg.key,model:(S.cfg.secondaryModel||'').trim()||S.cfg.model,temp:.9,stream:false};if(!cfg.key||!cfg.base){toast('先在設定裡填好 API（副 API 或主 API）');return null}
- const k=KD[kind]||KD.feed,msgs=[{role:'system',content:'你在模擬 YouTube 的推薦內容。只輸出一個 JSON 數組，不要解釋，不要代碼塊。每項字段：t 標題；ch 頻道名（不帶 @）；v 觀看數（如 16萬、3.2萬、1,204）；ago（如 4 天前、1 個月前）；dur（如 11:48，短影片如 0:27）；cap 一句簡短描述或字幕；hue 0-360 的整數；cm 為 6 到 8 條留言的數組（熱門排前），必須緊扣該影片的標題與內容，像真實的 YouTube 評論區：語氣和長度各不相同（玩梗吐槽、真情實感的共鳴、分享自己的經歷、提問、補充冷知識、搶沙發、一句話短評、幾十字的長評），用戶名風格各異（如 tuoma四、王位-v7j、Kiki_0319、阿宅日常，有的帶數字或英文後綴），偶爾用 emoji 或網路用語，可繁簡混用；lk 點贊數呈長尾分佈（個別上萬，多數幾十到幾百，也有個位數）；ago 各不相同（幾小時前到 2 年前）；其中 2 到 3 條帶 rp（1 到 3 條回覆，要真的接話、有來有往，可以 @ 對方）。每條 {n,t,lk,ago,rp}。標題要有真實平台的味道，風格多樣，可以混合繁體、簡體、英文；不要使用真實存在的知名人物姓名或品牌名稱。'},{role:'user',content:'生成 '+(n||6)+' 條'+k[1]+(q?'，主題／關鍵詞：'+q:'')+'。已有標題（不要重複）：'+yd()[kind==='music'?'music':kind==='live'?'live':kind==='shorts'?'shorts':'feed'].slice(0,12).map(x=>x.t).join('｜')}];
+ const k=KD[kind]||KD.feed,msgs=[{role:'system',content:'你在模擬 YouTube 的推薦內容。只輸出一個 JSON 數組，不要解釋，不要代碼塊。每項字段：t 简体中文标题；ch 頻道名（不帶 @）；v 觀看數（如 16萬、3.2萬、1,204）；ago（如 4 天前、1 個月前）；dur（如 11:48，短影片如 0:27）；cap 一句简体中文描述；hue 0-360 的整數；cm 為 6 到 8 條留言的數組（熱門排前），必須緊扣該影片的標題與內容，像真實的 YouTube 評論區：語氣和長度各不相同（玩梗吐槽、真情實感的共鳴、分享自己的經歷、提問、補充冷知識、搶沙發、一句話短評、幾十字的長評），用戶名風格各異（如 tuoma四、王位-v7j、Kiki_0319、阿宅日常，有的帶數字或英文後綴），偶爾用 emoji 或網路用語，可繁簡混用；lk 點贊數呈長尾分佈（個別上萬，多數幾十到幾百，也有個位數）；ago 各不相同（幾小時前到 2 年前）；其中 2 到 3 條帶 rp（1 到 3 條回覆，要真的接話、有來有往，可以 @ 對方）。每條 {n,t,lk,ago,rp}。标题要有真实平台的味道，风格多样；不要使用真實存在的知名人物姓名或品牌名稱。'},{role:'user',content:'生成 '+(n||6)+' 條'+k[1]+(q?'，主題／關鍵詞：'+q:'')+'。已有標題（不要重複）：'+yd()[kind==='music'?'music':kind==='live'?'live':kind==='shorts'?'shorts':'feed'].slice(0,12).map(x=>x.t).join('｜')}];
  let txt;try{txt=await ask(msgs,null,{},cfg)}catch(e){toast('生成失敗：'+(e.message||e));return null}
  const m=String(txt).match(/\[[\s\S]*\]/);if(!m){toast('生成失敗：格式不對，再試一次');return null}
  let arr;try{arr=JSON.parse(m[0])}catch(e){toast('生成失敗：格式不對，再試一次');return null}
@@ -12261,7 +12252,7 @@ function cmPreview(v){const a=cmAll(v).slice().sort((x,y)=>(y.lk||0)-(x.lk||0)),
 function watch(id){
  const v=find(id);if(!v)return;hist(v);const d=yd(),sub=d.subs.includes(v.ch),live=v.k==='l';
  let player=`<div class="yt-pl" id="yt-pl" style="${bg(v)}">${v.th?'':`<em class="yt-tt">${E(v.t)}</em>`}${v.mine&&v.m==='video'?`<video id="yt-pv" data-m="${v.id}" controls playsinline></video>`:v.mine&&v.m==='image'?`<img data-m="${v.id}" class="yt-pimg" alt="">`:`<button class="yt-pp" data-a="pp">${I.play}</button>`}${live?`<span class="yt-bd">${I.live}直播</span>`:''}<i class="yt-pbar"><u id="yt-pu"></u></i></div>`;
- openOv(`<div class="yt-wh"><button class="yt-bk" data-a="ovx">‹</button><span class="yt-sp"></span><button data-a="mo:${v.id}">${I.more}</button></div>${player}<div class="yt-wb"><h2>${E(v.t)}</h2><small class="yt-ws">${live?'<span id="yt-vw">'+E(v.v)+'</span> 人正在觀看':'▷'+E(v.v)+'　'+E(v.ago)}</small><div class="yt-r3 w"><span class="yt-av" style="${chcol(v)}">${chav(v)}</span><b>@${E(v.ch)}</b><button class="yt-sb${sub?' on':''}" data-a="subw:${v.id}">${sub?'已訂閱':'訂閱'}</button></div><div class="yt-chips"><button data-a="likew:${v.id}">${has('liked',v.id)?I.likeF:I.like}<span>喜歡</span></button><button data-a="svw:${v.id}">${has('later',v.id)?I.svF:I.sv}<span>稍後觀看</span></button><button data-a="share:${v.id}">${I.share}<span>分享</span></button>${v.mine?`<button data-a="del:${v.id}">${I.more}<span>刪除</span></button>`:''}</div>${v.cap?`<div class="yt-ds">${E(v.cap)}</div>`:''}${live&&v.mine?`<button class="yt-end" data-a="endlive:${v.id}">結束直播</button>`:''}${v.mine?'':generatedTranslationButton([v.t,v.cap].filter(Boolean).join('\n'))}${cmPreview(v)}</div>`,'w');
+ openOv(`<div class="yt-wh"><button class="yt-bk" data-a="ovx">‹</button><span class="yt-sp"></span><button data-a="mo:${v.id}">${I.more}</button></div>${player}<div class="yt-wb"><h2>${E(v.t)}</h2><small class="yt-ws">${live?'<span id="yt-vw">'+E(v.v)+'</span> 人正在觀看':'▷'+E(v.v)+'　'+E(v.ago)}</small><div class="yt-r3 w"><span class="yt-av" style="${chcol(v)}">${chav(v)}</span><b>@${E(v.ch)}</b><button class="yt-sb${sub?' on':''}" data-a="subw:${v.id}">${sub?'已訂閱':'訂閱'}</button></div><div class="yt-chips"><button data-a="likew:${v.id}">${has('liked',v.id)?I.likeF:I.like}<span>喜歡</span></button><button data-a="svw:${v.id}">${has('later',v.id)?I.svF:I.sv}<span>稍後觀看</span></button><button data-a="share:${v.id}">${I.share}<span>分享</span></button>${v.mine?`<button data-a="del:${v.id}">${I.more}<span>刪除</span></button>`:''}</div>${v.cap?`<div class="yt-ds">${E(v.cap)}</div>`:''}${live&&v.mine?`<button class="yt-end" data-a="endlive:${v.id}">結束直播</button>`:''}${cmPreview(v)}</div>`,'w');
  const m=ov().querySelector('[data-m]');if(m)media(m.dataset.m).then(u=>{if(u)m.src=u});
  if(live){const e=()=>{const s=$('#yt-vw');if(!s){clearInterval(YT.ovt);return}const x=+String(v.v).replace(/[^\d]/g,'')||100;s.textContent=String(Math.max(1,x+rnd(9)-3)).replace(/\B(?=(\d{3})+$)/g,',')};clearInterval(YT.ovt);YT.ovt=setInterval(e,2500)}
 }
