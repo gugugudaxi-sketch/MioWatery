@@ -90,6 +90,12 @@ svg{width:20px;height:20px;flex:none}
 .row p{font-weight:600}
 .row small{display:block;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tm{font-size:11px;color:var(--sub);flex:none}
+.img-retry{flex:none;align-self:center;width:28px;height:28px;padding:0;border-radius:50%;border:1px solid rgba(128,128,128,.4);background:transparent;color:var(--sub);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.img-retry svg{width:15px;height:15px;display:block}
+.img-retry:active{opacity:.6}
+.img-retry.spin{pointer-events:none;opacity:.7}
+.img-retry.spin svg{animation:imgRetrySpin .9s linear infinite}
+@keyframes imgRetrySpin{to{transform:rotate(360deg)}}
 .sec{padding:12px 16px 6px;font-size:12px;color:var(--sub)}
 /* posts */
 .po{display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
@@ -3888,7 +3894,7 @@ function build(p,h,split,opt){
   if(notes.length)sys+='\n\n【最近的纸条】\n'+notes.join('\n---\n').slice(-NOTE_TOTAL);
   {const offm=offlineCtx(p);if(offm)sys+='\n\n'+offm}
   /* L4/L5 尾巴：每轮可能变，放缓存断点之后 */
-  let tail=((opt&&opt.noTr)?'':String(offlineTail(p,h)||''))+String(msTogetherCtx(p)||'')+String(cpWishCtx(p)||'')+String(npcCtx(p)||'')+String(coreadCtx(p)||'');
+  let tail=((opt&&opt.noTr)?'':String(offlineTail(p,h)||''))+String(msTogetherCtx(p)||'')+String(cpWishCtx(p)||'')+String(npcCtx(p)||'')+String(coreadCtx(p)||'')+String(blkCtx(p)||'');
   const wbB=wb.filter(w=>w.position==='before').map(w=>w.content),wbA=wb.filter(w=>w.position!=='before').map(w=>w.content);
   if(wbB.length||wbA.length)tail+='\n\n【世界书】\n'+[...wbB,...wbA].join('\n\n');
   const rc=dailyRecall(cc);if(rc)tail+='\n\n'+rc;
@@ -5047,21 +5053,112 @@ const MGQ={wait:0,i:0,anon:1};
 const MGS={anon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 11l2-6.5h11l2 6.5M2.5 11h19"/><circle cx="8" cy="16.5" r="2.6"/><circle cx="16" cy="16.5" r="2.6"/><path d="M10.6 16.2h2.8"/></svg>',name:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><circle cx="12" cy="8" r="3.7"/><path d="M5 20c0-4 3.1-6.5 7-6.5s7 2.5 7 6.5z"/></svg>',sig:'<svg width="18" height="14" viewBox="0 0 18 14" fill="currentColor"><rect x="0" y="10" width="2.4" height="4"/><rect x="4" y="7" width="2.4" height="7"/><rect x="8" y="4" width="2.4" height="10"/><rect x="12" y="1" width="2.4" height="13"/></svg>',bat:'<svg width="24" height="12" viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1.5"><rect x=".75" y=".75" width="20" height="10.5" rx="1"/><path d="M22.2 4v4"/><rect x="3" y="3" width="9" height="6" fill="currentColor" stroke="none"/></svg>',back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',send:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'};
 const mgT=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())};
 function MG(){const m=S.msgApp=S.msgApp||{};m.by=m.by||{};m.tab=m.tab||'box';m.skin='sms';const u=S.activeUserProfile||'_',d=m.by[u]=m.by[u]||{box:[],qa:[]};return{m,d}}
-const mgPool=()=>{const b=momentBound();return b.length?b:S.personas.filter(p=>!p.blocked)};
+const mgPool=()=>{const b=S.personas.filter(p=>p.boundUser===S.activeUserProfile);return b.length?b:S.personas.slice()};
 function mgChar(){const{m}=MG(),pl=mgPool();let p=pl.find(x=>x.id===m.char);if(!p){p=pl[0];m.char=p?p.id:''}return p}
 function mgList(){const{m,d}=MG(),p=mgChar();return p?d.box.filter(x=>x.cid===p.id&&x.ch===m.skin).sort((a,b)=>b.t-a.t):[]}
 const mgSys=(p,x)=>build(p,S.chats[p.id]||[])[0].content+'\n\n'+x;
 function mgJ(raw){const t=String(raw||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''),a=t.indexOf('{'),z=t.lastIndexOf('}');if(a>=0&&z>a){try{return JSON.parse(t.slice(a,z+1))}catch(_){}}return{text:t}}
 const mgOk=()=>{if(!mgChar()){toast('先在联系人设定里添加角色');return 0}if(!S.cfg.key){toast('请先在设置里填写 API Key');return 0}return!MGQ.wait};
 async function mgGen(note){
- if(!mgOk())return;const p=mgChar(),{m,d}=MG(),ch='sms',pg=false;MGQ.wait=1;mgDraw();
+ if(!mgOk())return;const p=mgChar(),{m,d}=MG(),ch='sms';MGQ.wait=1;mgDraw();
  try{
-  const sys=mgSys(p,'【讯息App】你现在用'+(pg?'老式传呼机（BP机），只能发很短的文字寻呼':'很老的功能机短信')+'，主动给用户「'+S.me.name+'」发一条你自己想说的话——可以是想念、碎碎念、突然想到的事、约定、关心，或没来得及当面说的话，要符合你的人设和你们的关系。'+(pg?'不超过40字，像传呼台留言，简短克制。':'不超过80字，像老手机短信，可有落款。')+'不要emoji、颜文字、markdown，不要出戏。只输出JSON：{"text":"正文"}');
-  const r=mgJ(await ask([{role:'system',content:sys},{role:'user',content:note?'（用户用同一台设备回了你：'+note+'。请回一条。）':'（请发出一条你此刻想说的话。）'}],null)),tx=String(r.text||r.reply||'').trim();
-  if(!tx)throw new Error('没有收到内容');
-  d.box.push({id:'mg'+Date.now().toString(36),cid:p.id,ch,text:tx,re:note||'',t:Date.now()});if(d.box.length>200)d.box.splice(0,d.box.length-200);MGQ.i=0;MGQ.hist=0;
+  const wasU=!!p.ublk,hs=(p.blocked||p.ublk)?blkHist(p):'',
+  sys=mgSys(p,'【讯息App】你现在用很老的功能机短信，主动给用户「'+S.me.name+'」发一条你自己想说的话——可以是想念、碎碎念、突然想到的事、约定、关心，或没来得及当面说的话，要符合你的人设和你们的关系。不超过80字，像老手机短信，可有落款。不要emoji、颜文字、markdown，不要出戏。'+(hs?'\n最近的传讯记录：\n'+hs+'\n':'')+blkMgFmt(p));
+  const r=mgJ(await ask([{role:'system',content:sys},{role:'user',content:note?'（用户用同一台设备回了你：'+note+'。请回一条。）':'（请发出一条你此刻想说的话。）'}],null)),tx=String(r.text||r.reply||'').trim(),rel=r.release===true||r.release==='true';
+  try{blkApplyMg(p,r)}catch(_){}
+  if(!tx){
+   if(!wasU)throw new Error('没有收到内容');
+   d.box.push({id:'mg'+Date.now().toString(36),cid:p.id,ch,text:rel?'（TA 没有说话，但把你放出来了）':'（TA 没有回应）',re:note||'',t:Date.now(),ig:1});
+   if(!rel)toast(p.name+' 没有回应');
+  }else d.box.push({id:'mg'+Date.now().toString(36),cid:p.id,ch,text:tx,re:note||'',t:Date.now()});
+  if(d.box.length>200)d.box.splice(0,d.box.length-200);MGQ.i=0;MGQ.hist=0;
  }catch(e){toast('发送失败：'+(e&&e.message||'未知错误'))}
  MGQ.wait=0;save();mgDraw()}
+
+/* ===== 拉黑玩法：改签名 / 角色拉黑你 / 被拉黑后的主动传讯 ===== */
+const BLK={busy:new Set(),on:0};
+const blkLocked=p=>!!(p&&(p.blocked||p.ublk));
+const blkDur=ms=>{const m=Math.max(1,Math.round(ms/60000));return m<60?m+'分钟':m<1440?(Math.round(m/6)/10)+'小时':(Math.round(m/144)/10)+'天'};
+const blkMax=cc=>{const v=cc&&cc.blkMax;return(v===undefined||v===null||v===''||!isFinite(+v))?4:Math.max(0,Math.min(50,Math.round(+v)))};
+const blkDayKey=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
+const blkUid=p=>(p&&p.boundUser)||S.activeUserProfile||'_';
+function blkBox(p){S.msgApp=S.msgApp||{};S.msgApp.by=S.msgApp.by||{};const u=blkUid(p);return S.msgApp.by[u]=S.msgApp.by[u]||{box:[],qa:[]}}
+function blkCtx(p,t){
+ if(!p)return'';const T=t||Date.now();let s='';
+ if(p.blocked)s+='\n\n【拉黑状态】用户已经把你拉黑了，已持续'+blkDur(T-(p.blockedAt||T))+'。你现在不能在聊天里发消息，只能通过「传讯」联系TA；TA理不理你、什么时候放你出来，由TA决定。按你的人设和你们的关系自然反应（生气、委屈、着急、示弱、冷静都可以），不要出戏。';
+ if(p.ublk)s+='\n\n【拉黑状态】你已经把用户拉黑了，已持续'+blkDur(T-((p.ublk&&p.ublk.t)||T))+'。TA现在不能在聊天里给你发消息，也不能让你回复，只能通过「传讯」联系你。理不理TA、要不要把TA放出来（解除拉黑），由你自己决定。';
+ return s}
+const blkRule=p=>'【签名与拉黑】1. 你有自己的个性签名（即你的个人简介），当前是：「'+String(p.bio||'').slice(0,120)+'」。你的心境或状态确实变了、想换签名时，在JSON里加 "bio":"新签名"（60字以内，符合人设）；不想改就不要写这个字段，不要每次都改。2. 你可以拉黑用户：在JSON里加 "block_user":true。慎用！拉黑后用户在聊天里不能给你发消息、也无法让你回复，只能通过「传讯」联系你。只有真的无法忍受、而且符合你的人设时才用，不要因为小事、玩笑或一时赌气就拉黑，没有把握就不要拉黑。这两个字段是系统字段，不要在 messages 的文字里提到它们。';
+const blkMgFmt=p=>'你也可以改自己的个性签名（即个人简介，当前是：「'+String(p.bio||'').slice(0,120)+'」）：想换就在JSON里加 "bio":"新签名"（60字以内），不想改就别写。'+(p.ublk?'你已经把用户拉黑了，TA是用传讯来找你的：想回就在 text 里写回复，不想理TA就让 text 留空；想把TA放出来（解除拉黑）就加 "release":true，还没消气就别加。只输出JSON：{"text":"回复，不想理则留空","release":false,"bio":""}':'只输出JSON：{"text":"正文","bio":""}');
+function blkSetBio(p,bio){
+ bio=String(bio==null?'':bio).trim().replace(/\s+/g,' ').slice(0,80);
+ if(!p||!bio||bio===String(p.bio||'').trim())return false;
+ p.bio=bio;save();toast(p.name+' 改了签名：'+bio.slice(0,40),3800);return true}
+function blkApplyAI(pid,data){
+ const p=P(pid);if(!p||!data||typeof data!=='object')return;
+ const b=data.bio!=null?data.bio:data.signature;if(b)blkSetBio(p,b);
+ if((data.block_user===true||data.block_user==='true')&&!p.ublk){p.ublk={t:Date.now()};save();toast(p.name+' 把你拉黑了，去传讯找 TA',4200);try{if(stack[stack.length-1]==='chat'&&cur===pid)draw()}catch(_){}}}
+function blkApplyMg(p,r){
+ if(!r||typeof r!=='object')return;if(r.bio)blkSetBio(p,r.bio);
+ if(p.ublk&&(r.release===true||r.release==='true')){delete p.ublk;save();toast(p.name+' 把你放出来了，可以回聊天了',4200)}}
+function blkSet(p,on){
+ const cc=CC(p.id);p.blocked=!!on;
+ if(on){p.blockedAt=Date.now();cc.blkPro={next:Date.now()+Math.round((1+Math.random()*4)*60000),day:'',cnt:0,off:0}}
+ else{p.blockedAt=0;delete cc.blkPro}
+ save()}
+function blkOpenMg(pid){
+ const{m}=MG();if(P(pid)){m.char=pid;m.tab='box';MGQ.i=0;MGQ.hist=0;save()}
+ if(stack[stack.length-1]==='msgs'){try{mgDraw()}catch(_){}}else go('msgs')}
+function blkOpenAny(pid){if(!P(pid))return;cur=pid;if(blkLocked(P(pid)))blkOpenMg(pid);else go('chat')}
+function blkDeny(p){
+ if(p.ublk&&!p.blocked)iosSheet({title:p.name+' 把你拉黑了，聊天里发不了消息，可以去传讯找 TA',items:[{label:'去传讯',run:()=>blkOpenMg(p.id)}]});
+ else toast('已拉黑，请先解除拉黑')}
+function blkHist(p){
+ return blkBox(p).box.filter(x=>x.cid===p.id).sort((a,b)=>a.t-b.t).slice(-6).map(x=>{
+  let s='';if(x.re)s+='['+tsAI(x.t)+'] 用户传讯：'+x.re+'\n';
+  s+=x.ig?'（你没有回应）':'['+tsAI(x.t)+'] 你：'+x.text;return s}).join('\n')}
+async function blkGen(p,t,st){
+ const T=t||Date.now(),hs=blkHist(p),
+ sys=build(p,S.chats[p.id]||[],true)[0].content+blkCtx(p,T)+'\n\n【传讯】现在是'+tsAI(T)+'。你在聊天里发不了消息，只能用「传讯」（老式功能机短信）联系用户「'+S.me.name+'」。今天你已经给TA传讯'+st.cnt+'条。'+(hs?'\n最近的传讯记录：\n'+hs:'')+'\n请决定这次要不要发、发什么（想念、委屈、道歉、生气、试探、示弱……按人设和你们的关系，不要重复上一条，不要提系统、AI）；也可以选择沉默（text 留空）；如果你觉得再发也没用、决定彻底放弃，就写 "give_up":true。text 不超过80字，像老手机短信，不要emoji、颜文字、markdown，不要出戏。next_min 是你希望下次再传讯的间隔（分钟，20到720之间的整数）。你也可以改自己的个性签名（当前是：「'+String(p.bio||'').slice(0,120)+'」）：想换就加 "bio":"新签名"（60字以内），不想改就别写。只输出JSON：{"text":"正文，沉默则留空","next_min":120,"give_up":false,"bio":""}';
+ return mgJ(await askClean([{role:'system',content:sys},{role:'user',content:'（请决定这次是否传讯。）'}],chatCfg(p.id)))}
+async function blkRun(p){
+ const cc=CC(p.id);if(!p.blockedAt)p.blockedAt=Date.now();
+ let st=cc.blkPro;if(!st)st=cc.blkPro={next:p.blockedAt+Math.round((1+Math.random()*4)*60000),day:'',cnt:0,off:0};
+ if(st.off||blkMax(cc)<=0||st.next>Date.now())return;
+ BLK.busy.add(p.id);let made=0,it=0,last='';
+ try{
+  while(it++<8&&made<4&&p.blocked&&!st.off){
+   const now=Date.now(),max=blkMax(cc);if(max<=0||st.next>now)break;
+   const t=now-st.next>150000?st.next+Math.floor(Math.random()*40000):now,dk=blkDayKey(t);
+   if(st.day!==dk){st.day=dk;st.cnt=0}
+   if(st.cnt>=max){const d=new Date(t);st.next=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime()+Math.round((1+Math.random()*59)*60000);continue}
+   let r;try{r=await blkGen(p,t,st)}catch(e){st.next=Date.now()+15*60000;break}
+   if(!p.blocked)break;
+   const tx=String(r.text||r.reply||'').trim();let nm=Math.round(+r.next_min);
+   if(!isFinite(nm)||nm<=0)nm=60+Math.floor(Math.random()*180);nm=Math.max(20,Math.min(720,nm));
+   if(r.bio)blkSetBio(p,r.bio);
+   if(tx){const d=blkBox(p);d.box.push({id:'mg'+t.toString(36)+Math.random().toString(36).slice(2,5),cid:p.id,ch:'sms',text:tx,re:'',t,pro:1});if(d.box.length>200)d.box.splice(0,d.box.length-200);st.cnt++;made++;last=tx}
+   if(r.give_up===true||r.give_up==='true')st.off=1;
+   st.next=t+nm*60000;save();
+  }
+ }finally{BLK.busy.delete(p.id)}
+ if(!st.off&&st.next<Date.now())st.next=Date.now()+Math.round((20+Math.random()*100)*60000);
+ save();
+ if(made){if(stack[stack.length-1]==='msgs'){try{MGQ.i=0;MGQ.hist=0;mgDraw()}catch(_){}}blkNotify(p,last,made)}}
+function blkNotify(p,txt,n){
+ if(S.cfg.notifyPopup===false)return;
+ const body='传讯：'+String(txt||'').replace(/\s+/g,' ').slice(0,80)+(n>1?'（共'+n+'条）':'');
+ if(document.hidden){try{unreadN++;const r=navigator.setAppBadge&&navigator.setAppBadge(unreadN);r&&r.catch&&r.catch(()=>{});document.title='('+unreadN+') Mio水汪汪'}catch(_){}try{xsjSysNotify(p,body,p.id)}catch(_){}return}
+ if(stack[stack.length-1]==='msgs'&&mgChar()&&mgChar().id===p.id)return;
+ let b=$('#ban');if(!b){b=document.createElement('div');b.id='ban';document.body.appendChild(b)}
+ b.innerHTML=`<div class="av">${av(p)}</div><div class="bt"><b>${esc(p.name)}</b><span>${esc(body)}</span></div>`;
+ b.onclick=()=>{b.classList.remove('on');blkOpenMg(p.id)};
+ requestAnimationFrame(()=>b.classList.add('on'));clearTimeout(notifyMsg.t);notifyMsg.t=setTimeout(()=>b.classList.remove('on'),4800)}
+async function blkTick(){
+ if(BLK.on||!S.cfg||!S.cfg.key)return;BLK.on=1;
+ try{for(const p of (S.personas||[]).slice()){if(p.blocked&&!BLK.busy.has(p.id)){try{await blkRun(p)}catch(_){}}}}finally{BLK.on=0}}
+setInterval(blkTick,60000);setTimeout(blkTick,3500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(blkTick,300)});
 async function mgAnswer(e){
  const p=P(e.cid);if(!p||MGQ.wait)return;if(!S.cfg.key)return toast('请先在设置里填写 API Key');MGQ.wait=1;mgDraw();
  try{
@@ -5885,7 +5982,7 @@ document.addEventListener('click',e=>{
   else if(x=q('[data-delp]')){e.preventDefault();e.stopPropagation();const id=x.dataset.delp;if(confirm('确定删除这条帖子吗？')){S.posts=S.posts.filter(p=>p.id!==id);if(S.postReplies)delete S.postReplies[id];save();R[stack[stack.length-1]]();toast('帖子已删除')}}
   else if(x=q('[data-pmenu]')){e.stopPropagation();postMenu(x.dataset.pmenu)}
   else if(x=q('[data-open-post]')){if(q('[data-like],[data-prof]'))return;activePostId=x.dataset.openPost;go('postdetail')}
-  else if(x=q('[data-unb]')){P(x.dataset.unb).blocked=false;save();rApp()}
+  else if(x=q('[data-unb]')){blkSet(P(x.dataset.unb),false);rApp()}
   else if(x=q('[data-prof]')){if(!(stack[stack.length-1]==='prof'&&PID===x.dataset.prof)){PID=x.dataset.prof;go('prof')}}
   else if(q('#np'))modal('',v=>{if(v.trim()){S.posts.unshift({id:uid(),pid:'me',uid:S.activeUserProfile,text:v.trim(),time:Date.now(),rp:0,rt:0,likes:0,bm:0,views:0,liked:0});save();rApp()}});
   else if(q('#rf'))newPost();
@@ -6695,7 +6792,7 @@ function bub(m,i,first,last){
   r.innerHTML=`<div class="av" ${!me&&i>=0?'data-thought-i="'+i+'" title="查看角色内心想法"':''}>${av(u)}</div><div class="col">${first&&!me?`<div class="nm">${esc((CC(cur).roleNote||'').trim()||u.name)}</div>`:''}${quoteHTML(m,me)}<div class="bw"><div class="m"></div>${last&&m.t&&CC(cur).tsMode!=='wx'?`<span class="tm">${hm(m.t)}</span>`:''}</div></div>`;
   if(!me&&m.reasoning&&S.cfg.showRsn!==false){const w=document.createElement('div');w.className='rsn';w.innerHTML='<button type="button" class="rsn-h">思维链<i>›</i></button><div class="rsn-b">'+esc(m.reasoning)+'</div>';w.querySelector('.rsn-h').onclick=ev=>{ev.stopPropagation();w.classList.toggle('on')};const bw=r.querySelector('.bw');bw.parentNode.insertBefore(w,bw)}
   const el=r.querySelector('.m'),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);
-  if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.image){el.classList.add('image-msg');el.innerHTML=`${m.content?`<div>${esc(m.content)}</div>`:''}<img src="${m.image}" alt="聊天图片" style="display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px;margin-top:${m.content?'6px':'0'}">`}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio){el.classList.add('voice-msg');el.innerHTML=`<button type="button" class="voice-play" data-play-audio="${i}" aria-label="展开或收起语音文字"><span class="voice-arrow" aria-hidden="true"></span><span class="voice-wave" aria-hidden="true">${'<i></i>'.repeat(9)}</span></button><span class="voice-transcript">${esc(m.content||'语音消息')}</span>`;el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();el.classList.toggle('show-text')})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(CC(cur).trOn&&m.trOpen&&m.role==='assistant'&&!m.image&&!m.audio&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m));$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
+  if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.image){el.classList.add('image-msg');el.innerHTML=`${m.content?`<div>${esc(m.content)}</div>`:''}<img src="${m.image}" alt="聊天图片" style="display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px;margin-top:${m.content?'6px':'0'}">`}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio){el.classList.add('voice-msg');el.innerHTML=`<button type="button" class="voice-play" data-play-audio="${i}" aria-label="展开或收起语音文字"><span class="voice-arrow" aria-hidden="true"></span><span class="voice-wave" aria-hidden="true">${'<i></i>'.repeat(9)}</span></button><span class="voice-transcript">${esc(m.content||'语音消息')}</span>`;el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();el.classList.toggle('show-text')})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(CC(cur).trOn&&m.trOpen&&m.role==='assistant'&&!m.image&&!m.audio&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
 }
 function applyChatWall(){const v=$('#v-chat');if(!v)return;const u=(CC(cur).wall||S.chatWall||'');v.style.backgroundImage=u?`url("${String(u).replace(/"/g,'%22')}")`:'';v.style.backgroundSize='cover';v.style.backgroundPosition='center';v.classList.toggle('has-wall',!!u)}
 function pickWall(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.82))};im.src=URL.createObjectURL(f)};i.click()}
@@ -6882,13 +6979,13 @@ async function recVoice(){
   ov.querySelector('#rv-s').onclick=()=>stop();
   try{mr.start(1000);setTimeout(startSR,400)}catch(e){cancelled=true;fin();ended=true;toast('录音启动失败')}
 }
-$('#pm-voice').onclick=()=>{$('#pm').classList.remove('on');iosSheet({title:'发送语音',items:[{label:'录音（我自己说）',run:()=>recVoice()},{label:'输入文字，合成语音',run:()=>voiceByText()}]})};
+$('#pm-voice').onclick=()=>{$('#pm').classList.remove('on');if(blkLocked(P(cur)))return blkDeny(P(cur));iosSheet({title:'发送语音',items:[{label:'录音（我自己说）',run:()=>recVoice()},{label:'输入文字，合成语音',run:()=>voiceByText()}]})};
 const voiceByText=async()=>{ $('#pm').classList.remove('on');const text=await askText('发送模拟语音','输入你想说的话；会合成语音并作为语音消息发送');if(text===null||!text.trim())return;try{const audio=await makeVoice(text.trim());S.chats[cur].push({role:'user',content:text.trim(),audio,t:Date.now()});save();draw();toast('语音消息已发送')}catch(e){toast('语音生成失败：'+e.message)}};
 
-$('#pm-narr').onclick=async()=>{$('#pm').classList.remove('on');const text=await askText('发送旁白','写下你的动作、神态、心理或环境，会以旁白形式显示在聊天里');if(text===null||!text.trim())return;S.chats[cur].push({role:'user',content:text.trim(),narr:1,t:Date.now()});save();draw()};
+$('#pm-narr').onclick=async()=>{$('#pm').classList.remove('on');if(blkLocked(P(cur)))return blkDeny(P(cur));const text=await askText('发送旁白','写下你的动作、神态、心理或环境，会以旁白形式显示在聊天里');if(text===null||!text.trim())return;S.chats[cur].push({role:'user',content:text.trim(),narr:1,t:Date.now()});save();draw()};
 $('#clear').onclick=()=>{if(confirm('清空这段对话？')){S.chats[cur]=[];save();draw()}};
 $('#redo').onclick=()=>{
-  if(busy)return;if(P(cur).blocked)return toast('已拉黑，请先解除拉黑');if(!S.cfg.key)return toast('请先在设置里填写 API Key');const h=S.chats[cur];
+  if(busy)return;if(blkLocked(P(cur)))return blkDeny(P(cur));if(!S.cfg.key)return toast('请先在设置里填写 API Key');const h=S.chats[cur];
   $('#pm').classList.remove('on');
   if(h.length&&h[h.length-1].role==='assistant'){
     if(!h.slice(0,-1).some(m=>m.role==='user'))return toast('没有可以重新回复的消息');
@@ -6900,18 +6997,18 @@ $('#redo').onclick=()=>{
 $('#ta').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,110)+'px';sIcon()});
 $('#ta').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
 $('#send').onclick=()=>$('#ta').value.trim()?send():reply();
-$('#pm-image').onclick=()=>$('#chat-image-file').click();
+$('#pm-image').onclick=()=>{if(blkLocked(P(cur)))return blkDeny(P(cur));$('#chat-image-file').click()};
 $('#chat-image-file').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;if(!f.type.startsWith('image/'))return toast('请选择图片文件');try{const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});S.chats[cur]=S.chats[cur]||[];S.chats[cur].push({role:'user',content:$('#ta').value.trim(),image:data,t:Date.now()});$('#ta').value='';save();draw();toast('图片已发送');}catch(err){toast('图片读取失败')}};
 function send(){
   const ta=$('#ta'),t=ta.value.trim();if(!t||busy)return;
-  if(P(cur).blocked)return toast('已拉黑，请先解除拉黑');
+  if(blkLocked(P(cur)))return blkDeny(P(cur));
   ta.value='';ta.style.height='auto';S.chats[cur].push({role:'user',content:t,t:Date.now(),...takeQuote()});S.last=cur;save();draw();ta.focus();
 }
-function sendStk(id){const s=S.stickers.find(x=>x.id===id);if(!s||busy)return;if(P(cur).blocked)return toast('已拉黑，请先解除拉黑');
+function sendStk(id){const s=S.stickers.find(x=>x.id===id);if(!s||busy)return;if(blkLocked(P(cur)))return blkDeny(P(cur));
   S.chats[cur].push({role:'user',content:'[表情包：'+s.name+']',stk:id,t:Date.now(),...takeQuote()});S.last=cur;save();draw()}
 function reply(){
   if(busy)return;const h=S.chats[cur];
-  if(P(cur).blocked)return toast('已拉黑，请先解除拉黑');
+  if(blkLocked(P(cur)))return blkDeny(P(cur));
   if(!h.length)return toast('先发点什么吧');
   if(!S.cfg.key)return toast('请先在设置里填写 API Key');gen();
 }
@@ -6926,6 +7023,41 @@ function imgPromptRule(){
   const how=nv?'当前生图引擎是 NovelAI：image_prompt 必须写成英文 Danbooru 风格标签，用英文逗号分隔，例如“1boy, solo, messy hair, half-closed eyes, selfie, indoors, upper body”；按角色人设写人数/性别、发型发色、表情、动作、场景、镜头；不要写中文、不要写完整句子、不要写 masterpiece 之类质量词（系统会自动加前缀）。':'image_prompt 用自然语言详细描述画面：人物外貌、表情、动作、场景、镜头、光线。';
   return base+how;
  }catch(e){return off}
+}
+const _imgBusy=new Set();
+function imgFailed(m){return !!m&&m.role==='assistant'&&!m.image&&!m.recalled&&(!!m.imgFail||/^图片生成失败[：:]/.test(String(m.content||'')))}
+function imgRetryBtn(m,i,el){
+ if(!(i>=0)||!imgFailed(m))return;
+ const b=document.createElement('button');b.type='button';b.className='img-retry'+(_imgBusy.has(m)?' spin':'');b.title='重新生成这张图片';b.setAttribute('aria-label','重新生成这张图片');
+ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
+ b.onclick=ev=>{ev.stopPropagation();ev.preventDefault();if(typeof multiSelectMode!=='undefined'&&multiSelectMode)return;imgRetry(m,b)};
+ el.insertAdjacentElement('afterend',b);
+}
+async function imgRetry(m,btn){
+ const gid=cur;if(_imgBusy.has(m))return;_imgBusy.add(m);btn&&btn.classList.add('spin');
+ let pr=String(m.imgFail&&m.imgFail.prompt||'').trim();
+ try{
+  const h=S.chats[gid]||[];
+  if(!pr){
+   const i=h.indexOf(m),p=P(gid);if(i<0||!p)throw new Error('找不到这条消息');
+   const nv=(S.cfg.imageProvider||'gpt')==='novelai';
+   const sys='（系统指令，不要提及）上一轮你想发给用户一张图片，但生成失败了。请根据以上对话，写出这张图片的画面描述。'+(nv?'必须是英文 Danbooru 风格标签，用英文逗号分隔，不要中文、不要完整句子、不要质量词。':'用自然语言详细描述：人物外貌、表情、动作、场景、镜头、光线。')+'只输出描述本身，不要引号、不要解释、不要 JSON。';
+   const ctx=build(p,h.slice(0,i).filter(x=>!imgFailed(x)),false).concat([{role:'system',content:sys}]);
+   pr=String(await ask(ctx,null)||'').trim();
+   if(pr[0]==='{'){try{pr=String(JSON.parse(pr).image_prompt||'').trim()}catch(_){}}
+   pr=pr.replace(/^["'`“”]+|["'`“”]+$/g,'').trim();
+   if(!pr)throw new Error('没能还原出这张图的画面描述');
+  }
+  const im=await generateImage(pr,{pid:gid});
+  m.content='';m.image=im;m.thought='我把刚才描述的画面生成出来了。';delete m.imgFail;
+ }catch(e){
+  m.imgFail=Object.assign({},m.imgFail,{prompt:pr});
+  m.content='图片生成失败：'+((e&&e.message)||e);
+  toast('生图失败，可以再点一次重试');
+ }finally{
+  _imgBusy.delete(m);save();
+  if(cur===gid){const box=$('#msgs'),nb=box.scrollHeight-box.scrollTop-box.clientHeight<80,sc=box.scrollTop;draw();box.scrollTop=nb?1e9:sc}
+ }
 }
 async function generateImage(prompt,opt){
  opt=opt||{};const c=opt.cfg||S.cfg,pp=opt.pid&&P(opt.pid),face=opt.noFace?'':(pp&&pp.faceLock)||'';
@@ -7022,8 +7154,8 @@ async function gen(){
   const p=P(cur),h=S.chats[cur],gid=cur;setBusy(1);const el=bub({role:'assistant',content:'···'},-1,1,0);THK={cid:gid,el};
   try{
     try{await linksPrefetch(h)}catch(_){}const basePrompt=build(p,h,true,{pre:1});if((S.cfg.memoryMode||'traditional')==='vector'){try{const vm=await vectorMemoryPrompt(p,h);if(vm)basePrompt.push({role:'system',content:vm})}catch(memErr){toast('向量记忆检索失败，本次继续普通聊天：'+memErr.message)}}const prompt=basePrompt.concat([{role:'system',content:'在保持角色人设和自然对话的前提下，请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"thought":"角色此刻未说出口的内心想法（必填，不能为空）","messages":["第一条独立聊天消息","第二条独立聊天消息"],"reply":"兼容字段","image_prompt":""}。messages 是角色按真实聊天节奏连续发送的消息数组：结合语境，适合分开发的内容就拆成 2-5 条短消息，每条只放一个自然聊天气泡；不要把几句话用换行或一大段塞进同一个气泡。只有确实一句就能说清时才只输出一条。不要机械地每次都拆成多条。reply 可作为 messages 的兼容备用字段。thought 是必填字段：每一次回复都必须写，不能省略、不能留空，不要因为对话简短、气氛平淡或只回一两个字就跳过；写一两句简短的内心活动，要和这次的回复对得上。'+imgPromptRule()+'如果某条回复是针对对话里某一条具体消息的回应（用户说的或你自己之前说的都可以），可以偶尔（不要每条都用）把这一条写成对象 {"text":"回复内容","quote":"被引用消息的原文片段，原样摘抄，不超过30字"}，其余条目仍写成普通字符串。'},{role:'system',content:TRF_PROMPT()},{role:'system',content:LIFE_PROMPT()}].concat([{role:'system',content:vcSystemPrompt()}]).concat(avPrompt(cur)).concat((window.__callPrompt&&window.__callPrompt(cur))?[{role:'system',content:window.__callPrompt(cur)}]:[]).concat(CC(cur).narrOn?[{role:'system',content:narrPrompt(S.chats[cur])}]:[]).concat(CC(cur).trOn?[{role:'system',content:trMsgPrompt(CC(cur).trTo||'简体中文')}]:[]).concat([{role:'system',content:thkReminder(cur)}]));
-    {const _t=prTip(p);if(_t)prompt.push({role:'system',content:_t})}{let _n=0;for(let i=h.length-1;i>=0&&h[i].role==='user';i--)_n++;if(_n>1)prompt.push({role:'system',content:'【本轮用户连发了'+_n+'条消息】上面最后一个用户回合里，每一行（或每个「[用户引用了…]」块）都是用户单独发的一条。请逐条回应，每条都要有对应的反应，不要只回最后一句；带「引用」的那条是在回复被引用的旧消息，要针对被引用的内容回应。'})}{const _sl=(typeof stkListAI==='function'?stkListAI():[]).filter(x=>x&&x.src&&(x.description||x.name)).slice(0,80);window.__stkMap={};_sl.forEach((x,i)=>{window.__stkMap['s'+(i+1)]=x.id});prompt.push({role:'system',content:_sl.length?'【表情包】你只能发下面这个列表里真实存在的表情包。想发时，在 messages 里单独加一条对象 {"sticker":"编号"}，编号只能取下表里的 s1、s2 这类值；不要自己编表情包，不要在文字里写「[表情包：…]」「［表情］」这类占位或画面描述。没有合适的就不发，可以用文字或颜文字带过。\n'+_sl.map((x,i)=>'s'+(i+1)+'：'+String(x.description||x.name).slice(0,40)).join('\n'):'【表情包】你现在没有任何可发的表情包。不要在文字里写「[表情包：…]」「［表情］」之类的占位或画面描述；用户要表情包时，如实说这边没有，或用文字、颜文字回应。'})}prompt.push({role:'system',content:ANTI_ECHO});prompt.push({role:'system',content:FMT_RULE+RECALL_RULE});if(redoNote)prompt.push({role:'system',content:redoNote});if(h.length&&h[h.length-1].role==='assistant')prompt.push({role:'user',content:proNudge(p,0,'cont')});{const lm=h[h.length-1];if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>=3600000)prompt.push({role:'system',content:gapNote(lm.t)});else{const _g=gapOpenNote(h);if(_g)prompt.push({role:'system',content:_g})}}window.__lastPrompt={t:Date.now(),id:p.id,msgs:prompt};const raw=await askClean(prompt,chatCfg(p.id));const _rsn=takeRsn();let _rsnU=0;const data=banFilter(parseAI(raw))
-    let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('')}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}h.push({role:'assistant',content:_tx,...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}if(S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,t:Date.now()})}}save();try{await maybeAutoSummarize(gid)}catch(_){}
+    {const _t=prTip(p);if(_t)prompt.push({role:'system',content:_t})}{let _n=0;for(let i=h.length-1;i>=0&&h[i].role==='user';i--)_n++;if(_n>1)prompt.push({role:'system',content:'【本轮用户连发了'+_n+'条消息】上面最后一个用户回合里，每一行（或每个「[用户引用了…]」块）都是用户单独发的一条。请逐条回应，每条都要有对应的反应，不要只回最后一句；带「引用」的那条是在回复被引用的旧消息，要针对被引用的内容回应。'})}{const _sl=(typeof stkListAI==='function'?stkListAI():[]).filter(x=>x&&x.src&&(x.description||x.name)).slice(0,80);window.__stkMap={};_sl.forEach((x,i)=>{window.__stkMap['s'+(i+1)]=x.id});prompt.push({role:'system',content:_sl.length?'【表情包】你只能发下面这个列表里真实存在的表情包。想发时，在 messages 里单独加一条对象 {"sticker":"编号"}，编号只能取下表里的 s1、s2 这类值；不要自己编表情包，不要在文字里写「[表情包：…]」「［表情］」这类占位或画面描述。没有合适的就不发，可以用文字或颜文字带过。\n'+_sl.map((x,i)=>'s'+(i+1)+'：'+String(x.description||x.name).slice(0,40)).join('\n'):'【表情包】你现在没有任何可发的表情包。不要在文字里写「[表情包：…]」「［表情］」之类的占位或画面描述；用户要表情包时，如实说这边没有，或用文字、颜文字回应。'})}prompt.push({role:'system',content:ANTI_ECHO});prompt.push({role:'system',content:FMT_RULE+RECALL_RULE});prompt.push({role:'system',content:blkRule(p)});if(redoNote)prompt.push({role:'system',content:redoNote});if(h.length&&h[h.length-1].role==='assistant')prompt.push({role:'user',content:proNudge(p,0,'cont')});{const lm=h[h.length-1];if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>=3600000)prompt.push({role:'system',content:gapNote(lm.t)});else{const _g=gapOpenNote(h);if(_g)prompt.push({role:'system',content:_g})}}window.__lastPrompt={t:Date.now(),id:p.id,msgs:prompt};const raw=await askClean(prompt,chatCfg(p.id));const _rsn=takeRsn();let _rsnU=0;const data=banFilter(parseAI(raw))
+    let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('')}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}h.push({role:'assistant',content:_tx,...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{blkApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}if(S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,imgFail:{prompt:String(data.image_prompt).trim()},t:Date.now()})}}save();try{await maybeAutoSummarize(gid)}catch(_){}
   }catch(e){{const _e=(THK&&THK.cid===gid&&THK.el&&THK.el.parentNode)?THK.el:el;_e.textContent='请求失败：'+e.message;_e.classList.add('err')}setBusy(0);return}
   setBusy(0);if(cur===gid)draw();
 }
@@ -7211,7 +7343,8 @@ function rCset(){
   <div class="is-g"><div class="is-c is-tap" id="cs-lastp"><span class="is-t"><b>查看发给 AI 的内容</b><small>最近一次回复实际发送的提示词，可搜索</small></span><span class="is-chev">${rpSvg('chr')}</span></div></div>
   <div class="is-h">隐私</div>
   <div class="is-g"><div class="is-c"><span class="is-i" style="background:#8e8e93">${rpSvg('no')}</span><span class="is-t"><b>拉黑此联系人</b></span><span class="is-sw"><input type="checkbox" id="cs-bl" ${p.blocked?'checked':''}><i></i></span></div></div>
-  <div class="is-f">拉黑后不能发消息或请求回复，可在「联系人」里解除。</div>
+  <div class="is-f">拉黑后聊天里不能发消息，TA 只能通过「讯息」的传讯联系你，可在「联系人」里解除。</div>
+  <div class="is-g" style="margin-top:14px"><div class="is-c"><span class="is-t"><b>被拉黑时 TA 每天最多传讯</b><small>0 表示完全不发，默认 4 条</small></span><input id="cs-bkmax" type="number" min="0" max="50" step="1" inputmode="numeric" value="${blkMax(cc)}" style="flex:none;width:56px;background:none;border:0;border-radius:0;padding:4px 0;text-align:right;font-size:17px;color:var(--ink)"></div>${p.ublk?`<div class="is-c is-tap" id="cs-ublk-off"><span class="is-t"><b>TA 把你拉黑了</b><small>已 ${blkDur(Date.now()-((p.ublk&&p.ublk.t)||Date.now()))}，TA 会在传讯里决定放不放你出来；点这里可强行解除</small></span></div>`:''}</div>
 </div>`;
   $('#open-chat-memory').onclick=()=>{csetPage='memory';rChatMemory()};
   $('#cs-role-note').onchange=()=>draw();
@@ -7225,7 +7358,9 @@ function rCset(){
   $$('#cbody [data-sgb]').forEach(c=>c.onchange=()=>{const g=c.dataset.sgb;cc.stkGroups=c.checked?[...(cc.stkGroups||[]),g]:(cc.stkGroups||[]).filter(x=>x!==g);save()});
   $('#cs-css').onchange=e=>{cc.css=e.target.value;save()};
   $('#cs-vc').onchange=e=>{cc.vcPreset=e.target.value;save()};
-  $('#cs-bl').onchange=e=>{p.blocked=e.target.checked;save()};
+  $('#cs-bl').onchange=e=>blkSet(p,e.target.checked);
+  {const n=$('#cs-bkmax');if(n)n.onchange=()=>{const v=Math.round(Number(n.value));cc.blkMax=(isFinite(v)&&v>=0)?Math.min(50,v):4;n.value=cc.blkMax;save()}}
+  {const r=$('#cs-ublk-off');if(r)r.onclick=()=>{if(!confirm('强行解除后，你可以继续在聊天里和 TA 说话。确定吗？'))return;delete p.ublk;save();rCset()}}
   $('#cs-chat-exp').onclick=()=>iosSheet({title:'导出聊天记录',items:[{label:'导出为 HTML（可阅读，也能再导入）',run:()=>xsjChatExport(cur,'html')},{label:'导出为 JSON',run:()=>xsjChatExport(cur,'json')}]});
   $('#cs-chat-imp').onclick=()=>xsjChatImport(cur);
   $('#cs-av-char').onclick=()=>avChatPick(false);$('#cs-av-me').onclick=()=>avChatPick(true);
@@ -7958,7 +8093,7 @@ function openNotifiedChat(pid,target={}){
   }
   const o=ofS();o.char=pid;o.tab='main';save();
   go('offline',stack[stack.length-1]!=='offline');
- }else{cur=pid;go('chat')}
+ }else blkOpenAny(pid)
 }
 function notifyMsg(pid,m,target={}){
  if(S.cfg.notifyPopup===false)return;const p=P(pid);if(!p)return;
@@ -8041,6 +8176,7 @@ try{
  },1200)
 }catch(e){}
 {const g0=gen;gen=async function(){const pid=cur,n0=(S.chats[pid]||[]).length;await g0.apply(this,arguments);const h=S.chats[pid]||[],m=h[h.length-1];if(h.length>n0&&m&&m.role==='assistant'){notifyMsg(pid,m);try{dyAutoNote(pid)}catch(e){}}}}
+{const g1=gen;gen=async function(){const p=P(cur);if(blkLocked(p)){blkDeny(p);return}return g1.apply(this,arguments)}}
 /* ===== v9.57 主动发消息 / 接着说 ===== */
 const ANTI_ECHO='【不要复述用户的话，每次回复都必须遵守】1. 不要把用户刚说的话原样重复、换个说法重述，也不要用「你是说……」「你刚才说……」「也就是说……」「所以你……」这类句式把用户的意思再总结一遍；用户自己知道自己说了什么。2. 不要先复述或确认用户的话再回答，第一句就给出你自己的反应：想法、情绪、新信息、追问、动作，或把事情往前推一步。3. 只有确有必要时才引用用户的原话，比如反驳、翻旧账、接梗，而且最多引用几个字，并立刻带出你自己的新内容。4. 每条回复都要比用户的话多提供一点新东西（观点、细节、感受、问题、话题推进），不要只是附和、同义反复，或把对方当镜子照回去。5. 对你自己说过的话同理：不要换种说法重复自己，也不要把旁白里已经写出的动作再用台词讲一遍。';
 const FMT_RULE='【输出格式硬性规定，每次都必须遵守】1. 只输出一个 JSON 对象，前后不要有任何文字、解释或 Markdown 代码块（不要出现 ```）。2. 必须有 messages 数组：每个元素是一个聊天气泡，写成字符串，或对象（{"text":"内容","quote":"引用原文"}、带译文的 {"text":..,"tr":..}、旁白 {"narr":"内容"}，对象写法以其他提示的要求为准）；不要把多个气泡塞进同一个字符串，也不要用换行硬拆。3. 字符串里的双引号必须转义，换行写成 \\n，括号和引号必须闭合。4. messages 里只放角色说的话（开启旁白时的旁白除外），不要出现字段名、系统提示、括号里的格式说明，也不要加「角色名：」前缀。5. 旁白（narr）一律使用简体中文，即使角色的输出语种是日语、英语等外语也不例外，旁白不翻译。6. 其他提示要求的可选字段（thought、narr、song、call、tr、image_prompt 等）仍按各自要求放在对应位置，没有就留空或不写。7. 始终保持角色人设，不要跳出角色去解释格式。';
@@ -8088,7 +8224,7 @@ async function proSend(id){
 function proTick(){
   if(!S.cfg.key||busy||PRO.busy.size)return;const now=Date.now(),hr=new Date().getHours();
   for(const p of S.personas||[]){
-    const cc=CC(p.id);if(!cc.proOn||p.blocked)continue;const h=S.chats[p.id];if(!h||!h.length)continue;
+    const cc=CC(p.id);if(!cc.proOn||p.blocked||p.ublk)continue;const h=S.chats[p.id];if(!h||!h.length)continue;
     const iv=(+cc.proMin||60)*60000;if(now-(h[h.length-1].t||0)<iv||now-(cc.proLast||0)<iv)continue;
     if(cc.proQuiet!==false&&(hr>=23||hr<8))continue;
     const seen=new Set();for(let i=h.length-1;i>=0&&h[i].role==='assistant';i--){if(h[i].pro)seen.add(h[i].pro)}if(seen.size>=2)continue;
@@ -8224,13 +8360,13 @@ function start(pid){
  pid=pid||cur;sendIcon();
  if(CALL){if(CALL.pid===pid&&CALL.mini)return expand();return toast(CALL.pid===pid?'正在通话中':'正在和 '+nameOf(CALL.pid)+' 通话')}
  const p=P(pid);if(!p)return;
- if(p.blocked)return toast('已拉黑，请先解除拉黑');
+ if(blkLocked(p))return blkDeny(p);
  if(!S.cfg.key)return toast('请先在设置里填写 API Key');
  CALL=newCall(pid,'out');paint();logPaint();ringOn('out');
  CALL.ringT=setTimeout(connect,1800+rnd(1400));
 }
 function incoming(pid,reason){
- if(CALL||!P(pid)||P(pid).blocked||!S.cfg.key)return;
+ if(CALL||!P(pid)||blkLocked(P(pid))||!S.cfg.key)return;
  CALL=newCall(pid,'in');CALL.reason=reason||'';paint();logPaint();ringOn('in');
  CALL.ringT=setTimeout(()=>{if(CALL&&CALL.state==='ring'&&CALL.dir==='in'){const C=CALL;addRec(C.pid,'assistant','未接来电',{dir:'in',miss:1});finish()}},30000);
 }
@@ -9817,7 +9953,7 @@ function trfTap(m){
 }
 document.addEventListener('click',e=>{const c=e.target.closest('.tf-card');if(!c)return;e.stopPropagation();e.preventDefault();const row=c.closest('.r'),m=row&&S.chats[cur]&&S.chats[cur][+row.dataset.i];if(m&&m.transfer)trfTap(m)},true);
 function trfOpen(){
- const p=P(cur);if(!p)return;if(p.blocked)return toast('已拉黑，请先解除拉黑');
+ const p=P(cur);if(!p)return;if(blkLocked(p))return blkDeny(p);
  let el=$('#trsheet');if(!el){el=document.createElement('div');el.id='trsheet';document.body.appendChild(el)}
  el.innerHTML='<div class="trs-box"><div class="trs-top"><button type="button" data-trs="x">取消</button><b>转账给 '+esc(p.name)+'</b><span style="min-width:44px"></span></div><div class="trs-amt"><span>¥</span><input id="trs-amt" inputmode="decimal" placeholder="0.00" autocomplete="off"></div><input class="trs-note" id="trs-note" placeholder="转账备注（可选）" maxlength="40" autocomplete="off"><small class="trs-bal">钱包余额 '+fmtMoney(wlOf('me').balance)+'</small><button type="button" class="trs-ok" data-trs="ok">确认转账</button></div>';
  el.classList.add('on');setTimeout(()=>{const i=$('#trs-amt');if(i)i.focus()},60);
@@ -9876,7 +10012,7 @@ function kinApplyAI(h,data,pid){pid=pid||cur;
   m.content=kinText(m);h.push(m);save();
 }
 function kinOpen(){
-  const p=P(cur);if(!p)return;if(p.blocked)return toast('已拉黑，请先解除拉黑');
+  const p=P(cur);if(!p)return;if(blkLocked(p))return blkDeny(p);
   let el=$('#trsheet');if(!el){el=document.createElement('div');el.id='trsheet';document.body.appendChild(el)}
   const ex=wlOf('me').cards.find(c=>c.kin==='out'&&c.peer===cur);
   el.innerHTML='<div class="trs-box"><div class="trs-top"><button type="button" data-kin="x">取消</button><b>赠送亲属卡给 '+esc(p.name)+'</b><span style="min-width:44px"></span></div><div class="trs-amt"><span>¥</span><input id="kin-amt" inputmode="decimal" placeholder="每月额度" autocomplete="off" value="'+(ex?esc(fmtAmt(ex.limit)):'')+'"></div><small class="trs-bal">'+(ex?'已送过一张，确认后会替换成新额度。':'对方可在每月额度内使用你的钱包（模拟）。')+'</small><button type="button" class="trs-ok" data-kin="ok">确认赠送</button></div>';
