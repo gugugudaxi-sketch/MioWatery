@@ -2889,12 +2889,14 @@ setTimeout(function(){finish(false)},7600);
 #v-iff{background:#fff}#iff-root{width:100%;max-width:560px;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;color:#111;font-family:"Lucida Grande","Lucida Sans Unicode",Geneva,Verdana,"PingFang SC",sans-serif}
 .iff{padding:0 16px 40px}.iff button,.iff select{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:0;padding:0;text-align:inherit}
 .iff-nav{display:flex;justify-content:flex-end;align-items:center;height:40px;white-space:nowrap}.iff-nav .tx{font-size:15px;padding:6px 0 6px 12px;letter-spacing:.08em}
+.iff-nav.iff-sticky{position:sticky;top:0;z-index:5;background:#fff}
 .iff-hd{display:flex;align-items:flex-start;gap:12px;padding-top:2px}.iff-hd>div:first-child{flex:1;min-width:0}.iff-hd h1{margin:0;font-size:34px;font-weight:300;letter-spacing:-.03em;line-height:1.15;color:#111;overflow-wrap:anywhere;cursor:pointer}.iff-hd small{display:block;margin-top:6px;font-size:14px;font-weight:300;letter-spacing:-.02em;color:#7d7d7d}
 .iff .iff-av{flex:none;width:42px;height:42px;border-radius:50%;overflow:hidden;border:1px solid #9a9a9a;box-shadow:0 1px 2px rgba(0,0,0,.3);display:grid;place-items:center;font-size:16px;background:#ececec;margin-top:4px;padding:0}.iff-av img{width:100%;height:100%;object-fit:cover}
 .iff-tabs{display:flex;gap:3px;margin-top:16px;align-items:flex-end;overflow-x:auto;scrollbar-width:none}.iff-tabs::-webkit-scrollbar{display:none}.iff-tabs button{flex:0 0 auto;min-width:78px;max-width:150px;border:1px solid #9a9a9a;border-bottom:0;border-radius:8px 8px 0 0;background:linear-gradient(#f6f6f6,#d2d2d2);font-size:13px;line-height:1;padding:8px 12px 6px;position:relative;top:1px;box-shadow:inset 0 1px 0 #fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.iff-tabs button.on{background:#fff;padding-bottom:8px;z-index:1}
 .iff-info{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:3px 10px;border:1px solid #9a9a9a;border-radius:0 6px 6px 6px;background:repeating-linear-gradient(#fdfdfd 0 2px,#e4e4e4 2px 3px);font-size:11px;line-height:1.6;color:#333}.iff-info.top{border-radius:6px;margin-top:14px}.iff-info u{cursor:pointer;margin-left:10px;color:#000}
 .iff-btn{display:block;margin:18px auto;padding:13px 32px;border:1px solid #8a8a8a!important;border-radius:10px!important;background:linear-gradient(#fff,#dcdcdc)!important;box-shadow:0 1px 3px rgba(0,0,0,.25),inset 0 1px 0 #fff;font-size:16px;font-weight:700;text-align:center!important}
 .iff-card{border:1px solid #a8a8a8;border-radius:7px;background:linear-gradient(#fff,#f1f1f1);box-shadow:0 1px 3px rgba(0,0,0,.28);margin:0 2px 14px;overflow:hidden}.iff-chd{display:flex;justify-content:space-between;gap:8px;padding:5px 10px;background:linear-gradient(#ededed,#c9c9c9);border-bottom:1px solid #8a8a8a;font-size:11px;font-weight:700;color:#222}
+.iff-chd-end{display:flex;align-items:center;gap:10px}.iff-chd-end button:disabled{opacity:.45;cursor:default}
 .iff-cb{padding:12px 14px}.iff-ct{display:block;font-size:17px;line-height:1.4}.iff-cm{display:block;font-size:11px;color:#777;margin:3px 0 6px}.iff-cb em{display:block;font-style:normal;font-size:13px;line-height:1.7;color:#444}
 .iff-tx{font-family:"Songti SC","Noto Serif SC","STSong",Georgia,serif;font-size:15px;line-height:1.9;text-align:justify}.iff-tx p{margin:0 0 .7em;text-indent:2em}.iff-tx.first p:first-of-type::first-letter{float:left;font-size:3.2em;line-height:.85;padding:4px 7px 0 0;font-weight:900}.iff-tx.first p:first-of-type{text-indent:0}.iff-wait{color:#888}
 .iff-card.me .iff-chd{background:linear-gradient(#3a3a3a,#000);border-color:#000;color:#fff}.iff-card.me{background:#f3f3f3}.iff-card.me .iff-tx p{text-indent:0}
@@ -8692,7 +8694,7 @@ function bindUserProfile(root,refresh){
 }
 
 /* ===== IF线 · 平行世界日报 ===== */
-const IFQ={view:'home',id:'',busy:false,uid:'',fid:'all',f:{},err:''};
+const IFQ={view:'home',id:'',busy:false,reroll:null,uid:'',fid:'all',f:{},err:''};
 const IF_RELS=['亲人线','上司 × 下属','店长 × 客人','青梅竹马','师生','邻居','死对头','久别重逢'];
 const IF_KJ=['甲','乙','丙','丁'];
 const iffLen=s=>Math.max(80,Math.min(3000,parseInt(s&&s.len)||300));
@@ -8715,24 +8717,56 @@ const IF_STR='引语：（此刻角色心里浮现的一句文艺的话，像题
 function iffSt(b){b=String(b||'');const g=k=>{const m=b.match(new RegExp(k+'[:：]\\s*([^\\n]*)'));return m?m[1].trim():''},mi=b.match(/内心[:：]\s*([\s\S]*?)(?=\n(?:引语|好感|心跳|想做)[:：]|$)/),aff=parseInt(g('好感')),hr=parseInt(g('心跳')),o={q:g('引语').replace(/^[「“"]|[」”"]$/g,''),aff:isNaN(aff)?null:Math.max(0,Math.min(100,aff)),hr:isNaN(hr)?null:Math.max(30,Math.min(220,hr)),want:g('想做'),mind:mi?mi[1].trim():''};return(o.q||o.want||o.mind||o.aff!=null)?o:null}
 function iffParse(raw){raw=String(raw||'');const si=raw.indexOf('【状态】'),st=si>=0?iffSt(raw.slice(si+4)):null,m=(si>=0?raw.slice(0,si):raw).split('【选择】'),ch=(m[1]||'').split('\n').map(x=>x.replace(/^\s*(?:[0-9]+|[一二三四甲乙丙丁]|[A-Da-d])\s*[.、．)）:：]\s*/,'').trim()).filter(Boolean).slice(0,4);return{t:m[0].trim(),ch,st}}
 function iffBase(s,p,u,un,cn){return build(p,[...(S.chats[p.id]||[]).slice(-4),...s.paras.slice(-6).map(x=>({role:x.by==='me'?'user':'assistant',content:x.t}))],false,{noTr:true,wbIds:s.wb||undefined})[0].content+'\n\n【IF线·互动小说】这和日常聊天无关：只输出小说正文，不要JSON、markdown、心声、歌曲、标题、章节号。\n用第二人称写「你」——「你」就是用户「'+un+'」'+(u.bio?'（'+u.bio+'）':'')+(s.ur?'，在故事里是：'+s.ur:'')+'。其他人物用第三人称，对话用「」。\n'+cn+(s.cr?'在故事里是：'+s.cr:'')+'，性格、口吻、价值观沿用你的人设，但在这个平行世界里两人的关系以下面设定为准，不提聊天世界里的关系。\n关系：'+s.rel+'\n背景：'+(s.bg||'（未写，请自行合理补全）')}
-async function iffGen(s,watch){
- if(IFQ.busy)return;if(!S.cfg.key){IFQ.err='还没填 API Key';iffDraw();return toast('请先在设置里填写 API Key')}
+async function iffGen(s,watch,reroll){
+ if(IFQ.busy)return;
+ if(reroll&&IFQ.stBusy)return toast('状态正在生成，请稍等');
+ if(!S.cfg.key){if(!reroll){IFQ.err='还没填 API Key';iffDraw()}return toast('请先在设置里填写 API Key')}
  const p=P(s.cid);if(!p)return toast('这个角色已被删除');
- IFQ.busy=true;IFQ.err='';iffDraw();const rt=$('#iff-root');if(rt)rt.scrollTop=rt.scrollHeight;
- const u=iffU(iffSu(s)),un=u.name||'我',cn=p.name||'角色',first=!s.paras.length;
- const base=iffBase(s,p,u,un,cn);const sys=base+storyLanguageRule(p,CC(p.id).trTo||'简体中文')+'\n规则：①只写「你」已经做出的行动和说出的话，绝不替「你」做决定、编新台词；②'+cn+'和其他人物要对「你」的行动给出鲜活具体的反应，推动剧情向前，别原地绕圈；③每次约'+iffLen(s)+'字，结束在一个需要「你」做决定的时刻，不要收尾总结；④正文之后另起一行写【选择】，再用简体中文给3个「你」可能的行动或台词，每行一个，不超过20字，态度各不相同（坦率/回避/出人意料之类）。⑤【选择】之后另起一行写【状态】，再用简体中文严格按下面每行一项写（不要多写别的）：\n'+IF_STR;
- const um=first?'请写故事开篇（约'+iffLen(s)+'字），从一个具体场景切入，让「你」立刻置身其中。'+(s.dir?'开篇方向：'+s.dir:''):'【故事至今】\n'+iffCtx(s,un)+'\n\n'+(watch?'「你」这次选择旁观，没有任何行动。请让故事自行向前发展一小步。':'请写出「你」的这个行动之后发生的事。');
-  const rd=IFQ.redo&&IFQ.redo.sid===s.id?IFQ.redo:null,nonce=Math.random().toString(36).slice(2,8),
-   rdTxt=(rd?'\n\n【重写要求】这是重新生成：上一版已作废。这次必须换一种写法——换切入点、换细节、换人物的反应和剧情走向，不要复用下面这段里的句子、意象或事件：\n'+String(rd.t).slice(0,500):'')+'\n（随机标记：'+nonce+'）',
-   baseCfg=chatCfg(p.id),rdCfg=rd?Object.assign({},baseCfg||S.cfg,{temp:Math.max(+((baseCfg||S.cfg).temp)||0,.95)}):baseCfg;
+ const index=reroll?s.paras.indexOf(reroll):-1;
+ if(reroll&&(index<0||reroll.by!=='ai'))return;
+ const previous=s.paras.slice(0,reroll?index:s.paras.length);
+ const context=reroll?{...s,paras:previous}:s,next=reroll?s.paras[index+1]:null;
+ if(reroll)watch=previous.at(-1)?.by==='ai';
+ IFQ.busy=s.id;IFQ.reroll=reroll||null;IFQ.err='';iffDraw(!!reroll);
+ const rt=$('#iff-root');if(rt&&!reroll)rt.scrollTop=rt.scrollHeight;
  try{
-  const out=await ask([{role:'system',content:sys},{role:'user',content:um+rdTxt}],t=>{const l=document.querySelector('#iff-live');if(l){const i=t.search(/【选择】|【状态】/);l.innerHTML=iffP(i>=0?t.slice(0,i):t,true)+(i>=0?'<p class="iff-wait">选项与状态排版中……</p>':'')}},undefined,rdCfg);
+  const u=iffU(iffSu(s)),un=u.name||'我',cn=p.name||'角色',first=!previous.length;
+  const base=iffBase(context,p,u,un,cn);const sys=base+storyLanguageRule(p,CC(p.id).trTo||'简体中文')+'\n规则：①只写「你」已经做出的行动和说出的话，绝不替「你」做决定、编新台词；②'+cn+'和其他人物要对「你」的行动给出鲜活具体的反应，推动剧情向前，别原地绕圈；③每次约'+iffLen(s)+'字，结束在一个需要「你」做决定的时刻，不要收尾总结；④正文之后另起一行写【选择】，再用简体中文给3个「你」可能的行动或台词，每行一个，不超过20字，态度各不相同（坦率/回避/出人意料之类）。⑤【选择】之后另起一行写【状态】，再用简体中文严格按下面每行一项写（不要多写别的）：\n'+IF_STR;
+  const um=first?'请写故事开篇（约'+iffLen(s)+'字），从一个具体场景切入，让「你」立刻置身其中。'+(s.dir?'开篇方向：'+s.dir:''):'【故事至今】\n'+iffCtx(context,un)+'\n\n'+(watch?'「你」这次选择旁观，没有任何行动。请让故事自行向前发展一小步。':'请写出「你」的这个行动之后发生的事。');
+  const rd=reroll||(IFQ.redo?.sid===s.id?IFQ.redo:null),nonce=Math.random().toString(36).slice(2,8),
+   rdTxt=(rd?'\n\n【重写要求】这是重新生成：上一版已作废。请换一种写法。'+(next?'调整切入点、细节、语气和用词，保留后续已发生的剧情所依赖的事实。':'调整切入点、细节、人物反应和情节走向。')+'不要照抄旧回复：\n'+storyOriginal(rd.t).slice(0,500):'')+(next?'\n【衔接提示】重写的这一轮应能接到已有的下一轮。只改本轮，不提前复述下一轮：\n'+(next.by==='me'?next.t:storyOriginal(next.t)).slice(0,500):'')+'\n（随机标记：'+nonce+'）',
+   baseCfg=chatCfg(p.id),rdCfg=rd?Object.assign({},baseCfg||S.cfg,{temp:Math.max(+((baseCfg||S.cfg).temp)||0,.95)}):baseCfg;
+  const meta={},preview=reroll?null:t=>{
+   if(IFQ.view!=='read'||IFQ.id!==s.id)return;
+   const l=$('#iff-live');if(!l)return;
+   const i=t.search(/【选择】|【状态】/);
+   l.innerHTML=iffP(i>=0?t.slice(0,i):t,true)+(i>=0?'<p class="iff-wait">选项与状态排版中……</p>':'');
+  };
+  const out=await ask([{role:'system',content:sys},{role:'user',content:um+rdTxt}],preview,undefined,rdCfg,undefined,meta);
   const r=iffParse(out);if(!r.t)throw new Error('没有返回内容');
-  s.paras.push({id:uid(),t:r.t,by:'ai',ch:r.ch,st:r.st,at:Date.now()});IFQ.redo=null;s.upd=Date.now();save();
- }catch(e){IFQ.err=e.message||'未知错误';toast('生成失败：'+IFQ.err)}
- IFQ.busy=false;if(IFQ.view==='read'&&IFQ.id===s.id){iffDraw();const g=document.querySelectorAll('#iff-root .iff-seg');if(g.length&&!IFQ.err)g[g.length-1].scrollIntoView({block:'start'})}
+  if(!iffD().stories.includes(s))return;
+  if(reroll){
+   if(['length','max_tokens','content_filter'].includes(meta.finishReason))throw new Error('模型未返回完整回复');
+   if(s.paras[index]!==reroll)throw new Error('这轮回复已变化，请重试');
+   const updated=s.upd;
+   s.paras[index]={...reroll,...r};
+   s.upd=Date.now();
+   if(!await save()){s.paras[index]=reroll;s.upd=updated;return}
+  }else{
+   s.paras.push({id:uid(),...r,by:'ai',at:Date.now()});
+   IFQ.redo=null;s.upd=Date.now();save();
+  }
+ }catch(e){
+  const error=e.message||'未知错误';
+  if(!reroll&&IFQ.id===s.id)IFQ.err=error;
+  toast((reroll?'重新生成失败：':'生成失败：')+error);
+ }finally{
+  IFQ.busy=false;IFQ.reroll=null;
+  if(IFQ.view==='read')iffDraw(!!reroll||IFQ.id!==s.id);
+ }
 }
 async function iffStGen(s,done){
+ if(IFQ.busy)return toast('回复正在生成，请稍等');
  if(IFQ.stBusy)return;const p=P(s.cid);if(!p)return toast('这个角色已被删除');if(!S.cfg.key)return toast('请先在设置里填写 API Key');
  const l=[...s.paras].reverse().find(x=>x.by==='ai');if(!l)return toast('故事还没开篇');
  IFQ.stBusy=true;if(done)done();
@@ -8760,8 +8794,9 @@ function iffWb(tg){
  m.onclick=e=>{const x=e.target.closest('[data-w]');if(x){if(x.dataset.w==='def'){delete tg.wb;save();paint()}else fin();return}if(e.target===m)fin()};
  m.onchange=e=>{if(e.target.dataset.id!==undefined){tg.wb=[...m.querySelectorAll('[data-id]:checked')].map(c=>c.dataset.id);save()}};
  paint();v.appendChild(m)}
-function iffDraw(){
+function iffDraw(keepDraft=false){
  const root=$('#iff-root');if(!root)return;const D=iffD(),keep=root.scrollTop,us=S.userProfiles;let h='';
+ const input=keepDraft?root.querySelector('#iff-in'):null,draft=input?.value,height=input?.style.height;
  if(!IFQ.uid||!us.some(x=>x.id===IFQ.uid))IFQ.uid=S.activeUserProfile||(us[0]||{}).id||'';
  if(IFQ.view==='home'){
   const u=iffU(IFQ.uid),fs=D.folders.filter(f=>f.uid===IFQ.uid),all=D.stories.filter(s=>iffSu(s)===IFQ.uid);
@@ -8777,12 +8812,14 @@ function iffDraw(){
   h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="sset" type="button">保存</button></div><div class="iff-hd"><div><h1 data-a="read">故事设定</h1><small>点标题返回，不保存；改完之后每一段都按新设定写</small></div></div><div class="iff-form"><label>标题</label><input id="iff-sti" value="${esc(s.title)}"><label>关系线</label><input id="iff-srel" value="${esc(s.rel)}"><label>你在故事里是</label><input id="iff-sur" value="${esc(s.ur||'')}" placeholder="留空则不设定"><label>TA 在故事里是</label><input id="iff-scr" value="${esc(s.cr||'')}" placeholder="留空则不设定"><label>背景设定</label><textarea id="iff-sbg" rows="9">${esc(s.bg||'')}</textarea><label>开篇方向（只在重新生成开篇时用）</label><input id="iff-sdir" value="${esc(s.dir||'')}"><label>每段大约多少字（80–3000）</label><input id="iff-slen" type="number" inputmode="numeric" value="${iffLen(s)}"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="s"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(s)}</b></button></div></div>`;
  }else{
   const s=iffCur();if(!s){IFQ.view='home';return iffDraw()}const p=P(s.cid),u=iffU(iffSu(s)),un=u.name||'我',last=s.paras[s.paras.length-1],cf=D.folders.find(x=>x.id===s.fid);let k=0;
-  const body=s.paras.length?s.paras.map((x,i)=>x.by==='me'?`<div class="iff-card me"><div class="iff-chd"><span>▍${esc(un)} 的回应</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx">${iffP(x.t)}</div></div>`:`<div class="iff-card"><div class="iff-chd"><span>快讯 ${String(++k).padStart(2,'0')}</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx${i===0?' first':''}">${iffP(x.t,true)}${ofTranslationButton(x.t,s.cid)}</div></div>`).join(''):(IFQ.busy?'':`<div class="iff-card"><div class="iff-cb iff-tx"><p class="iff-wait" style="text-indent:0">还没有开篇。${IFQ.err?'上次生成失败：'+esc(IFQ.err)+'。':''}点下面的「生成开篇」重新来过，也可以先在输入框写下开篇方向再点发送。</p></div></div>`);
-  const ch=!IFQ.busy&&last&&last.by==='ai'&&last.ch&&last.ch.length?last.ch.map((c,i)=>`<button type="button" class="iff-pk" data-a="pick" data-i="${i}"><i>${IF_KJ[i]}</i>${esc(c)}</button>`).join(''):'';
+  const body=s.paras.length?s.paras.map((x,i)=>x.by==='me'?`<div class="iff-card me"><div class="iff-chd"><span>▍${esc(un)} 的回应</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx">${iffP(x.t)}</div></div>`:`<div class="iff-card"><div class="iff-chd"><span>快讯 ${String(++k).padStart(2,'0')}</span><span class="iff-chd-end"><span>${iffTm(x.at)}</span><button type="button" data-a="reroll" data-i="${i}" aria-label="重新生成第 ${k} 轮回复"${IFQ.busy?' disabled':''}>${IFQ.reroll===x?'重写中…':'重新生成'}</button></span></div><div class="iff-cb iff-tx${i===0?' first':''}">${iffP(x.t,true)}${ofTranslationButton(x.t,s.cid)}</div></div>`).join(''):(IFQ.busy?'':`<div class="iff-card"><div class="iff-cb iff-tx"><p class="iff-wait" style="text-indent:0">还没有开篇。${IFQ.err?'上次生成失败：'+esc(IFQ.err)+'。':''}点下面的「生成开篇」重新来过，也可以先在输入框写下开篇方向再点发送。</p></div></div>`);
+  const ch=(!IFQ.busy||IFQ.reroll)&&last&&last.by==='ai'&&last.ch&&last.ch.length?last.ch.map((c,i)=>`<button type="button" class="iff-pk" data-a="pick" data-i="${i}"${IFQ.busy?' disabled':''}><i>${IF_KJ[i]}</i>${esc(c)}</button>`).join(''):'';
   const lb=!s.paras.length?'生成开篇':(last.by==='me'?'重新生成':'旁观'),err=!IFQ.busy&&IFQ.err&&s.paras.length?`<div class="iff-err">上次生成失败：${esc(IFQ.err)}</div>`:'';
-  h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="menu" type="button">···</button></div><div class="iff-hd"><div><h1 data-a="home">${esc(s.title)}</h1><small>${esc((p?p.name:'已删除')+' × '+un+' · '+s.rel)}</small></div><button class="iff-av" data-a="st" type="button" aria-label="本轮状态">${av(p)}</button></div><div class="iff-info top"><span>记者 ${esc(p?p.name:'已删除')} · 读者 ${esc(un)}</span><span>${esc(cf?cf.name:'未归档')}</span></div><div style="height:14px"></div>${body}${IFQ.busy?'<div class="iff-card"><div class="iff-chd"><span>执笔中</span><span></span></div><div class="iff-cb iff-tx" id="iff-live"><p class="iff-wait">……</p></div></div>':''}<div class="iff-bar">${err}${ch}<div class="iff-io"><textarea id="iff-in" rows="1" placeholder="${s.paras.length?'说点什么，或做点什么…':'（可选）开篇方向'}"${IFQ.busy?' disabled':''}></textarea><button data-a="watch" type="button"${IFQ.busy?' disabled':''}>${lb}</button><button data-a="send" type="button"${IFQ.busy?' disabled':''}>发送</button></div></div></div>`;
+  h=`<div class="iff"><div class="iff-nav iff-sticky"><button class="tx" data-a="menu" type="button" aria-label="故事菜单">···</button></div><div class="iff-hd"><div><h1 data-a="home">${esc(s.title)}</h1><small>${esc((p?p.name:'已删除')+' × '+un+' · '+s.rel)}</small></div><button class="iff-av" data-a="st" type="button" aria-label="本轮状态">${av(p)}</button></div><div class="iff-info top"><span>记者 ${esc(p?p.name:'已删除')} · 读者 ${esc(un)}</span><span>${esc(cf?cf.name:'未归档')}</span></div><div style="height:14px"></div>${body}${IFQ.busy===s.id&&!IFQ.reroll?'<div class="iff-card"><div class="iff-chd"><span>执笔中</span><span></span></div><div class="iff-cb iff-tx" id="iff-live"><p class="iff-wait">……</p></div></div>':''}<div class="iff-bar">${err}${ch}<div class="iff-io"><textarea id="iff-in" rows="1" placeholder="${s.paras.length?'说点什么，或做点什么…':'（可选）开篇方向'}"${IFQ.busy?' disabled':''}></textarea><button data-a="watch" type="button"${IFQ.busy?' disabled':''}>${lb}</button><button data-a="send" type="button"${IFQ.busy?' disabled':''}>发送</button></div></div></div>`;
  }
- root.innerHTML=h;root.scrollTop=IFQ.view==='read'?keep:0;
+ root.innerHTML=h;
+ if(input){const next=root.querySelector('#iff-in');if(next){next.value=draft;next.style.height=height}}
+ root.scrollTop=IFQ.view==='read'?keep:0;
 }
 function iffRender(){
  const root=$('#iff-root');if(!root)return;iffD();
@@ -8817,6 +8854,7 @@ function iffRender(){
       {label:'归档到档案夹',run:()=>iffSheet('归档到…',[{label:'不归档',on:!s.fid,run:()=>mv('')}].concat(fs.map(f=>({label:f.name,on:s.fid===f.id,run:()=>mv(f.id)}))))},
       {label:'撤回上一条',run:()=>{if(IFQ.busy)return;if(!s.paras.length)return toast('没有可撤回的内容');const x=s.paras.pop();IFQ.redo=x&&x.by==='ai'?{sid:s.id,t:x.t}:null;s.upd=Date.now();save();iffDraw()}},
       {label:'撕掉这篇',run:()=>iffSheet('撕掉整篇故事？不可恢复',[{label:'确认撕掉',run:()=>{if(IFQ.busy)return;D.stories=D.stories.filter(x=>x.id!==s.id);save();IFQ.view='home';iffDraw()}}])}])}
+    else if(a==='reroll'){const reply=s.paras[+b.dataset.i];if(reply?.by==='ai')iffGen(s,false,reply)}
     else if(a==='pick'){const l=s.paras[s.paras.length-1],c=l&&l.ch&&l.ch[+b.dataset.i];if(!c||IFQ.busy)return;IFQ.redo=null;s.paras.push({id:uid(),t:c,by:'me',at:Date.now()});s.upd=Date.now();save();iffGen(s)}
     else if(a==='send'){if(IFQ.busy)return;if(!s.paras.length){if(tx)s.dir=tx;save();return iffGen(s)}if(!tx)return toast('先写点什么，或点上面的选项');IFQ.redo=null;s.paras.push({id:uid(),t:tx,by:'me',at:Date.now()});s.upd=Date.now();save();iffGen(s)}
     else if(a==='watch'){const l=s.paras[s.paras.length-1];iffGen(s,!!l&&l.by!=='me')}}
