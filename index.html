@@ -3430,7 +3430,15 @@ function usableTranslation(source,translation,target='简体中文'){
 }
 const ofZh=t=>String(t||'').split('\n').map(l=>{const k=l.indexOf('|||');return k<0?l:(l.slice(k+3).trim()||l.slice(0,k).trim())}).join('\n');
 function ofFmt(t){t=String(t||'');let r='',i=0,m;const re=/「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"/g;while((m=re.exec(t))){r+=esc(t.slice(i,m.index))+'<u class="of-q">'+esc(m[0])+'</u>';i=m.index+m[0].length}return r+esc(t.slice(i))}
-function ofRich(text){const t=String(text||'');if(!/\|\|\|/.test(t))return ofFmt(t).replace(/\n/g,'<br>');const d=ofD(),show=!d||d.showTr!==false;return t.split('\n').filter(l=>l.trim()).map(l=>{const k=l.indexOf('|||');if(k<0)return'<div class="of-zh">'+ofFmt(l.trim())+'</div>';const o=l.slice(0,k).trim(),z=l.slice(k+3).trim();return z?'<div class="of-zh">'+ofFmt(o||z)+'</div>'+(show&&o?'<div class="of-or">'+ofFmt(z)+'</div>':''):'<div class="of-zh">'+ofFmt(o||z)+'</div>'}).join('')}
+function ofRich(text,pid){
+ const t=String(text||''),show=ofD()?.showTr!==false;
+ const plan=storyTranslationPlan(t,pid);
+ if(!t.includes('|||')&&!plan.rows.some(row=>row.source))return ofFmt(t).replace(/\n/g,'<br>');
+ const rows=plan.rows.map(row=>row.original
+  ?'<div class="of-zh">'+ofFmt(row.original)+'</div>'+(show?storyTranslationSlot(row,plan.lang,ofFmt,'div'):'')
+  :'<br>');
+ return rows.join('')+(show?storyRepairButton(plan):'');
+}
 function roleDialogueLanguage(p){
  const chat=p&&CC(p.id),languages=chat?.trOn?(chat.trOut||[]):[];
  return '角色对白'+(languages.length?'使用角色设定的语种「'+languages.join('、')+'」':'使用符合角色人设的原有语言')+'；其他人物对白按各自身份选择语言。';
@@ -3468,11 +3476,45 @@ function needsTextTranslation(text,target='简体中文'){
  const variants=traditional?Object.values(CANTONESE_SCRIPT_VARIANTS):Object.keys(CANTONESE_SCRIPT_VARIANTS);
  return variants.some(ch=>source.includes(ch));
 }
-function storyDialogueHtml(line,format){
- const [original,translation]=line.split('|||').map(part=>part.trim());
- return translation&&quotedDialogue(original).length
-  ?format(original)+'<span class="of-or" style="display:block">'+format(translation)+'</span>'
-  :format(line);
+function storyTranslationPlan(text,pid){
+ const lang=generatedTranslationTarget(pid),repair=pid!==undefined;
+ const rows=String(text||'').split('\n').map(line=>{
+  const [raw,...tail]=line.split('|||'),original=raw.trim(),translation=tail.join('|||').trim();
+  if(!original&&translation)return {original:translation};
+  const dialogues=quotedDialogue(original),spoken=dialogues.join('\n')||original;
+  const needs=repair&&dialogues.filter(part=>needsTextTranslation(part,lang)).join('\n');
+  return hasDistinctTranslation(spoken,translation,lang)
+   ?{original,translation}
+   :{original,source:needs||''};
+ });
+ const planned=rows.filter(row=>row.source);
+ const legacy=planned.length>1?availableGeneratedTranslation(planned.map(row=>row.source).join('\n'),lang):'';
+ const legacyLines=legacy&&planned.every(row=>!row.source.includes('\n'))
+  ?legacy.trim().split(/\r?\n/).map(line=>line.trim()).filter(Boolean):[];
+ // A grouped translation can be placed in the old story only when its lines align.
+ planned.forEach((row,i)=>{
+  const old=legacyLines.length===planned.length?legacyLines[i]:'';
+  row.translation=availableGeneratedTranslation(row.source,lang)
+   ||(hasDistinctTranslation(row.source,old,lang)?old:'');
+ });
+ if(planned.some(row=>row.translation)&&rememberStoryTranslations(planned.map(row=>[row.source,row.translation]),lang)){
+  queueStoryTranslationSave();
+ }
+ return {lang,rows};
+}
+function storyTranslationSlot(row,lang,format=esc,tag='span'){
+ const opening='<'+tag+' class="of-or mio-inline-translation"',closing='</'+tag+'>';
+ if(row.translation)return opening+'>'+format(row.translation)+closing;
+ if(!row.source)return '';
+ return opening+' data-mio-story-source="'+esc(row.source)+'" data-mio-lang="'+esc(lang)+'">'+closing;
+}
+function storyRepairButton(plan){
+ const parts=[...new Set(plan.rows.filter(row=>row.source&&!row.translation).map(row=>row.source))];
+ return parts.length?replacementTranslationButton(parts,plan.lang,true):'';
+}
+function storyParagraphs(text,pid,paragraph,format=esc){
+ const plan=storyTranslationPlan(text,pid);
+ return plan.rows.filter(row=>row.original).map((row,i)=>paragraph(format(row.original)+storyTranslationSlot(row,plan.lang,format),i)).join('')+storyRepairButton(plan);
 }
 function storyOriginal(text){
  return String(text||'').split('\n').map(line=>line.split('|||')[0].trimEnd()).join('\n');
@@ -3490,16 +3532,7 @@ function ofRender(){
 }
 function ofBody(){const o=ofS(),p=P(o.char);if(!p||!ofD()){$('#of-body').innerHTML='<p class="of-empty">先点右上角的头像，选择一个角色</p>';return}o.tab==='fan'?ofFanView():ofMainView()}
 function ofNameHtml(me,p){const nm=esc(me?(S.me.name||'我'):(p.name||''));return me?`<span>${nm}</span><i class="of-na">${av(S.me)}</i>`:`<i class="of-na">${av(p)}</i><span>${nm}</span>`}
-function ofTranslationButton(text,pid){
- const target=S.cc?.[pid]?.trTo||'简体中文';
- const missing=String(text||'').split('\n').flatMap(line=>{
-  const [original,translation]=line.split('|||'),dialogues=quotedDialogue(original);
-  if(dialogues.length&&hasDistinctTranslation(dialogues.join('\n'),translation,target))return [];
-  return dialogues.filter(dialogue=>needsTextTranslation(dialogue,target));
- });
- return generatedTranslationButton(missing.join('\n'),pid);
-}
-function ofMsgHtml(m,i){const me=m.role==='user',p=P(ofS().char)||{};return `<div class="of-m ${me?'me':'ta'}" data-i="${i}"><div class="of-n">${ofNameHtml(me,p)}</div><div class="of-b">${me?ofFmt(m.content||'').replace(/\n/g,'<br>'):ofRich(m.content)}${!me?ofTranslationButton(m.content,p.id):''}</div></div>`}
+function ofMsgHtml(m,i){const me=m.role==='user',p=P(ofS().char)||{};return `<div class="of-m ${me?'me':'ta'}" data-i="${i}"><div class="of-n">${ofNameHtml(me,p)}</div><div class="of-b">${me?ofFmt(m.content||'').replace(/\n/g,'<br>'):ofRich(m.content,p.id||'')}</div></div>`}
 function ofMainView(){
   const d=ofD(),box=$('#of-body');
   box.innerHTML=`<div class="of-list" id="of-list">${d.msgs.length?d.msgs.map(ofMsgHtml).join(''):'<p class="of-empty">线下场景还没开始。<br>写下你的动作或第一句话，或直接点发送，让 TA 先开场。</p>'}</div><div class="of-bar"><button id="of-re" type="button">重回</button><button id="of-cont" type="button">继续</button><button id="of-memb" type="button">记忆 ${d.mem.length}</button><button id="of-scn" type="button">第${d.sceneNo+1}幕</button><button id="of-set" type="button">设置</button></div><div class="of-in"><textarea id="of-ta" rows="1" placeholder="写下你的动作或对白…"></textarea><button id="of-send" type="button">${OF.busy&&OF.kind==='main'?'终止':'发送'}</button></div>`;
@@ -3764,7 +3797,7 @@ function ofWbView(cb){
 }
 function ofFanView(){
   const d=ofD(),o=ofS(),sub=o.fanSub==='fav'?'fav':'gen',box=$('#of-body');
-  const card=(x,fav)=>`<div class="of-card" data-id="${x.id}"><h3>${esc(x.titleOr||x.title||'无题')}</h3>${x.titleOr&&x.title&&d.showTr!==false?`<small>${esc(x.title)}</small><br>`:''}<small>${x.createdAt?new Date(x.createdAt).toLocaleString('zh-CN',{hour12:false}):''}${x.theme?' · '+esc(x.theme):''}</small><div class="of-b">${ofRich(x.body)}</div>${ofTranslationButton(x.body,o.char)}<div class="of-ops"><button class="of-mini" data-a="fav" type="button">${d.fav.some(f=>f.id===x.id)?'取消收藏':'收藏'}</button><button class="of-mini" data-a="copy" type="button">复制</button>${fav?'':'<button class="of-mini" data-a="redo" type="button">重回</button><button class="of-mini" data-a="del" type="button">删除</button>'}</div></div>`;
+  const card=(x,fav)=>`<div class="of-card" data-id="${x.id}"><h3>${esc(x.titleOr||x.title||'无题')}</h3>${x.titleOr&&x.title&&d.showTr!==false?`<small>${esc(x.title)}</small><br>`:''}<small>${x.createdAt?new Date(x.createdAt).toLocaleString('zh-CN',{hour12:false}):''}${x.theme?' · '+esc(x.theme):''}</small><div class="of-b">${ofRich(x.body,o.char||'')}</div><div class="of-ops"><button class="of-mini" data-a="fav" type="button">${d.fav.some(f=>f.id===x.id)?'取消收藏':'收藏'}</button><button class="of-mini" data-a="copy" type="button">复制</button>${fav?'':'<button class="of-mini" data-a="redo" type="button">重回</button><button class="of-mini" data-a="del" type="button">删除</button>'}</div></div>`;
   const favItem=x=>`<button class="of-fi" type="button" data-fid="${x.id}"><i class="of-fi-i"><b></b></i><span class="of-fi-t"><b>${esc(x.titleOr||x.title||'无题')}</b><small>${x.createdAt?new Date(x.createdAt).toLocaleDateString('zh-CN'):''}　·　${x.theme?esc(String(x.theme).slice(0,16)):'自由发挥'}　·　${ofZh(x.body).replace(/\s/g,'').length}字</small></span><span class="of-fi-c">›</span></button>`;
   const openFav=id=>{const x=d.fav.find(i=>i.id===id),w=$('#v-offline .of-wrap');if(!x||!w)return;const ov=document.createElement('div');ov.className='of-ov';
     ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">番外</button></h1></div><div class="of-fan">${card(x,1)}</div>`;
@@ -5232,7 +5265,7 @@ const cpBars=()=>{const un=cpD.cards.filter(c=>cpF.inbox(c)&&cpUnread(c)).sort((
 const cpCpl=()=>{const p=cpPt()||{name:''},u=cpUser(),s=cpD.since||cpISO(new Date()),n=cpDiff(cpParse(s),cpDay(new Date()))+1,f=cpD.ann.find(x=>x.fixed);return `<div class="cpw-couple">${cpAv(u)}<div class="cpmid"><span>${esc(f?f.name:'在一起')}</span><b>${n}<i>天</i></b><small>${cpFmt(s)} 起</small></div>${cpAv(p)}</div>`};
 const cpSplit=t=>{const m=String(t).split(/\s*(?:\|\|\||｜｜｜)\s*/);return[m[0].trim(),(m.slice(1).join(' ')||'').trim()]};
 const cpTrB=(o,repair=true)=>hasDistinctTranslation(o.t,o.tr,generatedTranslationTarget(cpD.partner))
- ?`<div class="cpw-tr">${esc(o.tr)}</div>`:repair?generatedTranslationButton(o.t,cpD.partner):'';
+ ?`<div class="cpw-tr">${esc(o.tr)}</div>`:repair?generatedTranslationButton(o.t,cpD.partner,'','','cpw-tr'):'';
 const cpTrRule=p=>{const to=(CC(p.id).trTo)||'简体中文';return '\n【翻译格式】如果你这次写的内容有需要译成'+translationLanguageName(to)+'的部分，在全部内容之后紧跟 ||| 再写整段内容的'+to+'译文，格式：原文 ||| 译文；原文已经是'+translationLanguageName(to)+'时，省略 ||| 和译文。'+cantoneseTranslationRule(to)};
 
 const cpPanel=(t,b,f='')=>`<div class="cpw-pn full"><div class="cpw-ph">${t}</div>${b}${f?`<div class="cpw-pf">${f}</div>`:''}</div>`;
@@ -5735,7 +5768,7 @@ const R={iff:()=>iffRender(),mcp:()=>mcpRender(),preset:()=>prRender(),offline:(
 function go(v,push=true){if(v==='chat'&&!P(cur))return;if(v==='chat')S.cfg.lastChat=cur;if(v==='settings'&&stack[stack.length-1]!=='settings')settingsPage='main';if(v!=='chat')$('#ucss').textContent='';if(v!=='offline'){const oe=document.getElementById('ofcss');if(oe)oe.textContent=''}
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));if(push&&v==='chat'&&stack.at(-1)==='home'){T=0;stack.push('app')}if(push)stack.push(v);if(stack.length>1)armPwaBack();R[v]()}
 const IN_APP_LAYERS=[
- ['#mio-translation-overlay','[data-mio-tr-close]'],['#modal.on','.no'],
+ ['#modal.on','.no'],
  ['.ios-mask','[data-c]'],['.feed-sheet-mask',null],['.feed-compose-mask',null],
  ['.fcx-mask','[data-fx="close"]'],['#last-prompt','#lp-x'],
  ['#dy-read:not(.dy-out)','[data-cancel], [data-x]'],['#dy-set','[data-done]'],
@@ -8722,8 +8755,9 @@ const iffSu=s=>s.uid||S.activeUserProfile;
 const iffCur=()=>iffD().stories.find(s=>s.id===IFQ.id);
 const iffDate=t=>{const d=t?new Date(t):new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'.'+z(d.getMonth()+1)+'.'+z(d.getDate())};
 const iffTm=t=>{if(!t)return'';const d=new Date(t),z=n=>String(n).padStart(2,'0');return z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())};
-const iffP=(t,generated=false)=>String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean)
- .map(x=>'<p>'+(generated?storyDialogueHtml(x,esc):esc(x))+'</p>').join('');
+const iffP=(t,generated=false,pid)=>generated
+ ?storyParagraphs(t,pid,content=>'<p>'+content+'</p>')
+ :String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('');
 const iffCtx=(s,un)=>{const a=s.paras.map(x=>x.by==='me'?'【'+un+'的行动】'+x.t:storyOriginal(x.t)).join('\n\n');return a.length>7000?a.slice(0,600)+'\n……\n'+a.slice(-6000):a};
 const IF_STR='引语：（此刻角色心里浮现的一句文艺的话，像题记或短诗，12–28字，不加引号）\n好感：（角色此刻对「你」的好感度，0–100整数，要随剧情有升降）\n心跳：（角色此刻每分钟心率，整数；平静60–80，紧张或心动可到100–140）\n想做：（角色此刻最想对「你」做的事，30字内；可以是日常小事，也可以是暧昧、带欲望的念头，措辞含蓄克制、不写露骨描写；仅当设定里两人都是成年人时才可偏成人向）\n内心：（角色没说出口的其他想法，60–120字，第一人称）';
 function iffSt(b){b=String(b||'');const g=k=>{const m=b.match(new RegExp(k+'[:：]\\s*([^\\n]*)'));return m?m[1].trim():''},mi=b.match(/内心[:：]\s*([\s\S]*?)(?=\n(?:引语|好感|心跳|想做)[:：]|$)/),aff=parseInt(g('好感')),hr=parseInt(g('心跳')),o={q:g('引语').replace(/^[「“"]|[」”"]$/g,''),aff:isNaN(aff)?null:Math.max(0,Math.min(100,aff)),hr:isNaN(hr)?null:Math.max(30,Math.min(220,hr)),want:g('想做'),mind:mi?mi[1].trim():''};return(o.q||o.want||o.mind||o.aff!=null)?o:null}
@@ -8824,7 +8858,7 @@ function iffDraw(keepDraft=false){
   h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="sset" type="button">保存</button></div><div class="iff-hd"><div><h1 data-a="read">故事设定</h1><small>点标题返回，不保存；改完之后每一段都按新设定写</small></div></div><div class="iff-form"><label>标题</label><input id="iff-sti" value="${esc(s.title)}"><label>关系线</label><input id="iff-srel" value="${esc(s.rel)}"><label>你在故事里是</label><input id="iff-sur" value="${esc(s.ur||'')}" placeholder="留空则不设定"><label>TA 在故事里是</label><input id="iff-scr" value="${esc(s.cr||'')}" placeholder="留空则不设定"><label>背景设定</label><textarea id="iff-sbg" rows="9">${esc(s.bg||'')}</textarea><label>开篇方向（只在重新生成开篇时用）</label><input id="iff-sdir" value="${esc(s.dir||'')}"><label>每段大约多少字（80–3000）</label><input id="iff-slen" type="number" inputmode="numeric" value="${iffLen(s)}"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="s"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(s)}</b></button></div></div>`;
  }else{
   const s=iffCur();if(!s){IFQ.view='home';return iffDraw()}const p=P(s.cid),u=iffU(iffSu(s)),un=u.name||'我',last=s.paras[s.paras.length-1],cf=D.folders.find(x=>x.id===s.fid);let k=0;
-  const body=s.paras.length?s.paras.map((x,i)=>x.by==='me'?`<div class="iff-card me"><div class="iff-chd"><span>▍${esc(un)} 的回应</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx">${iffP(x.t)}</div></div>`:`<div class="iff-card"><div class="iff-chd"><span>快讯 ${String(++k).padStart(2,'0')}</span><span class="iff-chd-end"><span>${iffTm(x.at)}</span><button type="button" data-a="reroll" data-i="${i}" aria-label="重新生成第 ${k} 轮回复"${IFQ.busy?' disabled':''}>${IFQ.reroll===x?'重写中…':'重新生成'}</button></span></div><div class="iff-cb iff-tx${i===0?' first':''}">${iffP(x.t,true)}${ofTranslationButton(x.t,s.cid)}</div></div>`).join(''):(IFQ.busy?'':`<div class="iff-card"><div class="iff-cb iff-tx"><p class="iff-wait" style="text-indent:0">还没有开篇。${IFQ.err?'上次生成失败：'+esc(IFQ.err)+'。':''}点下面的「生成开篇」重新来过，也可以先在输入框写下开篇方向再点发送。</p></div></div>`);
+  const body=s.paras.length?s.paras.map((x,i)=>x.by==='me'?`<div class="iff-card me"><div class="iff-chd"><span>▍${esc(un)} 的回应</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx">${iffP(x.t)}</div></div>`:`<div class="iff-card"><div class="iff-chd"><span>快讯 ${String(++k).padStart(2,'0')}</span><span class="iff-chd-end"><span>${iffTm(x.at)}</span><button type="button" data-a="reroll" data-i="${i}" aria-label="重新生成第 ${k} 轮回复"${IFQ.busy?' disabled':''}>${IFQ.reroll===x?'重写中…':'重新生成'}</button></span></div><div class="iff-cb iff-tx${i===0?' first':''}">${iffP(x.t,true,s.cid||'')}</div></div>`).join(''):(IFQ.busy?'':`<div class="iff-card"><div class="iff-cb iff-tx"><p class="iff-wait" style="text-indent:0">还没有开篇。${IFQ.err?'上次生成失败：'+esc(IFQ.err)+'。':''}点下面的「生成开篇」重新来过，也可以先在输入框写下开篇方向再点发送。</p></div></div>`);
   const ch=(!IFQ.busy||IFQ.reroll)&&last&&last.by==='ai'&&last.ch&&last.ch.length?last.ch.map((c,i)=>`<button type="button" class="iff-pk" data-a="pick" data-i="${i}"${IFQ.busy?' disabled':''}><i>${IF_KJ[i]}</i>${esc(c)}</button>`).join(''):'';
   const lb=!s.paras.length?'生成开篇':(last.by==='me'?'重新生成':'旁观'),err=!IFQ.busy&&IFQ.err&&s.paras.length?`<div class="iff-err">上次生成失败：${esc(IFQ.err)}</div>`:'';
   h=`<div class="iff"><div class="iff-nav iff-sticky"><button class="tx" data-a="menu" type="button" aria-label="故事菜单">···</button></div><div class="iff-hd"><div><h1 data-a="home">${esc(s.title)}</h1><small>${esc((p?p.name:'已删除')+' × '+un+' · '+s.rel)}</small></div><button class="iff-av" data-a="st" type="button" aria-label="本轮状态">${av(p)}</button></div><div class="iff-info top"><span>记者 ${esc(p?p.name:'已删除')} · 读者 ${esc(un)}</span><span>${esc(cf?cf.name:'未归档')}</span></div><div style="height:14px"></div>${body}${IFQ.busy===s.id&&!IFQ.reroll?'<div class="iff-card"><div class="iff-chd"><span>执笔中</span><span></span></div><div class="iff-cb iff-tx" id="iff-live"><p class="iff-wait">……</p></div></div>':''}<div class="iff-bar">${err}${ch}<div class="iff-io"><textarea id="iff-in" rows="1" placeholder="${s.paras.length?'说点什么，或做点什么…':'（可选）开篇方向'}"${IFQ.busy?' disabled':''}></textarea><button data-a="watch" type="button"${IFQ.busy?' disabled':''}>${lb}</button><button data-a="send" type="button"${IFQ.busy?' disabled':''}>发送</button></div></div></div>`;
@@ -9535,68 +9569,112 @@ function langPick(o){
   if(e.target===el)el.classList.remove('on')};
 }
 /* translation */
-async function translateMsg(text,lang){
+function translationConfig(){
  const sec=S.cfg.secondaryKey&&(S.cfg.secondaryBase||S.cfg.base),cfg=sec?{base:S.cfg.secondaryBase||S.cfg.base,key:S.cfg.secondaryKey,model:S.cfg.secondaryModel||S.cfg.model,temp:.2}:Object.assign({},S.cfg,{temp:.2});
- return await ask([{role:'system',content:'你是一个只输出译文的翻译引擎。把用户给出的文本翻译成「'+lang+'」。保留原有的语气、表情符号和换行；原文里已经是'+translationLanguageName(lang)+'的部分保持原样；不要解释，不要添加引号或任何额外内容。'+cantoneseTranslationRule(lang)},{role:'user',content:text}],null,{},cfg);
+ return cfg;
+}
+async function translateMsg(text,lang){
+ return await ask([{role:'system',content:'你是一个只输出译文的翻译引擎。把用户给出的文本翻译成「'+lang+'」。保留原有的语气、表情符号和换行；原文里已经是'+translationLanguageName(lang)+'的部分保持原样；不要解释，不要添加引号或任何额外内容。'+cantoneseTranslationRule(lang)},{role:'user',content:text}],null,{},translationConfig());
 }
 const generatedTranslationTarget=pid=>S.cc?.[pid]?.trTo||'简体中文';
 const generatedTranslationKey=(source,lang)=>JSON.stringify([lang,source]);
 function availableGeneratedTranslation(source,lang,existing=''){
  if(hasDistinctTranslation(source,existing,lang))return existing;
  const key=generatedTranslationKey(source,lang);
- const cached=S.generatedTranslations?.[S.activeUserProfile||'_']?.find(e=>e.key===key)?.text;
+ const profile=S.activeUserProfile||'_';
+ const saved=S.storyTranslations?.[profile]?.[key];
+ if(hasDistinctTranslation(source,saved,lang))return saved;
+ const cached=S.generatedTranslations?.[profile]?.find(e=>e.key===key)?.text;
  return hasDistinctTranslation(source,cached,lang)?cached:'';
 }
-function generatedTranslationButton(text,pid='',existing='',existingLang=''){
+function rememberStoryTranslations(pairs,lang){
+ const profile=S.activeUserProfile||'_',all=S.storyTranslations||(S.storyTranslations={});
+ const translations=all[profile]||(all[profile]={});
+ let changed=false;
+ for(const [source,text] of pairs){
+  const key=generatedTranslationKey(source,lang);
+  if(text&&translations[key]!==text){translations[key]=text;changed=true}
+ }
+ return changed;
+}
+let storyTranslationSavePending=false;
+function queueStoryTranslationSave(){
+ if(storyTranslationSavePending)return;
+ storyTranslationSavePending=true;
+ queueMicrotask(()=>{storyTranslationSavePending=false;save()});
+}
+function inlineGeneratedTranslation(text,style=''){
+ return '<span class="mio-inline-translation'+(style?' '+esc(style):'')+'">'+esc(text)+'</span>';
+}
+function replacementTranslationButton(parts,lang,story=false,style=''){
+ const scope=story?' data-mio-story="1"':'';
+ return '<button type="button" class="mio-translation-button" data-mio-translate="'+esc(JSON.stringify(parts))+
+  '" data-mio-lang="'+esc(lang)+'" data-mio-style="'+esc(style)+'"'+scope+'>补充翻译</button>';
+}
+function generatedTranslationButton(text,pid='',existing='',existingLang='',style=''){
  const source=String(text||'').trim(),lang=generatedTranslationTarget(pid);
  const saved=existingLang&&existingLang!==lang?'':existing;
  const ready=availableGeneratedTranslation(source,lang,saved);
- if(!source||(!ready&&!needsTextTranslation(source,lang)))return '';
- return `<button type="button" class="mio-translation-button" data-mio-translate="${esc(source)}" data-mio-lang="${esc(lang)}" data-mio-existing="${esc(saved||'')}" data-mio-view="${ready?'1':'0'}">${ready?'查看译文':'补充翻译'}</button>`;
+ if(ready)return inlineGeneratedTranslation(ready,style);
+ return needsTextTranslation(source,lang)?replacementTranslationButton([source],lang,false,style):'';
 }
 function generatedTranslationRule(lang,field,translation='tr'){
  return '保留 '+field+' 原话。如果它不是'+translationLanguageName(lang)+'，就在同一个 JSON 对象的 '+translation+' 字段写'+lang+'译文；如果已是目标语种或原文为空，省略 '+translation+'。'+cantoneseTranslationRule(lang);
 }
 const generatedTranslationPending=new Set();
+async function translateStoryParts(parts,lang){
+ if(parts.length===1)return [await translateMsg(parts[0],lang)];
+ const raw=await ask([{role:'system',content:'将 JSON 数组里的对白逐项翻译为'+translationLanguageName(lang)+'。每项独立翻译，不合并、不拆分、不重排。只输出同顺序、同长度的 JSON 字符串数组。'+cantoneseTranslationRule(lang)},
+  {role:'user',content:JSON.stringify(parts)}],null,{},translationConfig());
+ const translated=JSON.parse(String(raw).trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,''));
+ if(!Array.isArray(translated)||translated.length!==parts.length)throw new Error('译文条数与对白不一致');
+ return translated;
+}
 async function showGeneratedTranslation(button){
- const {mioTranslate:source,mioLang:lang,mioExisting:existing,mioView}=button.dataset;
- const key=generatedTranslationKey(source,lang),already=availableGeneratedTranslation(source,lang,existing);
- if(!already&&!needsTextTranslation(source,lang))return;
- if(!already&&mioView==='1'){button.dataset.mioView='0';button.textContent='补充翻译';return}
- const activeProfile=S.activeUserProfile;
- const cache=S.generatedTranslations||(S.generatedTranslations={});
- const profile=activeProfile||'_',lock=JSON.stringify([profile,key]);
- if(!already&&generatedTranslationPending.has(lock))return;
- cache[profile]=cache[profile]||[];
- $('#mio-translation-overlay')?.remove();
- const overlay=document.createElement('div');
- overlay.id='mio-translation-overlay';
- overlay.innerHTML='<section role="dialog" aria-modal="true" aria-label="译文"><header><b>译文</b><button type="button" data-mio-tr-close>关闭</button></header><div class="mio-translation-result" aria-live="polite"></div></section>';
- const result=overlay.querySelector('.mio-translation-result');
- overlay.onclick=e=>{if(e.target===overlay||e.target.closest('[data-mio-tr-close]'))overlay.remove()};
- document.body.appendChild(overlay);
- if(already){result.textContent=already;return}
- if(!(S.cfg.key||(S.cfg.secondaryKey&&(S.cfg.secondaryBase||S.cfg.base)))){result.textContent='请先在设置里填写 API Key';return}
- const peers=[...document.querySelectorAll('[data-mio-translate]')].filter(el=>el.dataset.mioTranslate===source&&el.dataset.mioLang===lang);
- generatedTranslationPending.add(lock);
- peers.forEach(el=>el.disabled=true);
- result.textContent='翻译中…';
+ const {mioLang:lang,mioStory:story,mioStyle:style}=button.dataset;
+ const sources=JSON.parse(button.dataset.mioTranslate);
+ const profile=S.activeUserProfile,cache=S.generatedTranslations||(S.generatedTranslations={});
+ const key=JSON.stringify([profile,lang,sources]);
+ if(generatedTranslationPending.has(key))return;
+ const ready=new Map(sources.map(source=>[source,availableGeneratedTranslation(source,lang)]).filter(([,text])=>text));
+ const pending=sources.filter(source=>!ready.has(source));
+ if(pending.length&&!translationConfig().key)return toast('请先在设置里填写 API Key');
+ generatedTranslationPending.add(key);button.disabled=true;button.textContent='翻译中…';
  try{
-  const text=String(await translateMsg(source,lang)).trim();
-  if(!hasDistinctTranslation(source,text,lang))throw new Error('模型没有返回有效的译文');
-  if(S.generatedTranslations!==cache||S.activeUserProfile!==activeProfile){overlay.remove();return}
-  const target=cache[profile];
-  const i=target.findIndex(e=>e.key===key);
-  if(i>=0)target.splice(i,1);
-  target.unshift({key,text});
-  let size=0;
-  const cutoff=target.findIndex((e,i)=>{size+=e.key.length+e.text.length;return i>=120||size>300000});
-  if(cutoff>=0)target.splice(cutoff);
-  save();
-  result.textContent=text;
-  peers.forEach(el=>{el.dataset.mioView='1';el.textContent='查看译文'});
- }catch(e){result.textContent='翻译失败：'+(e.message||'请重试')}
- finally{generatedTranslationPending.delete(lock);peers.forEach(el=>el.disabled=false)}
+  if(pending.length){
+   const translated=await translateStoryParts(pending,lang);
+   for(let i=0;i<pending.length;i++){
+    const source=pending[i],text=translated[i];
+    if(hasDistinctTranslation(source,text,lang))ready.set(source,text.trim());
+   }
+   if(S.generatedTranslations!==cache||S.activeUserProfile!==profile)return;
+   const id=profile||'_',translatedEntries=pending.filter(source=>ready.has(source))
+    .map(source=>({key:generatedTranslationKey(source,lang),text:ready.get(source)}));
+   if(story&&ready.size){if(rememberStoryTranslations(ready,lang))save()}
+   else if(translatedEntries.length){
+    const keys=new Set(translatedEntries.map(entry=>entry.key));
+    const entries=translatedEntries.concat((cache[id]||[]).filter(entry=>!keys.has(entry.key)));
+    let size=0;
+    cache[id]=entries.filter((entry,index)=>{size+=entry.key.length+entry.text.length;return index<120&&size<=300000});
+    save();
+   }
+  }
+  const missing=sources.filter(source=>!ready.has(source));
+  if(story){
+   const container=button.closest('.of-b,.iff-tx,.dv-body');
+   container?.querySelectorAll('[data-mio-story-source]').forEach(slot=>{
+    const text=slot.dataset.mioLang===lang&&ready.get(slot.dataset.mioStorySource);
+    if(text){if(container.classList.contains('of-b'))slot.innerHTML=ofFmt(text);else slot.textContent=text;delete slot.dataset.mioStorySource}
+   });
+   if(missing.length)button.dataset.mioTranslate=JSON.stringify(missing);
+   else button.remove();
+  }else if(!missing.length){
+   button.insertAdjacentHTML('afterend',inlineGeneratedTranslation(ready.get(sources[0]),style));
+   button.remove();
+  }
+  if(missing.length)toast(ready.size?'部分对白缺少有效译文，可以再次补充':'模型没有返回有效译文，可以再次补充');
+ }catch(e){toast('补充翻译失败：'+(e.message||'请重试'))}
+ finally{generatedTranslationPending.delete(key);button.disabled=false;button.textContent='补充翻译'}
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-mio-translate]');
@@ -10860,8 +10938,9 @@ function dyOpen(id,edit,draft){
   <div class="dv-line dy-it" style="--i:2" data-dv="line">${icon}<em>${esc(line)}</em></div>
   ${d.title?`<h2 class="dv-title dy-it${d.trTitle?' dv-fo':''}" style="--i:3"><span>${esc(d.title)}</span></h2>`:''}
   ${d.tr||d.trTitle?'<div class="dv-tip dy-it" style="--i:3">点一下文字，查看简体中文译文</div>':''}
-  ${d.dialogueOnly?ofTranslationButton(dyBodyOf(d),''):''}
-  <div class="dv-body${d.tr?' dv-fo':''}">${paras.map((p,i)=>`<p class="dy-it" style="--i:${i+4}">${d.dialogueOnly?storyDialogueHtml(p,dyMark):dyMark(p)}</p>`).join('')}</div>
+  <div class="dv-body${d.tr?' dv-fo':''}">${d.dialogueOnly
+  ?storyParagraphs(dyBodyOf(d),'',(content,i)=>`<p class="dy-it" style="--i:${i+4}">${content}</p>`,dyMark)
+  :paras.map((p,i)=>`<p class="dy-it" style="--i:${i+4}">${dyMark(p)}</p>`).join('')}</div>
   <hr class="dv-hr dy-it" style="--i:${paras.length+4}">
   ${d.comment?`<div class="dv-cm dy-it" style="--i:${paras.length+5}"><div class="dv-head dv-uh">${avt(me,'div','',cmInner)}<div class="dv-id"><div class="dv-nm"><b>${esc(S.me.name||'我')}</b>${badge}</div><div class="dv-sub" data-dv="cm">${esc(c.cmLine)}</div></div></div><p class="dv-ct" data-dv="cmt">${esc(d.comment)}</p></div>`:''}
   </div>`;
@@ -12609,12 +12688,10 @@ async function xrPlazaDetail(it){const wrap=$('#v-repo .of-wrap');if(!wrap)retur
 </style>
 
 <style id="mio-generated-translation-style">
+.mio-inline-translation{display:block;white-space:pre-line}
+.mio-inline-translation:empty{display:none}
+.mio-inline-translation:not(.of-or,.cpw-tr){color:var(--sub);font-size:.88em}
 .mio-translation-button{width:auto!important;height:auto!important;min-height:28px;padding:3px 9px!important;margin:3px 0;border:0!important;border-radius:8px;background:transparent!important;color:inherit!important;text-decoration:underline;font-size:12px!important;line-height:1.35;cursor:pointer}
-#mio-translation-overlay{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.38);display:grid;align-items:end;justify-items:center}
-#mio-translation-overlay section{background:var(--bg,#fff);color:var(--ink,#111);width:min(100%,640px);max-height:70dvh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 18px max(20px,env(safe-area-inset-bottom));box-sizing:border-box}
-#mio-translation-overlay header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-#mio-translation-overlay button{border:0;padding:8px 12px;background:var(--p,#eee);color:inherit;border-radius:9px}
-.mio-translation-result{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
 .lf-result{min-width:0}.lf-result .lf-item{width:100%}
 </style>
 <style id="dy-style">
