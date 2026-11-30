@@ -3451,6 +3451,10 @@ function quotedDialogue(line){
   return quoteOnly||speech.test(before)||speech.test(after)?[q[1]||q[2]||q[3]||q[4]]:[];
  });
 }
+function hasDistinctTranslation(source,translation,target='简体中文'){
+ return usableTranslation(source,translation,target)
+  &&translationComparisonText(source)!==translationComparisonText(translation);
+}
 function needsTextTranslation(text,target='简体中文'){
  const source=String(text||'');
  const letters=(source.match(/\p{L}/gu)||[]);
@@ -3490,7 +3494,7 @@ function ofTranslationButton(text,pid){
  const target=S.cc?.[pid]?.trTo||'简体中文';
  const missing=String(text||'').split('\n').flatMap(line=>{
   const [original,translation]=line.split('|||'),dialogues=quotedDialogue(original);
-  if(dialogues.length&&usableTranslation(dialogues.join('\n'),translation,target))return [];
+  if(dialogues.length&&hasDistinctTranslation(dialogues.join('\n'),translation,target))return [];
   return dialogues.filter(dialogue=>needsTextTranslation(dialogue,target));
  });
  return generatedTranslationButton(missing.join('\n'),pid);
@@ -4974,28 +4978,29 @@ function crChatToggle(){
 function crChatDraw(){
  const co=S.coread,p=P(co.char),box=$('#cr-msgs'),b=CRR&&crBook(CRR.id);if(!box||!p||!b)return;
  const h=co.chats[b.id+'|'+p.id]||[];
- box.innerHTML=h.length?h.map(m=>`<div class="cr-m ${m.role==='user'?'u':'a'}">${esc(m.content)}${m.role==='assistant'?generatedTranslationButton(m.content,p.id):''}</div>`).join(''):`<div class="cr-hint">${esc(p.name||'TA')} 正在和你一起读《${esc(b.title)}》。<br>聊聊这一段，或点「问问TA」让TA说说感受。</div>`;
+ box.innerHTML=h.length?h.map(m=>`<div class="cr-m ${m.role==='user'?'u':'a'}">${esc(m.content)}${m.role==='assistant'?generatedTranslationButton(m.content,p.id,m.tr,m.trLang):''}</div>`).join(''):`<div class="cr-hint">${esc(p.name||'TA')} 正在和你一起读《${esc(b.title)}》。<br>聊聊这一段，或点「问问TA」让TA说说感受。</div>`;
  if(CRR.wait)box.insertAdjacentHTML('beforeend','<div class="cr-m a">…</div>');
  box.scrollTop=box.scrollHeight}
-function crParse(raw){let t=String(raw||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');const a=t.indexOf('{'),z=t.lastIndexOf('}');if(a>=0&&z>a){try{const o=JSON.parse(t.slice(a,z+1));return{reply:String(o.reply||o.text||'').trim(),note:String(o.note||'').trim()}}catch(_){}}return{reply:t,note:''}}
-function crPrompt(p,b){
+function crParse(raw){let t=String(raw||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');const a=t.indexOf('{'),z=t.lastIndexOf('}');if(a>=0&&z>a){try{const o=JSON.parse(t.slice(a,z+1));return{reply:String(o.reply||o.text||'').trim(),note:String(o.note||'').trim(),tr:o.tr}}catch(_){}}return{reply:t,note:''}}
+function crPrompt(p,b,trLang){
  const co=S.coread,c=CRR.d.ch[CRR.ch],pos=Math.floor((CRR.f||0)*c.c.length),ex=c.c.slice(Math.max(0,pos-300),pos+1800),n=CRR.d.ch.length,
   notes=co.notes[b.id+'|'+p.id]||[],mins=Math.floor(crToday()/60),prev=CRR.d.ch.slice(Math.max(0,CRR.ch-4),CRR.ch).map(x=>x.t).filter(Boolean);
  return build(p,[])[0].content+'\n\n【共读】你正在和用户「'+S.me.name+'」一起读一本书，你们坐在一起，看着同一页。书名《'+b.title+'》，作者 '+b.author+'，共 '+n+' 章；用户现在读到第 '+(CRR.ch+1)+' 章'+(c.t?'「'+c.t+'」':'')+'，全书约 '+(b.prog||0)+'%。今天你们已经共读 '+mins+' 分钟。'
  +(prev.length?'\n前面刚读过的章节：'+prev.join('、')+'。':'')
  +'\n用户眼前这一段（你只看到了这一部分，没给你的内容不要假装读过）：\n"""\n'+ex+'\n"""'
  +(notes.length?'\n\n【你们共读这本书的记忆，按时间顺序】\n'+notes.map(x=>'- '+x).join('\n'):'')
- +'\n\n聊天方式：像坐在用户旁边一起读书的人，口语化，1-3 句话，可以吐槽、共情、联想、提问，不要复述原文，不要写长篇书评，不要出戏，保持你的人设和你与用户的关系。只输出 JSON，不要代码块：{"reply":"你说的话","note":"用一句简体中文记下这次值得记住的共读内容（用户的想法、你们聊到的情节或情绪），没有就留空"}'}
+ +'\n\n聊天方式：像坐在用户旁边一起读书的人，口语化，1-3 句话，可以吐槽、共情、联想、提问，不要复述原文，不要写长篇书评，不要出戏，保持你的人设和你与用户的关系。只输出 JSON，不要代码块：{"reply":"你说的话","note":"用一句简体中文记下这次值得记住的共读内容（用户的想法、你们聊到的情节或情绪），没有就留空"}。'+generatedTranslationRule(trLang,'reply')}
 async function crSend(text){
  const co=S.coread,p=P(co.char);if(!p)return toast('先选择一起共读的角色');if(!S.cfg.key)return toast('请先在设置里填写 API Key');if(!CRR||CRR.wait)return;
  const b=crBook(CRR.id),key=b.id+'|'+p.id,h=co.chats[key]=co.chats[key]||[];
  if(text)h.push({role:'user',content:text,t:Date.now()});
  CRR.wait=1;crChatDraw();save();
  try{
-  const msgs=[{role:'system',content:crPrompt(p,b)},...h.slice(-16).map(m=>({role:m.role,content:m.content}))];
+  const trLang=generatedTranslationTarget(p.id);
+  const msgs=[{role:'system',content:crPrompt(p,b,trLang)},...h.slice(-16).map(m=>({role:m.role,content:m.content}))];
   if(!text)msgs.push({role:'user',content:'（用户把书往你这边挪了挪，示意你看看刚读到的这一段。请你自然地说说此刻的感受或想法。）'});
   const r=crParse(await ask(msgs,null));
-  if(r.reply)h.push({role:'assistant',content:r.reply,t:Date.now()});
+  if(r.reply)h.push({role:'assistant',content:r.reply,t:Date.now(),tr:r.tr,trLang});
   if(r.note){const ns=co.notes[key]=co.notes[key]||[];ns.push(r.note);if(ns.length>40)ns.splice(0,ns.length-40)}
  }catch(e){toast('发送失败：'+(e&&e.message||'未知错误'))}
  CRR.wait=0;save();crChatDraw()}
@@ -5020,15 +5025,16 @@ const mgOk=()=>{if(!mgChar()){toast('先在联系人设定里添加角色');retu
 async function mgGen(note){
  if(!mgOk())return;const p=mgChar(),{m,d}=MG(),ch='sms';MGQ.wait=1;mgDraw();
  try{
+  const trLang=generatedTranslationTarget(p.id);
   const wasU=!!p.ublk,hs=(p.blocked||p.ublk)?blkHist(p):'',
-  sys=mgSys(p,'【讯息App】你现在用很老的功能机短信，主动给用户「'+S.me.name+'」发一条你自己想说的话——可以是想念、碎碎念、突然想到的事、约定、关心，或没来得及当面说的话，要符合你的人设和你们的关系。不超过80字，像老手机短信，可有落款。不要emoji、颜文字、markdown，不要出戏。'+(hs?'\n最近的传讯记录：\n'+hs+'\n':'')+blkMgFmt(p));
+  sys=mgSys(p,'【讯息App】你现在用很老的功能机短信，主动给用户「'+S.me.name+'」发一条你自己想说的话——可以是想念、碎碎念、突然想到的事、约定、关心，或没来得及当面说的话，要符合你的人设和你们的关系。不超过80字，像老手机短信，可有落款。不要emoji、颜文字、markdown，不要出戏。'+(hs?'\n最近的传讯记录：\n'+hs+'\n':'')+blkMgFmt(p)+generatedTranslationRule(trLang,'text'));
   const r=mgJ(await ask([{role:'system',content:sys},{role:'user',content:note?'（用户用同一台设备回了你：'+note+'。请回一条。）':'（请发出一条你此刻想说的话。）'}],null)),tx=String(r.text||r.reply||'').trim(),rel=r.release===true||r.release==='true';
   try{blkApplyMg(p,r)}catch(_){}
   if(!tx){
    if(!wasU)throw new Error('没有收到内容');
    d.box.push({id:'mg'+Date.now().toString(36),cid:p.id,ch,text:rel?'（TA 没有说话，但把你放出来了）':'（TA 没有回应）',re:note||'',t:Date.now(),ig:1});
    if(!rel)toast(p.name+' 没有回应');
-  }else d.box.push({id:'mg'+Date.now().toString(36),cid:p.id,ch,text:tx,re:note||'',t:Date.now()});
+  }else d.box.push({id:'mg'+Date.now().toString(36),cid:p.id,ch,text:tx,re:note||'',t:Date.now(),tr:r.tr,trLang});
   if(d.box.length>200)d.box.splice(0,d.box.length-200);MGQ.i=0;MGQ.hist=0;
  }catch(e){toast('发送失败：'+(e&&e.message||'未知错误'))}
  MGQ.wait=0;save();mgDraw()}
@@ -5075,10 +5081,10 @@ function blkHist(p){
  return blkBox(p).box.filter(x=>x.cid===p.id).sort((a,b)=>a.t-b.t).slice(-6).map(x=>{
   let s='';if(x.re)s+='['+tsAI(x.t)+'] 用户传讯：'+x.re+'\n';
   s+=x.ig?'（你没有回应）':'['+tsAI(x.t)+'] 你：'+x.text;return s}).join('\n')}
-async function blkGen(p,t,st){
+async function blkGen(p,t,st,trLang){
  const T=t||Date.now(),hs=blkHist(p),
  sys=build(p,S.chats[p.id]||[],true)[0].content+blkCtx(p,T)+'\n\n【传讯】现在是'+tsAI(T)+'。你在聊天里发不了消息，只能用「传讯」（老式功能机短信）联系用户「'+S.me.name+'」。今天你已经给TA传讯'+st.cnt+'条。'+(hs?'\n最近的传讯记录：\n'+hs:'')+'\n请决定这次要不要发、发什么（想念、委屈、道歉、生气、试探、示弱……按人设和你们的关系，不要重复上一条，不要提系统、AI）；也可以选择沉默（text 留空）；如果你觉得再发也没用、决定彻底放弃，就写 "give_up":true。text 不超过80字，像老手机短信，不要emoji、颜文字、markdown，不要出戏。next_min 是你希望下次再传讯的间隔（分钟，20到720之间的整数）。你也可以改自己的个性签名（当前是：「'+String(p.bio||'').slice(0,120)+'」）：想换就加 "bio":"新签名"（60字以内），不想改就别写。只输出JSON：{"text":"正文，沉默则留空","next_min":120,"give_up":false,"bio":""}';
- return mgJ(await askClean([{role:'system',content:sys},{role:'user',content:'（请决定这次是否传讯。）'}],chatCfg(p.id)))}
+ return mgJ(await askClean([{role:'system',content:sys+generatedTranslationRule(trLang,'text')},{role:'user',content:'（请决定这次是否传讯。）'}],chatCfg(p.id)))}
 async function blkRun(p){
  const cc=CC(p.id);if(!p.blockedAt)p.blockedAt=Date.now();
  let st=cc.blkPro;if(!st)st=cc.blkPro={next:p.blockedAt+Math.round((1+Math.random()*4)*60000),day:'',cnt:0,off:0};
@@ -5090,12 +5096,13 @@ async function blkRun(p){
    const t=now-st.next>150000?st.next+Math.floor(Math.random()*40000):now,dk=blkDayKey(t);
    if(st.day!==dk){st.day=dk;st.cnt=0}
    if(st.cnt>=max){const d=new Date(t);st.next=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime()+Math.round((1+Math.random()*59)*60000);continue}
-   let r;try{r=await blkGen(p,t,st)}catch(e){st.next=Date.now()+15*60000;break}
+   const trLang=generatedTranslationTarget(p.id);
+   let r;try{r=await blkGen(p,t,st,trLang)}catch(e){st.next=Date.now()+15*60000;break}
    if(!p.blocked)break;
    const tx=String(r.text||r.reply||'').trim();let nm=Math.round(+r.next_min);
    if(!isFinite(nm)||nm<=0)nm=60+Math.floor(Math.random()*180);nm=Math.max(20,Math.min(720,nm));
    if(r.bio)blkSetBio(p,r.bio);
-   if(tx){const d=blkBox(p);d.box.push({id:'mg'+t.toString(36)+Math.random().toString(36).slice(2,5),cid:p.id,ch:'sms',text:tx,re:'',t,pro:1});if(d.box.length>200)d.box.splice(0,d.box.length-200);st.cnt++;made++;last=tx}
+   if(tx){const d=blkBox(p);d.box.push({id:'mg'+t.toString(36)+Math.random().toString(36).slice(2,5),cid:p.id,ch:'sms',text:tx,re:'',t,pro:1,tr:r.tr,trLang});if(d.box.length>200)d.box.splice(0,d.box.length-200);st.cnt++;made++;last=tx}
    if(r.give_up===true||r.give_up==='true')st.off=1;
    st.next=t+nm*60000;save();
   }
@@ -5120,8 +5127,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout
 async function mgAnswer(e){
  const p=P(e.cid);if(!p||MGQ.wait)return;if(!S.cfg.key)return toast('请先在设置里填写 API Key');MGQ.wait=1;mgDraw();
  try{
-  const sys=mgSys(p,'【匿名问答】你有一个匿名提问箱，别人可以往里投问题，你公开回答。'+(e.kind==='name'?'这条提问署了真名，提问者是用户「'+e.who+'」，你认识TA，按你们的关系回答。':'这条提问是匿名的，你不知道是谁问的，把对方当作陌生人回答，不要猜测或点破身份。')+'用你的人设口吻回答，1-3句话，不要emoji，不要出戏，不要复述问题。只输出回答正文。');
-  e.a=String(await ask([{role:'system',content:sys},{role:'user',content:e.q}],null)).trim().replace(/^["“]|["”]$/g,'');
+  const trLang=generatedTranslationTarget(p.id);
+  const sys=mgSys(p,'【匿名问答】你有一个匿名提问箱，别人可以往里投问题，你公开回答。'+(e.kind==='name'?'这条提问署了真名，提问者是用户「'+e.who+'」，你认识TA，按你们的关系回答。':'这条提问是匿名的，你不知道是谁问的，把对方当作陌生人回答，不要猜测或点破身份。')+'用你的人设口吻回答，1-3句话，不要emoji，不要出戏，不要复述问题。只输出 JSON，a 写回答原话。'+generatedTranslationRule(trLang,'a','aTr'));
+  const r=mgJ(await ask([{role:'system',content:sys},{role:'user',content:e.q}],null));
+  e.a=String(r.a||r.text||'').trim().replace(/^["“]|["”]$/g,'');e.aTr=r.aTr;e.aTrLang=trLang;
  }catch(x){toast('回答失败：'+(x&&x.message||'未知错误'))}
  MGQ.wait=0;save();mgDraw()}
 async function mgAsk(q,kind){
@@ -5130,15 +5139,16 @@ async function mgAsk(q,kind){
 async function mgPass(){
  if(!mgOk())return;const p=mgChar(),{d}=MG();MGQ.wait=1;mgDraw();
  try{
-  const sys=mgSys(p,'【匿名问答】你有一个匿名提问箱。请模拟3位互不相识的路人（语气各异：好奇、调侃、真诚、略带冒犯但不过分……）分别匿名投来的问题，问题要贴合你的身份、经历和近况；路人不认识用户。然后以你的人设口吻回答其中你愿意回答的，不想回答的 a 留空。回答1-3句话，不要emoji，不要出戏。只输出JSON：{"items":[{"q":"问题","a":"回答"}]}');
+  const trLang=generatedTranslationTarget(p.id);
+  const sys=mgSys(p,'【匿名问答】你有一个匿名提问箱。请模拟3位互不相识的路人（语气各异：好奇、调侃、真诚、略带冒犯但不过分……）分别匿名投来的问题，问题要贴合你的身份、经历和近况；路人不认识用户。然后以你的人设口吻回答其中你愿意回答的，不想回答的 a 留空。回答1-3句话，不要emoji，不要出戏。只输出JSON：{"items":[{"q":"问题","a":"回答"}]}。以下要求对每项分别生效。'+generatedTranslationRule(trLang,'q','qTr')+generatedTranslationRule(trLang,'a','aTr'));
   const r=mgJ(await ask([{role:'system',content:sys},{role:'user',content:'（请生成这一批提问和回答。）'}],null)),it=(r.items||[]).filter(x=>x&&x.q).slice(0,5);
   if(!it.length)throw new Error('没有收到内容');
-  it.forEach((x,i)=>d.qa.push({id:'mq'+Date.now().toString(36)+i,cid:p.id,kind:'pass',who:String(1000+Math.floor(Math.random()*9000)),q:String(x.q).trim(),a:String(x.a||'').trim(),t:Date.now()+i}));
+  it.forEach((x,i)=>d.qa.push({id:'mq'+Date.now().toString(36)+i,cid:p.id,kind:'pass',who:String(1000+Math.floor(Math.random()*9000)),q:String(x.q).trim(),a:String(x.a||'').trim(),qTr:x.qTr,aTr:x.aTr,trLang,aTrLang:trLang,t:Date.now()+i}));
  }catch(e){toast('收取失败：'+(e&&e.message||'未知错误'))}
  MGQ.wait=0;save();mgDraw()}
 function mgSms(l){
  const e=l[MGQ.i]||null,hs=!!(MGQ.hist&&l.length),
- tx=MGQ.wait?'接收中<span class="mg-cur">…</span>':hs?l.map((x,i)=>`<div class="mg-hi" data-a="hopen" data-i="${i}"><small>${mgT(x.t)}</small>${esc(x.text)}${!x.ig&&needsTextTranslation(x.text,CC(x.cid).trTo||'简体中文')?generatedTranslationButton(x.text,x.cid):''}</div>`).join(''):e?(e.re?'<small>回：'+esc(e.re)+'</small>':'')+esc(e.text)+(!e.ig&&needsTextTranslation(e.text,CC(e.cid).trTo||'简体中文')?generatedTranslationButton(e.text,e.cid):''):'暂无短信',
+ tx=MGQ.wait?'接收中<span class="mg-cur">…</span>':hs?l.map((x,i)=>`<div class="mg-hi" data-a="hopen" data-i="${i}"><small>${mgT(x.t)}</small>${esc(x.text)}${!x.ig?generatedTranslationButton(x.text,x.cid,x.tr,x.trLang):''}</div>`).join(''):e?(e.re?'<small>回：'+esc(e.re)+'</small>':'')+esc(e.text)+(!e.ig?generatedTranslationButton(e.text,e.cid,e.tr,e.trLang):''):'暂无短信',
  lt={2:'abc',3:'def',4:'ghi',5:'jkl',6:'mno',7:'pqrs',8:'tuv',9:'wxyz'},
  ks=['1','2','3','4','5','6','7','8','9','*','0','#'].map(k=>`<div class="mg-nk"><b>${k}</b><small>${lt[k]||'&nbsp;'}</small></div>`).join(''),
  sg=d=>`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
@@ -5158,7 +5168,7 @@ function mgDraw(){
  if(box){const l=mgList();MGQ.i=Math.max(0,Math.min(MGQ.i,l.length-1));
   const o=$('#mg-in2'),v=o?o.value:'';b.innerHTML=mgHot(p)+mgSms(l);const nn=$('#mg-in2');if(nn)nn.value=v}
  else{const l=d.qa.filter(x=>x.cid===p.id).sort((a,c)=>c.t-a.t);
-  b.innerHTML=mgHot(p)+`<button class="mg-pass" data-a="pass" type="button"${MGQ.wait?' disabled':''}>${MGQ.wait?'处理中…':'收取路人提问'}</button>`+(l.length?l.map(e=>`<div class="mg-qa" data-id="${e.id}"><div class="mg-qh"><span>${e.kind==='pass'?'路人 · 匿名 #'+e.who:e.kind==='anon'?'匿名 · 来自你':'实名 · '+esc(e.who)}</span><em>${mgT(e.t)}</em><button data-a="qdel" type="button" aria-label="删除">×</button></div><p class="mg-q">${esc(e.q)}</p>${e.kind==='pass'?generatedTranslationButton(e.q,e.cid):''}<div class="mg-a">${e.a?'<b>'+esc(p.name)+'</b>'+esc(e.a)+generatedTranslationButton(e.a,e.cid):'<i>暂未回答</i><button data-a="qans" type="button">让TA回答</button>'}</div></div>`).join(''):'<div class="mg-empty">提问箱还是空的</div>')}}
+  b.innerHTML=mgHot(p)+`<button class="mg-pass" data-a="pass" type="button"${MGQ.wait?' disabled':''}>${MGQ.wait?'处理中…':'收取路人提问'}</button>`+(l.length?l.map(e=>`<div class="mg-qa" data-id="${e.id}"><div class="mg-qh"><span>${e.kind==='pass'?'路人 · 匿名 #'+e.who:e.kind==='anon'?'匿名 · 来自你':'实名 · '+esc(e.who)}</span><em>${mgT(e.t)}</em><button data-a="qdel" type="button" aria-label="删除">×</button></div><p class="mg-q">${esc(e.q)}</p>${e.kind==='pass'?generatedTranslationButton(e.q,e.cid,e.qTr,e.trLang):''}<div class="mg-a">${e.a?'<b>'+esc(p.name)+'</b>'+esc(e.a)+generatedTranslationButton(e.a,e.cid,e.aTr,e.aTrLang):'<i>暂未回答</i><button data-a="qans" type="button">让TA回答</button>'}</div></div>`).join(''):'<div class="mg-empty">提问箱还是空的</div>')}}
 function mgSend(){const{m}=MG(),i=m.tab==='box'?$('#mg-in2'):$('#mg-in');if(!i||MGQ.wait)return;const t=i.value.trim();
  if(m.tab==='box'){i.value='';mgGen(t)}else{if(!t)return toast('先写下你的问题');i.value='';mgAsk(t,MGQ.anon?'anon':'name')}}
 const mgTk=r=>r.split('').map(k=>'<i class="mg-tk">'+k+'</i>').join('');
@@ -5221,7 +5231,8 @@ const cpNext=()=>cpD.ann.filter(a=>!a.fixed).map(a=>({a,i:cpAnn(a)})).filter(x=>
 const cpBars=()=>{const un=cpD.cards.filter(c=>cpF.inbox(c)&&cpUnread(c)).sort((a,b)=>cpLast(b)-cpLast(a))[0],nx=cpNext(),p=cpPt()||{name:'TA'};let h='';if(un)h+=`<div class="cpw-note" data-act="opencard" data-id="${un.id}"><span><b>${esc(p.name)}</b> 在 ${cpTm(cpLast(un))} 更新了「${esc(un.msgs[0].t.slice(0,14))}」</span><a>查看</a></div>`;if(nx)h+=`<div class="cpw-note" data-act="nav" data-v="ann">${cpI('cal')}<span>距离「${esc(nx.a.name)}」${nx.i.left===0?'就是今天':'还有 '+nx.i.left+' 天'}</span></div>`;return h};
 const cpCpl=()=>{const p=cpPt()||{name:''},u=cpUser(),s=cpD.since||cpISO(new Date()),n=cpDiff(cpParse(s),cpDay(new Date()))+1,f=cpD.ann.find(x=>x.fixed);return `<div class="cpw-couple">${cpAv(u)}<div class="cpmid"><span>${esc(f?f.name:'在一起')}</span><b>${n}<i>天</i></b><small>${cpFmt(s)} 起</small></div>${cpAv(p)}</div>`};
 const cpSplit=t=>{const m=String(t).split(/\s*(?:\|\|\||｜｜｜)\s*/);return[m[0].trim(),(m.slice(1).join(' ')||'').trim()]};
-const cpTrB=o=>o.tr&&o.tr!==o.t?`<div class="cpw-tr">${esc(o.tr)}</div>`:generatedTranslationButton(o.t,cpD.partner);
+const cpTrB=(o,repair=true)=>hasDistinctTranslation(o.t,o.tr,generatedTranslationTarget(cpD.partner))
+ ?`<div class="cpw-tr">${esc(o.tr)}</div>`:repair?generatedTranslationButton(o.t,cpD.partner):'';
 const cpTrRule=p=>{const to=(CC(p.id).trTo)||'简体中文';return '\n【翻译格式】如果你这次写的内容有需要译成'+translationLanguageName(to)+'的部分，在全部内容之后紧跟 ||| 再写整段内容的'+to+'译文，格式：原文 ||| 译文；原文已经是'+translationLanguageName(to)+'时，省略 ||| 和译文。'+cantoneseTranslationRule(to)};
 
 const cpPanel=(t,b,f='')=>`<div class="cpw-pn full"><div class="cpw-ph">${t}</div>${b}${f?`<div class="cpw-pf">${f}</div>`:''}</div>`;
@@ -5257,12 +5268,12 @@ function cpAnnV(){const L=cpD.ann.map(a=>({a,i:cpAnn(a)})).sort((x,y)=>x.i.sort-
  const rows=sec('在一起',fx)+sec('即将到来',up)+sec('已经过去',ps)||'<p class="cpmu2">还没有纪念日</p>';
  return cpPanel('纪念日',`<div class="cpw-tb"><button data-act="annnew">${cpI('plus')}新纪念日</button></div><div class="cpmain">${cpCpl()}${rows}</div>`,`<span>共 ${cpD.ann.length} 个</span>`)}
 function cpDayV(){const g={};cpD.days.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).forEach(d=>(g[d.date]=g[d.date]||[]).push(d));const p=cpPt()||{name:''},u=cpUser();
- const body=Object.keys(g).map(k=>`<div class="cpw-dh">${cpFmt(k)} ${cpWk(k)}</div><div class="cpw-dl">${g[k].map(d=>`<div class="cpw-bl ${d.by}" data-act="dayedit" data-id="${d.id}"><div class="cpw-bh"><i class="cpw-sq">${av(d.by==='u'?u:p)}</i><b>${esc(d.by==='u'?u.name:p.name)}</b><span>${cpTm(d.ts).split(' ')[1]}</span><em class="cpw-mood">${cpI(d.mood||'calm')}</em></div><p>${esc(d.t)}</p>${d.by==='c'&&d.tr?cpTrB(d):''}</div>`).join('')}</div>`).join('')||'<p class="cpmu2">还没有记录，写下今天的一件小事吧。</p>';
+ const body=Object.keys(g).map(k=>`<div class="cpw-dh">${cpFmt(k)} ${cpWk(k)}</div><div class="cpw-dl">${g[k].map(d=>`<div class="cpw-bl ${d.by}" data-act="dayedit" data-id="${d.id}"><div class="cpw-bh"><i class="cpw-sq">${av(d.by==='u'?u:p)}</i><b>${esc(d.by==='u'?u.name:p.name)}</b><span>${cpTm(d.ts).split(' ')[1]}</span><em class="cpw-mood">${cpI(d.mood||'calm')}</em></div><p>${esc(d.t)}</p>${d.by==='c'&&d.tr?cpTrB(d,false):''}</div>`).join('')}</div>`).join('')||'<p class="cpmu2">还没有记录，写下今天的一件小事吧。</p>';
  return cpPanel('你我之间',`<div class="cpw-tb"><button data-act="daynew">${cpI('pen')}记一笔</button><button data-act="daygen" ${cpN.busy==='day'?'disabled':''}>${cpI('heart')}${cpN.busy==='day'?'TA 在写…':'让 TA 写一条'}</button></div><div class="cpmain">${body}</div>`,`<span>共 ${cpD.days.length} 条</span>`)}
 function cpWishV(){const L=cpD.wishes.slice().sort((a,b)=>(a.done-b.done)||b.ts-a.ts),u=cpUser(),p=cpPt()||{name:''},dn=cpD.wishes.filter(w=>w.done).length;
  const sr=`<div class="cpw-sr"><div class="cpw-sf"><input id="cpf-w" placeholder="我们一起想做的事…" autocomplete="off"><button data-act="wishadd" aria-label="添加">${cpI('plus')}</button></div></div>`;
  const tb=`<div class="cpw-tb"><button data-act="wishgen" ${cpN.busy==='wish'?'disabled':''}>${cpI('wish')}${cpN.busy==='wish'?'TA 在想…':'让 TA 许一个愿'}</button></div>`;
- const rows=L.map(w=>`<div class="cpw-r ${w.done?'dn':''}"><button class="cpw-ck ${w.done?'on':''}" data-act="wishtog" data-id="${w.id}" aria-label="完成">${cpI('check')}</button><div class="cpw-t tx"><div><b>${esc(w.t)}</b></div>${w.by==='c'&&w.tr?cpTrB(w):''}<div>– ${w.done?'完成于 '+cpFmt(cpISO(new Date(w.dts||w.ts))):esc(w.by==='u'?u.name:p.name)+' 许的愿 · '+cpFmt(cpISO(new Date(w.ts)))}</div></div><div class="cpw-rt"><i class="cpw-sq">${av(w.by==='u'?u:p)}</i></div><button class="cpw-x" data-act="wishdel" data-id="${w.id}" aria-label="删除">${cpI('x')}</button></div>`).join('')||'<p class="cpmu2">还没有愿望，写下第一个吧。</p>';
+ const rows=L.map(w=>`<div class="cpw-r ${w.done?'dn':''}"><button class="cpw-ck ${w.done?'on':''}" data-act="wishtog" data-id="${w.id}" aria-label="完成">${cpI('check')}</button><div class="cpw-t tx"><div><b>${esc(w.t)}</b></div>${w.by==='c'&&w.tr?cpTrB(w,false):''}<div>– ${w.done?'完成于 '+cpFmt(cpISO(new Date(w.dts||w.ts))):esc(w.by==='u'?u.name:p.name)+' 许的愿 · '+cpFmt(cpISO(new Date(w.ts)))}</div></div><div class="cpw-rt"><i class="cpw-sq">${av(w.by==='u'?u:p)}</i></div><button class="cpw-x" data-act="wishdel" data-id="${w.id}" aria-label="删除">${cpI('x')}</button></div>`).join('')||'<p class="cpmu2">还没有愿望，写下第一个吧。</p>';
  return cpPanel(`愿望清单　${dn} / ${L.length} 已完成`,sr+tb+`<div class="cpmain">${rows}</div>`,`<span>共 ${L.length} 个</span>`)}
 function cpShell(){const u=cpUser(),p=cpPt()||{name:''},n=cpN.nav,unread=cpD.cards.filter(c=>cpF.inbox(c)&&cpUnread(c)).length;
  const it=([k,i,t])=>`<button class="cpw-ni ${n===k?'on':''}" data-act="nav" data-v="${k}">${cpI(i)}<span>${t}</span>${k==='inbox'&&unread?`<em>${unread}</em>`:''}</button>`;
@@ -6127,7 +6138,7 @@ async function fvMake(m){
   const text=String(m.content||'').trim(),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);let type='text',img='';
   if(sk){type='stk';img=sk.src}else if(m.image){type='image';img=await fvImgSmall(m.image)}else if(m.audio)type='voice';else if(m.narr)type='narr';
   if(!text&&!img&&type!=='voice')return null;
-  return{id:uid(),pid:cur,role:m.role,type,text,img,t:m.t||0,k:fvKey(m),favAt:Date.now()}
+  return{id:uid(),pid:cur,role:m.role,type,text,img,t:m.t||0,k:fvKey(m),favAt:Date.now(),...(m.tr?{tr:m.tr,trLang:m.trLang}:{})}
 }
 async function fvToggle(m){
   const k=fvFind(m);
@@ -6148,19 +6159,20 @@ function fvHTML(){
   const n=fvSlots(),cv=fvCovers(),list=fvMsgs().slice().sort((a,b)=>((a.t||a.favAt||0)-(b.t||b.favAt||0))||((a.favAt||0)-(b.favAt||0)));
   const cards=Array.from({length:n},(_,i)=>`<div class="fv-card${cv[i]?' has':''}" data-fv-i="${i}">${cv[i]?`<img src="${esc(cv[i])}" alt="" draggable="false">`:''}</div>`).join('');
   let prev='';
-  const narrationKeys=new Map();
+  const sourceMessages=new Map();
   const items=list.map(f=>{
     const u=who(f.role==='user'?'me':f.pid),d=new Date(f.t||f.favAt||Date.now()),dk=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),first=dk!==prev;prev=dk;
     const ty=f.type||'text',nm=esc(u.name||'');let body;
     if(ty==='voice')body=`<div class="fv-blk"><i class="fv-pl"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></i><div><b>${nm}的语音</b><span>${esc(f.text||'语音消息')}</span></div></div>`;
     else if(f.img)body=`<div class="fv-row"><img class="fv-th${ty==='stk'?' stk':''}" src="${esc(f.img)}" alt="">${f.text?`<div class="fv-tx">${esc(f.text)}</div>`:''}</div>`;
     else body=`<div class="fv-tx">${esc(f.text)}</div>`;
-    if(ty==='text'&&!narrationKeys.has(f.pid)){
-     narrationKeys.set(f.pid,new Set((S.chats[f.pid]||[]).filter(m=>m.narr).map(fvKey)));
+    const isDialogue=f.role==='assistant'&&(ty==='text'||ty==='voice');
+    if(isDialogue&&!sourceMessages.has(f.pid)){
+     sourceMessages.set(f.pid,new Map((S.chats[f.pid]||[]).filter(m=>m.narr||m.tr).map(m=>[fvKey(m),m])));
     }
-    const canTranslate=f.role==='assistant'&&(ty==='text'||ty==='voice')
-     &&!narrationKeys.get(f.pid)?.has(f.k)&&needsTextTranslation(f.text,S.cc?.[f.pid]?.trTo||'简体中文');
-    return`<div class="fv-item${first?' first':''}" data-fv-m="${esc(f.id)}"><div class="fv-d">${first?fvDay(f.t||f.favAt||Date.now()):''}</div><div class="fv-c">${body}${canTranslate?generatedTranslationButton(f.text,f.pid):''}<div class="fv-mt">${nm}${f.t?' · '+fvDate(f.t):''}</div></div></div>`}).join('');
+    const source=sourceMessages.get(f.pid)?.get(f.k),translation=source?.tr?source:f;
+    const canTranslate=isDialogue&&!source?.narr;
+    return`<div class="fv-item${first?' first':''}" data-fv-m="${esc(f.id)}"><div class="fv-d">${first?fvDay(f.t||f.favAt||Date.now()):''}</div><div class="fv-c">${body}${canTranslate?generatedTranslationButton(f.text,f.pid,translation.tr,translation.trLang):''}<div class="fv-mt">${nm}${f.t?' · '+fvDate(f.t):''}</div></div></div>`}).join('');
   return`<div class="fv"><div class="fv-stage" id="fv-stage">${cards}</div><div class="fv-cap">已收藏 ${list.length} 条消息</div><div class="fv-list">${items||'<div class="empty">还没有收藏的消息<br>长按聊天里的消息，选择「收藏消息」</div>'}</div></div>`
 }
 function fvLayout(st){
@@ -7536,7 +7548,7 @@ async function vcTr(){if(!VC)return;const m=(S.chats[cur]||[])[VC.idx];const box
  if(!box.hasAttribute('hidden')){box.setAttribute('hidden','');return}
  if(!m||!m.thought){box.textContent='（没有内容可翻译）';box.removeAttribute('hidden');return}
  if(usableTranslation(m.thought,m.thoughtTr)){box.textContent=m.thoughtTr;box.removeAttribute('hidden');return}
- if(!feedForeign(m.thought))return toast('已经是中文了');
+ if(!needsTextTranslation(m.thought))return toast('已经是中文了');
  if(!S.cfg.key)return toast('请先在设置里填写 API Key');
  box.textContent='翻译中…';box.removeAttribute('hidden');
  try{m.thoughtTr=await feedTr(m.thought);save()}catch(err){box.setAttribute('hidden','');return toast('翻译失败：'+err.message)}
@@ -7589,7 +7601,7 @@ function ipodOpen(idx){
   q('.ip-ar').textContent=sg?(sg.artist||'未知歌手'):nm;
   q('.ip-ly').textContent=sg?(sg.lyric||''):'';
   q('.ip-tag').textContent=sg?(sg.tag||''):'';q('.ip-tag').style.display=sg&&sg.tag?'':'none';
-  q('.ip-ph').textContent='2am thoughts';{const th=m.thought||'这条消息没有保存内心想法。',can=!!(m.thoughtTr||(m.thought&&feedForeign(m.thought)));q('.ip-pb').innerHTML=esc(th)+(can?'<div class="ip-hint">点一下文字，查看中文翻译</div>':'');q('.ip-tr').classList.remove('on');q('.ip-tr').textContent=''}
+  q('.ip-ph').textContent='2am thoughts';{const th=m.thought||'这条消息没有保存内心想法。',can=!!(m.thoughtTr||(m.thought&&needsTextTranslation(m.thought)));q('.ip-pb').innerHTML=esc(th)+(can?'<div class="ip-hint">点一下文字，查看中文翻译</div>':'');q('.ip-tr').classList.remove('on');q('.ip-tr').textContent=''}
   q('.ip-pop').classList.remove('on');
   const k=(m.t||0)+'|'+IPD.idx+'|'+(sg?sg.title:'');IPD.total=170+seed(k)%140;IPD.el_s=Math.floor(IPD.total*(0.12+(seed(k+'x')%45)/100));
   pp();tick()};
@@ -7615,7 +7627,7 @@ function ipodOpen(idx){
    if(e.target.closest('.ip-hist'))return;
    if(e.target.closest('.ip-tr')){q('.ip-tr').classList.remove('on');return}
   if(e.target.closest('.ip-pb')){const m=(S.chats[cur]||[])[IPD.idx]||{};
-   if(m.thoughtTr||(m.thought&&feedForeign(m.thought))){showTr(m)}else q('.ip-pop').classList.remove('on');return}
+   if(m.thoughtTr||(m.thought&&needsTextTranslation(m.thought))){showTr(m)}else q('.ip-pop').classList.remove('on');return}
   if(e.target.closest('.ip-pop')){q('.ip-pop').classList.remove('on');return}
   if(!e.target.closest('.ip-dev'))ipodClose()};
  load()}
@@ -9527,21 +9539,35 @@ async function translateMsg(text,lang){
  const sec=S.cfg.secondaryKey&&(S.cfg.secondaryBase||S.cfg.base),cfg=sec?{base:S.cfg.secondaryBase||S.cfg.base,key:S.cfg.secondaryKey,model:S.cfg.secondaryModel||S.cfg.model,temp:.2}:Object.assign({},S.cfg,{temp:.2});
  return await ask([{role:'system',content:'你是一个只输出译文的翻译引擎。把用户给出的文本翻译成「'+lang+'」。保留原有的语气、表情符号和换行；原文里已经是'+translationLanguageName(lang)+'的部分保持原样；不要解释，不要添加引号或任何额外内容。'+cantoneseTranslationRule(lang)},{role:'user',content:text}],null,{},cfg);
 }
-function generatedTranslationButton(text,pid='',existing=''){
- const source=String(text||'').trim();
- if(!source)return '';
- return `<button type="button" class="mio-translation-button" data-mio-translate="${esc(source)}" data-mio-pid="${esc(pid)}" data-mio-existing="${esc(existing||'')}">译文</button>`;
+const generatedTranslationTarget=pid=>S.cc?.[pid]?.trTo||'简体中文';
+const generatedTranslationKey=(source,lang)=>JSON.stringify([lang,source]);
+function availableGeneratedTranslation(source,lang,existing=''){
+ if(hasDistinctTranslation(source,existing,lang))return existing;
+ const key=generatedTranslationKey(source,lang);
+ const cached=S.generatedTranslations?.[S.activeUserProfile||'_']?.find(e=>e.key===key)?.text;
+ return hasDistinctTranslation(source,cached,lang)?cached:'';
 }
-function generatedTranslationKey(source,lang){
- return JSON.stringify([lang,source]);
+function generatedTranslationButton(text,pid='',existing='',existingLang=''){
+ const source=String(text||'').trim(),lang=generatedTranslationTarget(pid);
+ const saved=existingLang&&existingLang!==lang?'':existing;
+ const ready=availableGeneratedTranslation(source,lang,saved);
+ if(!source||(!ready&&!needsTextTranslation(source,lang)))return '';
+ return `<button type="button" class="mio-translation-button" data-mio-translate="${esc(source)}" data-mio-lang="${esc(lang)}" data-mio-existing="${esc(saved||'')}" data-mio-view="${ready?'1':'0'}">${ready?'查看译文':'补充翻译'}</button>`;
 }
+function generatedTranslationRule(lang,field,translation='tr'){
+ return '保留 '+field+' 原话。如果它不是'+translationLanguageName(lang)+'，就在同一个 JSON 对象的 '+translation+' 字段写'+lang+'译文；如果已是目标语种或原文为空，省略 '+translation+'。'+cantoneseTranslationRule(lang);
+}
+const generatedTranslationPending=new Set();
 async function showGeneratedTranslation(button){
- const source=button.dataset.mioTranslate,pid=button.dataset.mioPid,existing=button.dataset.mioExisting;
- const chat=pid&&S.cc?.[pid],lang=chat?.trTo||'简体中文',key=generatedTranslationKey(source,lang);
+ const {mioTranslate:source,mioLang:lang,mioExisting:existing,mioView}=button.dataset;
+ const key=generatedTranslationKey(source,lang),already=availableGeneratedTranslation(source,lang,existing);
+ if(!already&&!needsTextTranslation(source,lang))return;
+ if(!already&&mioView==='1'){button.dataset.mioView='0';button.textContent='补充翻译';return}
  const activeProfile=S.activeUserProfile;
  const cache=S.generatedTranslations||(S.generatedTranslations={});
- const profile=activeProfile||'_';
- const entries=cache[profile]||(cache[profile]=[]);
+ const profile=activeProfile||'_',lock=JSON.stringify([profile,key]);
+ if(!already&&generatedTranslationPending.has(lock))return;
+ cache[profile]=cache[profile]||[];
  $('#mio-translation-overlay')?.remove();
  const overlay=document.createElement('div');
  overlay.id='mio-translation-overlay';
@@ -9549,13 +9575,15 @@ async function showGeneratedTranslation(button){
  const result=overlay.querySelector('.mio-translation-result');
  overlay.onclick=e=>{if(e.target===overlay||e.target.closest('[data-mio-tr-close]'))overlay.remove()};
  document.body.appendChild(overlay);
- const already=(lang==='简体中文'&&usableTranslation(source,existing,lang))?existing:entries.find(e=>e.key===key)?.text;
  if(already){result.textContent=already;return}
  if(!(S.cfg.key||(S.cfg.secondaryKey&&(S.cfg.secondaryBase||S.cfg.base)))){result.textContent='请先在设置里填写 API Key';return}
+ const peers=[...document.querySelectorAll('[data-mio-translate]')].filter(el=>el.dataset.mioTranslate===source&&el.dataset.mioLang===lang);
+ generatedTranslationPending.add(lock);
+ peers.forEach(el=>el.disabled=true);
  result.textContent='翻译中…';
  try{
   const text=String(await translateMsg(source,lang)).trim();
-  if(!usableTranslation(source,text,lang))throw new Error('模型没有返回有效的译文');
+  if(!hasDistinctTranslation(source,text,lang))throw new Error('模型没有返回有效的译文');
   if(S.generatedTranslations!==cache||S.activeUserProfile!==activeProfile){overlay.remove();return}
   const target=cache[profile];
   const i=target.findIndex(e=>e.key===key);
@@ -9566,7 +9594,9 @@ async function showGeneratedTranslation(button){
   if(cutoff>=0)target.splice(cutoff);
   save();
   result.textContent=text;
+  peers.forEach(el=>{el.dataset.mioView='1';el.textContent='查看译文'});
  }catch(e){result.textContent='翻译失败：'+(e.message||'请重试')}
+ finally{generatedTranslationPending.delete(lock);peers.forEach(el=>el.disabled=false)}
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-mio-translate]');
@@ -10434,7 +10464,7 @@ setTimeout(()=>{try{lfFloatSync()}catch(_){}},1500);
 function lfDetail(id){
   const o=lfData().orders.find(x=>x.id===id);if(!o)return;const el=lfSheet(),st=lfStage(o),d=new Date(o.t);
   const rows=[['类型',LF_KIND[o.kind]],['付款人',lfWho(o.by)],[o.kind==='ride'?'乘车人':'送给',o.by===o.to?'自己':lfWho(o.to)]].concat(o.kind==='ride'?[['路线',(o.from||'当前位置')+' → '+(o.dest||'')]]:[['数量',String(o.qty||1)]]).concat([['金额','¥'+fmtAmt(o.price)],['下单时间',(d.getMonth()+1)+'月'+d.getDate()+'日 '+hm(o.t)]]).concat(o.note?[['留言',o.note]]:[]).concat(o.card?[['支付方式','亲属卡']]:[]);
-  el.innerHTML='<div class="lfs-box"><div class="lfs-hd"><b>'+esc(o.kind==='ride'?o.title:o.title)+'</b><button type="button" data-s="x">关闭</button></div><ul class="lfs-tl">'+LF_ST[o.kind].map((s,i)=>'<li class="'+(i<=st?'on':'')+(i===st?' cur':'')+'"><i></i><span>'+s+'</span></li>').join('')+'</ul><div class="lfs-info">'+rows.map(r=>'<div><span>'+r[0]+'</span><b>'+esc(r[1])+'</b></div>').join('')+'</div>'+(o.ai&&o.note?generatedTranslationButton(o.note,o.pid):'')+'<button type="button" class="lfs-del" data-s="del">删除这条记录</button></div>';
+  el.innerHTML='<div class="lfs-box"><div class="lfs-hd"><b>'+esc(o.kind==='ride'?o.title:o.title)+'</b><button type="button" data-s="x">关闭</button></div><ul class="lfs-tl">'+LF_ST[o.kind].map((s,i)=>'<li class="'+(i<=st?'on':'')+(i===st?' cur':'')+'"><i></i><span>'+s+'</span></li>').join('')+'</ul><div class="lfs-info">'+rows.map(r=>'<div><span>'+r[0]+'</span><b>'+esc(r[1])+'</b></div>').join('')+'</div>'+'<button type="button" class="lfs-del" data-s="del">删除这条记录</button></div>';
   el.classList.add('on');el.oninput=null;
   el.onclick=e=>{if(e.target===el){el.classList.remove('on');return}const b=e.target.closest('[data-s]');if(!b)return;if(b.dataset.s==='x'){el.classList.remove('on');return}if(b.dataset.s==='del'){if(!confirm('删除这条订单记录？钱款不会退回。'))return;const L=lfData();L.orders=L.orders.filter(x=>x.id!==id);save();el.classList.remove('on');lifeRender()}};
 }
@@ -10442,7 +10472,7 @@ function LIFE_PROMPT(){
   const L=lfData();if(L.aiOn===false||(L.aiOff&&L.aiOff[cur]))return '【生活App】本次不要使用 life 字段（保持 null）。';
   const pid=cur,w=wlOf(pid);
   const rec=L.orders.filter(o=>o.pid===pid&&Date.now()-o.t<864e5).slice(0,5).map(o=>'· '+lfWho(o.by)+(o.by===o.to?' 给自己':' 给 '+lfWho(o.to))+'：'+LF_KIND[o.kind]+' '+lfBody(o)+' ¥'+fmtAmt(o.price)+'（'+LF_ST[o.kind][lfStage(o)]+'）').join('\n');
-  return '【生活App（模拟）】你和用户的手机里有一个「生活」App，可以买东西、点外卖。JSON 里额外有一个可选字段 life，默认为 null；只有符合人设、当前剧情和时间（比如用户说饿了、没吃饭、加班很晚、下雨、要出门、过节或纪念日想给惊喜），确实想主动安排时，才填一个对象：{"kind":"shop 或 food","for":"user 或 self","title":"商品名或餐品名","shop":"店铺或平台（可空）","price":数字,"note":"留言（可空）"}。for 填 user 表示给用户买、点或叫，填 self 表示给自己。不要频繁使用，每次回复最多一单；价格要符合你的消费水平，且不超过钱包余额（约 ¥'+fmtAmt(w.balance)+'）。下单后请在 messages 里自然地提一句，不要在聊天里复述订单细节。'+(rec?'\n最近 24 小时的订单：\n'+rec+'\n已经下过的单不要重复下；用户给你买的东西，请结合人设自然地回应（道谢、开心、吐槽都可以），并可以根据订单状态说「快到了」「已经送到了」。':'');
+  return '【生活App（模拟）】你和用户的手机里有一个「生活」App，可以买东西、点外卖。JSON 里额外有一个可选字段 life，默认为 null；只有符合人设、当前剧情和时间（比如用户说饿了、没吃饭、加班很晚、下雨、要出门、过节或纪念日想给惊喜），确实想主动安排时，才填一个对象：{"kind":"shop 或 food","for":"user 或 self","title":"商品名或餐品名","shop":"店铺或平台（可空）","price":数字,"note":"简体中文留言（可空）"}。note 直接用简体中文写一句给商家或收件人的留言，角色对白用其他语种也一样，不附译文。for 填 user 表示给用户买、点或叫，填 self 表示给自己。不要频繁使用，每次回复最多一单；价格要符合你的消费水平，且不超过钱包余额（约 ¥'+fmtAmt(w.balance)+'）。下单后请在 messages 里自然地提一句，不要在聊天里复述订单细节。'+(rec?'\n最近 24 小时的订单：\n'+rec+'\n已经下过的单不要重复下；用户给你买的东西，请结合人设自然地回应（道谢、开心、吐槽都可以），并可以根据订单状态说「快到了」「已经送到了」。':'');
 }
 function lifeApplyAI(h,data,pid){pid=pid||cur;
   const o=data&&data.life;if(!o||typeof o!=='object'||Array.isArray(o))return;
@@ -10701,10 +10731,10 @@ async function dyDeleteEntry(d){
 }
 async function dyGenNote(pid,topic){
  const p=P(pid),c=D(),cfg=rolePhoneConfig();if(!p)throw new Error('角色不存在');if(!cfg.key)throw new Error('请先在设置里填写 API Key');
- const x=dyCtx(p,pid,10);
- const raw=await ask([{role:'system',content:x.base+'\n\n【留言板】\n'+c.nsys+(c.nextra?'\n'+c.nextra:'')},{role:'user',content:`现在是${x.now}。\n最近的聊天片段：\n${x.recent}\n${topic?'请按这个意思写一条留言：'+topic:'如果你此刻有话想留给对方，就写一条留言；如果没有特别想说的，只输出 NONE。'}\n只输出纸条内容本身，不要引号和署名。`}],null,null,cfg);
- let t=String(raw||'').trim();if(/^NONE\b/i.test(t))return null;t=t.replace(/^["“「]+|["”」]+$/g,'').trim().slice(0,200);if(!t)return null;
- const d={id:uid(),type:'note',pid,title:'',content:t,comment:'',time:Date.now()};S.diaries.push(d);save();return d}
+ const x=dyCtx(p,pid,10),trLang=generatedTranslationTarget(pid);
+ const raw=await ask([{role:'system',content:x.base+'\n\n【留言板】\n'+c.nsys+(c.nextra?'\n'+c.nextra:'')},{role:'user',content:`现在是${x.now}。\n最近的聊天片段：\n${x.recent}\n${topic?'请按这个意思写一条留言：'+topic:'如果你此刻有话想留给对方，就写一条留言；如果没有特别想说的，只输出 NONE。'}\n有留言时只输出 JSON，text 写原话，不加引号和署名。${generatedTranslationRule(trLang,'text')}`}],null,null,cfg);
+ const reply=mgJ(raw);let t=String(reply.text||'').trim();if(/^NONE\b/i.test(t))return null;t=t.replace(/^["“「]+|["”」]+$/g,'').trim().slice(0,200);if(!t)return null;
+ const d={id:uid(),type:'note',pid,title:'',content:t,comment:'',tr:reply.tr,trLang,time:Date.now()};S.diaries.push(d);save();return d}
 function dyAutoNote(pid){const c=D();if(!c.nauto||Math.random()*100>=c.nauto||Date.now()-(dyLast[pid]||0)<20*60000)return;dyLast[pid]=Date.now();dyGenNote(pid,'').then(d=>{if(d){toast((P(pid)||{}).name+' 留了一条留言');if(stack[stack.length-1]==='diary')rDiary(1)}}).catch(()=>{})}
 async function dyTick(){
  const c=D(),now=new Date(),today=dyDate(now.getTime()),cur_=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
@@ -10734,7 +10764,7 @@ function rDiary(still){
  let body;
  if(isP)body=ppRender();
  else if(!list.length)body=`<div class="empty dy-it" style="--i:3">${isN?'留言板还是空的':'还没有日记'}</div>`;
- else if(isN)body='<div class="mb-list">'+list.map((d,i)=>{const w=who(dyOwn(d));return `<div class="mb-item dy-it${d.read&&c.noteHide?' dim':''}" style="--i:${i+2}" data-dy-note="${d.id}"><span class="av">${av(w)}</span><div class="mb-main"><div class="mb-top"><b>${esc(dyOwn(d)==='me'?(S.me.name||'我'):w.name)}</b><time>${dyDate(d.time)} ${hm(d.time)}</time><button class="dy-x" data-dy-del="${d.id}" aria-label="删除">×</button></div><p>${esc(d.content)}</p>${dyOwn(d)!=='me'?generatedTranslationButton(d.content,d.pid):''}</div></div>`}).join('')+'</div>';
+ else if(isN)body='<div class="mb-list">'+list.map((d,i)=>{const w=who(dyOwn(d));return `<div class="mb-item dy-it${d.read&&c.noteHide?' dim':''}" style="--i:${i+2}" data-dy-note="${d.id}"><span class="av">${av(w)}</span><div class="mb-main"><div class="mb-top"><b>${esc(dyOwn(d)==='me'?(S.me.name||'我'):w.name)}</b><time>${dyDate(d.time)} ${hm(d.time)}</time><button class="dy-x" data-dy-del="${d.id}" aria-label="删除">×</button></div><p>${esc(d.content)}</p>${dyOwn(d)!=='me'?generatedTranslationButton(d.content,d.pid,d.tr,d.trLang):''}</div></div>`}).join('')+'</div>';
  else body=list.map((d,i)=>{const dt=new Date(d.time);return `<div class="dy-sw dy-it${isMe?'':' dy-sw-roll'}" style="--i:${i+2}"><div class="dy-sw-act"><button data-dy-edit="${d.id}">编辑</button>${isMe?'':`<button data-dy-roll="${d.id}"${dyRerolling.has(d.id)?' disabled':''}>${dyRerolling.has(d.id)?'重写中…':'重 roll'}</button>`}<button class="del" data-dy-rm="${d.id}">删除</button></div><article class="dy-card" data-dy-open="${d.id}"><div class="dy-date"><b>${dt.getDate()}</b><small>${dt.getFullYear()}.${dt.getMonth()+1}</small></div><div class="dy-cb"><h3>${esc(d.title||'无标题')}</h3><p>${esc(dyPlain(d.dialogueOnly?storyOriginal(dyBodyOf(d)):dyBodyOf(d)))}</p></div></article></div>`}).join('');
  b.innerHTML=`<div class="dy-owners dy-it">${chips}</div>${head}${seg}${act?`<div class="dy-act dy-it" style="--i:2">${act}</div>`:''}${body}`;
  const ow=b.querySelector('.dy-owners');if(ow)ow.scrollLeft=sl;
@@ -11798,7 +11828,7 @@ function xkHead(){const o=$('#v-xinji .xk-tk');if(!o||!XK.p)return;const p=XK.p,
 function xkDraw(){const o=$('#v-xinji .xk-tk');if(!o||!XK.p)return;xkHead();const p=XK.p,bd=o.querySelector('#xk-body'),top=bd.scrollTop,un=(XK.u&&XK.u.name)||'我',cn=(XK.c&&XK.c.name)||'char',e=xkEra(p);
  const cards=(p.talks||[]).map((c,i)=>{const busy=XK.busy===c.id,last=c.th[c.th.length-1];
   return `<div class="xk-card"><div class="xk-no">№ ${String(i+1).padStart(2,'0')} · ${XK_ERA[e][0]}</div><div class="xk-t">${esc(c.topic||'议题')}</div><p class="xk-q">${esc(c.q)}</p>`+
-   c.th.map(x=>`<div class="xk-v${x.by==='me'?' me':''}"><div class="xk-who">${esc(x.by==='me'?un:cn)}</div><p>${esc(x.t)}</p>${x.by!=='me'?generatedTranslationButton(x.t,XK.c?.id):''}</div>`).join('')+
+   c.th.map(x=>`<div class="xk-v${x.by==='me'?' me':''}"><div class="xk-who">${esc(x.by==='me'?un:cn)}</div><p>${esc(x.t)}</p>${x.by!=='me'?generatedTranslationButton(x.t,XK.c?.id,x.tr,x.trLang):''}</div>`).join('')+
    (busy?`<div class="xk-wait">${esc(cn)} 正在想…</div>`:'')+
    `<div class="xk-say"><textarea rows="1" data-draft="${c.id}">${esc(XK.draft[c.id]||'')}</textarea><button data-k="say" data-id="${c.id}" aria-label="发表"><svg viewBox="0 0 24 24"><path d="M21 3L3 9.8l7.4 3.4L14 21z"/><path d="M10.4 13.2L21 3"/></svg></button><button data-k="more" data-id="${c.id}" aria-label="更多"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg></button></div></div>`}).join('');
  const nb=XK.busy==='new'?`<div class="xk-wait">${esc(cn)} ${XK.ask?'正在想…':'正在翻找一个议题…'}</div>`:'';
@@ -11828,21 +11858,21 @@ function xkMore(card){const last=card.th[card.th.length-1],rows=[['chat','发回
  xjSheet(rows.map(r=>`<button class="xj-row" data-r="${r[0]}">${r[1]}</button>`).join(''),m=>m.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=b.dataset.r;xjClose();if(r==='chat'){if(card.th.length>1)xkPickRound(card);else xkToChat(card)}else if(r==='redo'){if(XK.busy)return;xkReply(card,true)}else xkDelAsk(card)}))}
 function xkSys(){const p=XK.p,u=XK.u||{},c=XK.c,un=u.name||'我',cn=c.name||'角色',e=xkEra(p);
  return build(c,(S.chats[c.id]||[]).slice(-4),false,{noTr:true})[0].content+'\n\n【心迹·时空对话】这和日常聊天无关，不要输出心声、动作描写、markdown。你是'+cn+'，现在是「'+XK_ERA[e][1]+'」的你：'+XK_HINT[e]+(p.name?'。用户把这个时期命名为「'+p.name+'」，以它作为这段时间的线索':'')+'。现在有人向你提出一个没有标准答案的深度问题（时间、记忆、自我、死亡、孤独、爱、自由意志、宇宙、意义……），你要说的是你自己对这个问题的看法。\n要求：①聚焦问题本身：讲你的立场、理由，加一两个具体的个人经历或例子，可以有矛盾和保留；②严格保持人设，绝不出戏（OOC）：口吻、价值观、说话习惯完全是'+cn+'，不以AI或模型自称，不跳出角色评论设定，不写旁白和动作描写，不为了讨好对方而放弃立场；③不要每次都喊名字，更不要用反问或提问把话题甩给'+un+'，不要以问句收尾；④不是百科，不说教，不鸡汤；⑤你面对的就是「'+un+'」本人：正在和你聊天的人就是'+un+'，你是在当面对'+un+'说话。提到'+un+'时一律用第二人称「你」（或你平时对'+un+'的称呼），绝对不要用「她、他、对方、用户」这类第三人称来指代'+un+'，也不要把'+un+'当成不在场的人来谈论。\n角色是会成长的：每个阶段的你都必须从人设出发推演——先想清楚在这个阶段，按你的人设、经历和与'+un+'的关系发展，你的心智、认知、处事方式和说话方式会处在什么状态，再据此回答。不同阶段的你要有可感知的差别（成熟度、看法的变化、口吻的松紧），但核心性格和底层价值观必须与人设一脉相承，不能OOC，也不要凭空编造与人设矛盾的经历。'}
-function xkJson(out,q){const m=String(out||'').match(/\{[\s\S]*\}/);if(m){try{const o=JSON.parse(m[0]);if(o&&o.view)return{topic:String(o.topic||'').slice(0,12),q:String(o.q||q||'').trim(),view:String(o.view).trim()}}catch(_){}}return{topic:'随想',q:q||'一个值得想一想的问题',view:String(out||'').replace(/[{}"]/g,'').trim()}}
+function xkJson(out,q){const m=String(out||'').match(/\{[\s\S]*\}/);if(m){try{const o=JSON.parse(m[0]);if(o&&o.view)return{topic:String(o.topic||'').slice(0,12),q:String(o.q||q||'').trim(),view:String(o.view).trim(),tr:o.tr}}catch(_){}}return{topic:'随想',q:q||'一个值得想一想的问题',view:String(out||'').replace(/[{}"]/g,'').trim()}}
 async function xkNew(q){if(XK.busy)return;const p=XK.p,c=XK.c;if(!c)return toast('先选一个 char');if(!S.cfg.key)return toast('请先在设置里填写 API Key');
- const un=(XK.u&&XK.u.name)||'我',done=(p.talks||[]).map(x=>x.topic).filter(Boolean).join('、');XK.busy='new';XK.ask=!!q;XK.stick=1;xkDraw();
- const sys=xkSys()+'\n'+roleDialogueLanguage(c)+' view 是角色原话。\n\n'+(q?'有人问了你这个问题：'+q:'请你自己抛出一个深度议题（方向任选，不要和已聊过的重复：'+(done||'无')+'），要具体、有张力、有可以争论的分歧点。')+'\n严格只输出一个JSON对象，不要别的文字：{"topic":"6字内简体中文标题","q":"'+(q?'问题，照用户原意，可略润色':'简体中文问题，40字内')+'","view":"你对这个问题的看法，120到220字，口语，聚焦问题本身，有立场、有理由、有一点个人经历，可以保留矛盾；不提问，不把问题抛给任何人"}';
+ const trLang=generatedTranslationTarget(c.id),un=(XK.u&&XK.u.name)||'我',done=(p.talks||[]).map(x=>x.topic).filter(Boolean).join('、');XK.busy='new';XK.ask=!!q;XK.stick=1;xkDraw();
+ const sys=xkSys()+'\n'+roleDialogueLanguage(c)+' view 是角色原话。\n\n'+(q?'有人问了你这个问题：'+q:'请你自己抛出一个深度议题（方向任选，不要和已聊过的重复：'+(done||'无')+'），要具体、有张力、有可以争论的分歧点。')+'\n严格只输出一个JSON对象，不要别的文字：{"topic":"6字内简体中文标题","q":"'+(q?'问题，照用户原意，可略润色':'简体中文问题，40字内')+'","view":"你对这个问题的看法，120到220字，口语，聚焦问题本身，有立场、有理由、有一点个人经历，可以保留矛盾；不提问，不把问题抛给任何人"}。'+generatedTranslationRule(trLang,'view');
  try{const out=await ask([{role:'system',content:sys},{role:'user',content:'开始。（随机标记：'+uid()+'）'}],null,undefined,chatCfg(c.id)),r=xkJson(out,q);
-  p.talks.push({id:uid(),topic:r.topic,q:r.q,userQuestion:!!q,th:[{by:'char',t:r.view}],t:Date.now()});save()}
+  p.talks.push({id:uid(),topic:r.topic,q:r.q,userQuestion:!!q,th:[{by:'char',t:r.view,tr:r.tr,trLang}],t:Date.now()});save()}
  catch(e){toast('生成失败：'+(e.message||'未知错误'))}
  XK.busy='';XK.stick=1;xkDraw()}
 async function xkReply(card,regen){if(XK.busy)return;const c=XK.c,u=XK.u||{};if(!c)return;if(!S.cfg.key)return toast('请先在设置里填写 API Key');
- const un=u.name||'我',base=regen&&card.th.length&&card.th[card.th.length-1].by==='char'?card.th.slice(0,-1):card.th.slice();
+ const trLang=generatedTranslationTarget(c.id),un=u.name||'我',base=regen&&card.th.length&&card.th[card.th.length-1].by==='char'?card.th.slice(0,-1):card.th.slice();
  const msgs=[{role:'user',content:'议题：「'+card.q+'」\n请你先说说看法。'}];base.forEach(x=>{const r=x.by==='me'?'user':'assistant',l=msgs[msgs.length-1];if(l.role===r)l.content+='\n'+x.t;else msgs.push({role:r,content:x.t})});
  if(msgs[msgs.length-1].role!=='user')msgs.push({role:'user',content:'（请继续说）'});
  XK.busy=card.id;XK.stick=1;if(regen)card.th=base;xkDraw();
- const sys=xkSys()+'\n'+roleDialogueLanguage(c)+'\n\n这是一张议题卡片，议题：「'+card.q+'」。'+un+'（也就是正在和你当面说话的人）刚发表了自己的看法。你要说的仍是你自己的看法：可以直接对'+un+'刚说的话回应一两句，用「你」称呼（同意、反驳或补充），但重点是继续阐明你对这个问题的想法和理由；80到180字；不要提问，不要用反问收尾，不要每次都点名；严格不出戏（OOC）；只输出你要说的话，不加引号、标签、JSON。';
- try{const out=await ask([{role:'system',content:sys},...msgs],null,undefined,chatCfg(c.id));const t=String(out||'').trim();if(!t)throw new Error('没有返回内容');card.th.push({by:'char',t});save()}
+ const sys=xkSys()+'\n'+roleDialogueLanguage(c)+'\n\n这是一张议题卡片，议题：「'+card.q+'」。'+un+'（也就是正在和你当面说话的人）刚发表了自己的看法。你要说的仍是你自己的看法：可以直接对'+un+'刚说的话回应一两句，用「你」称呼（同意、反驳或补充），但重点是继续阐明你对这个问题的想法和理由；80到180字；不要提问，不要用反问收尾，不要每次都点名；严格不出戏（OOC）；只输出 JSON，text 写你要说的话，不加引号或标签。'+generatedTranslationRule(trLang,'text');
+ try{const out=await ask([{role:'system',content:sys},...msgs],null,undefined,chatCfg(c.id));const reply=mgJ(out),t=String(reply.text||'').trim();if(!t)throw new Error('没有返回内容');card.th.push({by:'char',t,tr:reply.tr,trLang});save()}
  catch(e){toast('生成失败：'+(e.message||'未知错误'))}
  XK.busy='';XK.stick=1;xkDraw()}
 function xkToChat(card,n){const th=card.th.slice(0,n||card.th.length);const c=XK.c,p=XK.p,un=(XK.u&&XK.u.name)||'我',cn=c.name||'char',era=XK_ERA[xkEra(p)];if(!th.length)return toast('这张卡片还没有内容');
@@ -12207,7 +12237,7 @@ function keepScroll(fn){const sc=$('#yt-sc'),y=sc?sc.scrollTop:0;fn();const n=$(
 const KD={feed:['v','影片推荐（各种领域：生活、科技、美食、故事、旅行、科普…）'],music:['v','音乐类影片（MV、现场演出、歌单、纯音乐）'],shorts:['s','短影片 Shorts（搞笑、治愈、动物、日常、小知识）'],live:['l','正在直播的直播间（v 填观看人数，如 7528；dur 留空字串）']};
 async function gen(kind,q,n){
  const cfg={base:(S.cfg.secondaryBase||'').trim()||S.cfg.base,key:(S.cfg.secondaryKey||'').trim()||S.cfg.key,model:(S.cfg.secondaryModel||'').trim()||S.cfg.model,temp:.9,stream:false};if(!cfg.key||!cfg.base){toast('先在设定里填好 API（副 API 或主 API）');return null}
- const k=KD[kind]||KD.feed,msgs=[{role:'system',content:'你在模擬 YouTube 的推薦內容。只輸出一個 JSON 數組，不要解釋，不要代碼塊。每項字段：t 简体中文标题；ch 頻道名（不帶 @）；v 觀看數（如 16萬、3.2萬、1,204）；ago（如 4 天前、1 個月前）；dur（如 11:48，短影片如 0:27）；cap 一句简体中文描述；hue 0-360 的整數；cm 為 6 到 8 條留言的數組（熱門排前），必須緊扣該影片的標題與內容，像真實的 YouTube 評論區：語氣和長度各不相同（玩梗吐槽、真情實感的共鳴、分享自己的經歷、提問、補充冷知識、搶沙發、一句話短評、幾十字的長評），用戶名風格各異（如 tuoma四、王位-v7j、Kiki_0319、阿宅日常，有的帶數字或英文後綴），偶爾用 emoji 或網路用語，可繁簡混用；lk 點贊數呈長尾分佈（個別上萬，多數幾十到幾百，也有個位數）；ago 各不相同（幾小時前到 2 年前）；其中 2 到 3 條帶 rp（1 到 3 條回覆，要真的接話、有來有往，可以 @ 對方）。每條 {n,t,lk,ago,rp}。标题要有真实平台的味道，风格多样；不要使用真實存在的知名人物姓名或品牌名稱。'},{role:'user',content:'生成 '+(n||6)+' 條'+k[1]+(q?'，主題／關鍵詞：'+q:'')+'。已有標題（不要重複）：'+yd()[kind==='music'?'music':kind==='live'?'live':kind==='shorts'?'shorts':'feed'].slice(0,12).map(x=>x.t).join('｜')}];
+ const k=KD[kind]||KD.feed,msgs=[{role:'system',content:'你在模擬 YouTube 的推薦內容。只輸出一個 JSON 數組，不要解釋，不要代碼塊。每項字段：t 简体中文标题；ch 頻道名（不帶 @）；v 觀看數（如 16萬、3.2萬、1,204）；ago（如 4 天前、1 個月前）；dur（如 11:48，短影片如 0:27）；cap 一句简体中文描述；hue 0-360 的整數；cm 為 6 到 8 條留言的數組（熱門排前），必須緊扣該影片的標題與內容，像真實的 YouTube 評論區：語氣和長度各不相同（玩梗吐槽、真情實感的共鳴、分享自己的經歷、提問、補充冷知識、搶沙發、一句話短評、幾十字的長評），用戶名風格各異（如 tuoma四、王位-v7j、Kiki_0319、阿宅日常，有的帶數字或英文後綴），偶爾用 emoji 或網路用語，可繁簡混用；lk 點贊數呈長尾分佈（個別上萬，多數幾十到幾百，也有個位數）；ago 各不相同（幾小時前到 2 年前）；其中 2 到 3 條帶 rp（1 到 3 條回覆，要真的接話、有來有往，可以 @ 對方）。每條 {n,t,lk,ago,rp}。标题要有真实平台的味道，风格多样；不要使用真實存在的知名人物姓名或品牌名稱。评论和回复按条处理。'+generatedTranslationRule('简体中文','t')},{role:'user',content:'生成 '+(n||6)+' 條'+k[1]+(q?'，主題／關鍵詞：'+q:'')+'。已有標題（不要重複）：'+yd()[kind==='music'?'music':kind==='live'?'live':kind==='shorts'?'shorts':'feed'].slice(0,12).map(x=>x.t).join('｜')}];
  let txt;try{txt=await ask(msgs,null,{},cfg)}catch(e){toast('生成失败：'+(e.message||e));return null}
  const m=String(txt).match(/\[[\s\S]*\]/);if(!m){toast('生成失败：格式不对，再试一次');return null}
  let arr;try{arr=JSON.parse(m[0])}catch(e){toast('生成失败：格式不对，再试一次');return null}
@@ -12236,7 +12266,7 @@ function closeOv(){const o=ov();if(YT.ovt){clearInterval(YT.ovt);YT.ovt=null}con
 
 const POOL=[{n:'路人小張',t:'這個太真實了，看完又忍不住看了一遍',lk:4742,rp:[{n:'阿宅日常',t:'我也是，一整個停不下來',lk:150},{n:'小花貓',t:'@阿宅日常 +1，笑死',lk:36}]},{n:'夜貓子_0412',t:'為什麼演算法總是在凌晨兩點推給我這種影片',lk:1203},{n:'Momo',t:'第一次看到這個頻道，直接訂閱了，剩下的慢慢補',lk:318},{n:'老王說',t:'講得很清楚，收藏了慢慢看。順帶一提，3分12秒那段我覺得還可以補充一下',lk:96,rp:[{n:'小林',t:'@老王說 補充什麼？求展開',lk:12},{n:'老王說',t:'@小林 大概就是前提條件不同結論會反過來，有空我寫在下面',lk:8}]},{n:'慢慢來比較快',t:'背景音樂是什麼？求歌名🙏',lk:77},{n:'Kiki_0319',t:'笑到鄰居來敲門了',lk:540},{n:'大雄不在家',t:'希望多更新一點這類內容！',lk:204},{n:'無名氏',t:'留言區比影片還好笑',lk:2031,rp:[{n:'台南小吃貨',t:'真的，我是來看留言的',lk:402}]},{n:'Ethan Lin',t:'Been watching this for the 3rd time. Still great.',lk:61},{n:'小雨天',t:'看到一半突然想起了很多以前的事情，有點難過又有點溫暖。謝謝你做這個影片。',lk:889},{n:'阿凱的日常',t:'搶沙發',lk:3},{n:'雲朵',t:'这个角度我之前真的没想到，涨知识了',lk:233},{n:'飛天小豬',t:'我朋友看完直接傳給全家人了😂',lk:156},{n:'W.',t:'片尾那一句是整支影片的點睛之筆，認真的',lk:512},{n:'奶茶不加糖',t:'有人跟我一樣是被標題騙進來的嗎',lk:1450,rp:[{n:'小宇',t:'@奶茶不加糖 手動舉手🙋',lk:98},{n:'Jojo',t:'被騙進來，但不虧',lk:75},{n:'奶茶不加糖',t:'@Jojo 對，意外地好看',lk:20}]},{n:'沒有名字的人',t:'二刷了，細節真的多',lk:48},{n:'阿豪',t:'請問可以出一集完整版嗎？這個長度根本不夠看',lk:307},{n:'三月兔',t:'看了這麼多年的 YouTube，這支真的算是年度最佳之一',lk:1760},{n:'mika_mika',t:'隔壁室友問我在笑什麼，我說不出來😭',lk:92},{n:'老李',t:'製作很用心，支持一下',lk:15}];
 const AGO=['9 个月前','2 天前','3 周前','1 年前','5 小时前','1 个月前','6 天前'];
-function cmClean(a){if(!Array.isArray(a))return undefined;const c1=(c,top)=>{if(!c||!c.t)return null;const o={n:String(c.n||'路人').slice(0,20),t:String(c.t).slice(0,220),lk:Math.max(0,parseInt(c.lk)||rnd(500))};if(c.ago)o.ago=String(c.ago).slice(0,10);if(top&&Array.isArray(c.rp)){const r=c.rp.slice(0,4).map(x=>c1(x,false)).filter(Boolean);if(r.length)o.rp=r}return o};const r=a.slice(0,10).map(c=>c1(c,true)).filter(Boolean);return r.length?r:undefined}
+function cmClean(a){if(!Array.isArray(a))return undefined;const c1=(c,top)=>{if(!c||!c.t)return null;const o={n:String(c.n||'路人').slice(0,20),t:String(c.t).slice(0,220),tr:typeof c.tr==='string'?c.tr.slice(0,600):'',lk:Math.max(0,parseInt(c.lk)||rnd(500))};if(c.ago)o.ago=String(c.ago).slice(0,10);if(top&&Array.isArray(c.rp)){const r=c.rp.slice(0,4).map(x=>c1(x,false)).filter(Boolean);if(r.length)o.rp=r}return o};const r=a.slice(0,10).map(c=>c1(c,true)).filter(Boolean);return r.length?r:undefined}
 function cmBase(v){const h=hash(v.id);let l=Array.isArray(v.cm)&&v.cm.length?v.cm:[0,1,2,3,4,5].map(i=>POOL[(h+i*7)%POOL.length]);return l.map((c,i)=>Object.assign({},c,{key:'b'+i,ago:c.ago||AGO[(h+i)%AGO.length],rp:(c.rp||[]).map((r,j)=>Object.assign({},r,{key:'b'+i+'.'+j,ago:r.ago||AGO[(h+i+j+2)%AGO.length]}))}))}
 function cmAll(v){const u=(yd().cm[v.id]||[]).map((c,j)=>Object.assign({},c,{key:'u'+(c.id||j),me:1,ago:c.ago||'刚刚'}));return [...u,...cmBase(v)]}
 const ccount=v=>String(cnt(v.id,'c')).replace(/万/,'万')
@@ -12245,7 +12275,7 @@ const DIS=I.like.replace('<svg','<svg style="transform:scaleY(-1)"'),DISF=I.like
 function cmRow(v,c,sub){
  const d=yd(),st=d.cl[v.id+'|'+c.key],lk=(+c.lk||0)+(st==='l'?1:0);
  const rp=c.rp&&c.rp.length&&!sub?`<button class="yt-rpb" data-a="crt:${c.key}">${c.rp.length} 则回覆 ${YT.cs.open[c.key]?I.down.replace('<svg','<svg style="transform:rotate(180deg)"'):I.down}</button>${YT.cs.open[c.key]?c.rp.map(r=>cmRow(v,r,1)).join(''):''}`:'';
- return `<div class="yt-cc${sub?' sub':''}"><span class="yt-av" style="${c.me?'background:#555;color:#fff':'background:hsl('+(hash(c.n)%360)+' 30% 38%);color:#fff'}">${c.me?chavMe():E((c.n||'?')[0])}</span><div class="yt-cb"><div class="yt-cn"><span>@${E(c.n)}・${E(c.ago||'')}</span><button data-a="cmo:${v.id}|${c.key}">${I.more}</button></div><p>${E(c.t)}</p>${c.me?'':generatedTranslationButton(c.t)}<div class="yt-cact"><button class="${st==='l'?'on':''}" data-a="clk:${v.id}|${c.key}|l">${st==='l'?I.likeF:I.like}<span>${lk||''}</span></button><button class="${st==='d'?'on':''}" data-a="clk:${v.id}|${c.key}|d">${st==='d'?DISF:DIS}</button>${sub?'':`<button data-a="crp:${E(c.n)}">${I.cm}</button>`}</div>${rp}</div></div>`}
+ return `<div class="yt-cc${sub?' sub':''}"><span class="yt-av" style="${c.me?'background:#555;color:#fff':'background:hsl('+(hash(c.n)%360)+' 30% 38%);color:#fff'}">${c.me?chavMe():E((c.n||'?')[0])}</span><div class="yt-cb"><div class="yt-cn"><span>@${E(c.n)}・${E(c.ago||'')}</span><button data-a="cmo:${v.id}|${c.key}">${I.more}</button></div><p>${E(c.t)}</p>${c.me?'':generatedTranslationButton(c.t,'',c.tr)}<div class="yt-cact"><button class="${st==='l'?'on':''}" data-a="clk:${v.id}|${c.key}|l">${st==='l'?I.likeF:I.like}<span>${lk||''}</span></button><button class="${st==='d'?'on':''}" data-a="clk:${v.id}|${c.key}|d">${st==='d'?DISF:DIS}</button>${sub?'':`<button data-a="crp:${E(c.n)}">${I.cm}</button>`}</div>${rp}</div></div>`}
 function cmRefresh(){
  const cs=YT.cs;if(!cs)return;const v=find(cs.id);if(!v)return;
  const ch=$('#yt-chp');if(ch)ch.innerHTML=`<button class="${cs.sort==='hot'?'on':''}" data-a="cst:hot">热门</button><button data-a="cth"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z"/></svg>主题</button><button class="${cs.sort==='new'?'on':''}" data-a="cst:new">最新</button>`;
