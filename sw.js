@@ -26,7 +26,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) {}
   e.waitUntil(self.registration.showNotification(d.title || 'Mio水汪汪', {
-    body: d.body || '', tag: d.tag || 'push', data: d.data || {}, icon: d.icon || 'icon-192.png?v=1eee1f6', renotify: true
+    body: d.body || '', tag: d.tag || 'push', data: d.data || {}, icon: d.icon || 'icon-192.png?v=mio-social-1', renotify: true
   }));
 });
 
@@ -42,7 +42,7 @@ self.addEventListener('message', event => {
         body: '这是一条后台测试通知，点它回到小手机',
         tag: 'mio-test-delayed',
         renotify: true,
-        icon: 'icon-192.png?v=1eee1f6'
+        icon: 'icon-192.png?v=mio-social-1'
       });
       port.postMessage({ state: 'sent' });
     } catch (error) {

@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mio水汪汪">
 <meta name="theme-color" id="theme-color" content="#ffffff">
-<link rel="manifest" href="manifest.json?v=1eee1f6">
-<link rel="icon" type="image/png" href="icon-192.png?v=1eee1f6">
-<link rel="apple-touch-icon" href="icon-192.png?v=1eee1f6">
+<link rel="manifest" href="manifest.json?v=mio-social-1">
+<link rel="icon" type="image/png" href="icon-192.png?v=mio-social-1">
+<link rel="apple-touch-icon" href="icon-192.png?v=mio-social-1">
 <title>Mio水汪汪</title>
 <style>
 :root{color-scheme:light;--bg:#fff;--p:#f3f4f5;--ink:#0f1419;--sub:#6b7480;--line:#eaecee;--ai:#eceef0;--me:#111;--me-ink:#fff;--fld:#fff;--av:#e3e5e8;--t2:#333;--err:#d93636;--shade:rgba(0,0,0,.35);
@@ -3363,8 +3363,15 @@ function ensureBuiltinWb(force){
   S.worlds=S.worlds.filter(w=>!DROP_WB.includes(w.id))}
 ensureBuiltinWb();
 save();
-const P=id=>S.personas.find(x=>x.id===id);
-const postsOf=id=>S.posts.filter(o=>o.pid===id&&(id!=='me'||o.uid===S.activeUserProfile));
+const P=id=>{
+ const contact=S.personas.find(x=>x.id===id);
+ if(contact)return contact;
+ const npc=(S.npcs||[]).find(x=>x.id===id);
+ if(!npc)return;
+ const owner=S.personas.find(x=>x.id===npc.bind);
+ if(owner&&!owner.blocked&&owner.boundUser===S.activeUserProfile)return npc;
+};
+const postsOf=id=>S.posts.filter(o=>o.pid===id&&momentVisible(o));
 function switchUser(id){
  if(id===S.activeUserProfile)return;const old=S.activeUserProfile;
  S.chatsByUser[old]=S.chats;const pack={};
@@ -4093,6 +4100,20 @@ async function feedTrClick(o,root,btn){
  try{o.translation=await feedTr(o.text);if(S.feedTrDefault!==false)FEEDTR.delete(o.id);else FEEDTR.add(o.id);save()}catch(e){toast('翻译失败：'+e.message)}
  feedTrRefresh(o,root)}
 function momentBound(){return S.personas.filter(p=>!p.blocked&&p.boundUser===S.activeUserProfile)}
+function momentVisible(post){
+ return post.pid==='me'?post.uid===S.activeUserProfile:momentBound().some(p=>p.id===post.pid);
+}
+function momentParticipants(post){
+ if(!momentVisible(post))return [];
+ const owner=post.pid==='me'?post.audience:post.pid;
+ const contact=momentBound().find(p=>p.id===owner);
+ if(!contact)return [];
+ const npcs=(S.npcs||[]).filter(n=>n.bind===owner);
+ return post.pid==='me'?[contact,...npcs]:npcs;
+}
+function momentCanInteract(post,id){
+ return momentVisible(post)&&(id===post.pid||momentParticipants(post).some(p=>p.id===id));
+}
 function momentPool(){const b=momentBound(),sel=(S.momentPosters||{})[S.activeUserProfile];return sel?b.filter(p=>sel.includes(p.id)):b}
 function momentPosterSheet(){
  const old=document.querySelector('.ios-mask');if(old)old.remove();
@@ -4116,9 +4137,9 @@ async function newPost(){
     try{const raw=await ask([{role:'system',content:(p.prompt||'')+'\n'+roleDialogueLanguage(p)},{role:'user',content:'以你的身份发一条推特风格的短帖子，80字以内。只输出严格 JSON，不要代码块。text 写你发出的原话。原话不是简体书面普通话时另加 tr 存放简体中文译文，已经是简体书面普通话时省略 tr。'+cantoneseTranslationRule()}]);
       let d;try{d=JSON.parse(String(raw).replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''))}catch(_){d={text:raw}}
       const tx=String(d.text||raw||'').trim().replace(/^["“]|["”]$/g,''),tr=String(d.tr||d.translation||'').trim();
-      const post={id:uid(),pid:p.id,text:tx,time:Date.now(),rp:rnd(80),rt:rnd(600),likes:rnd(3000),bm:rnd(500),views:rnd(60000)+1000,liked:0};
+      const post={id:uid(),pid:p.id,text:tx,time:Date.now(),rp:0,rt:0,likes:0,bm:0,views:0,liked:0};
       if(feedHasTranslation({text:tx,translation:tr}))post.translation=tr;
-      S.posts.unshift(post);save();n++}
+      if(!momentBound().includes(p))break;S.posts.unshift(post);save();n++}
     catch(e){toast('生成失败：'+e.message);break}
   }
   if(b){b.disabled=false;b.textContent='刷新'}
@@ -4149,7 +4170,7 @@ function profHTML(id){
 /* post detail page */
 let activePostId=null;
 function rPostDetail(){
-  const o=S.posts.find(x=>x.id===activePostId);if(!o){$('#pd-scroll').innerHTML='<div class="empty">这条帖子已不存在</div>';return}
+  const o=S.posts.find(x=>x.id===activePostId);if(!o||!momentVisible(o)){$('#pd-scroll').innerHTML='<div class="empty">这条帖子已不存在</div>';return}
   const u=who(o.pid),replies=(S.postReplies&&S.postReplies[o.id])||[];
   $('#pd-count').textContent=String(replies.length+1);
   const when=new Date(o.time||Date.now()).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -4163,18 +4184,8 @@ function rPostDetail(){
   const trButton=$('#pd-scroll [data-feed-tr]');if(trButton)trButton.onclick=()=>feedTrClick(o,$('#pd-scroll'),trButton);
   $('#pd-input').placeholder='回复 @'+(u.name||'');
   $$('#pd-scroll [data-pd-reply]').forEach(b=>b.onclick=()=>{const r=replies.find(x=>x.id===b.dataset.pdReply);if(!r)return;$('#pd-input').dataset.replyTarget=r.id;$('#pd-input').placeholder='回复 @'+who(r.pid||'me').name+'…';$('#pd-input').focus()});
-  // When viewing the user's own post, let one available character respond in-character once.
-  if(o.pid==='me' && S.cfg.key && !(S.postReplies&&S.postReplies[o.id]||[]).some(r=>r.aiGenerated)){
-    const pool=momentBound();
-    if(pool.length){const p=pool[rnd(pool.length)];const postId=o.id;
-      (async()=>{try{const answer=await ask([{role:'system',content:build(p,[]) [0].content+'\n请以角色本人身份自然地评论用户刚发布的朋友圈。只输出一条简短评论，不要加引号。'}, {role:'user',content:'请评论这条帖子：\n'+o.text}]);
-        if(!answer||!S.posts.some(x=>x.id===postId))return;S.postReplies=S.postReplies||{};S.postReplies[postId]=S.postReplies[postId]||[];
-        if(!S.postReplies[postId].some(r=>r.aiGenerated)){S.postReplies[postId].push({id:uid(),pid:p.id,text:answer.trim(),time:Date.now(),aiGenerated:true});const po=S.posts.find(x=>x.id===postId);if(po)po.rp=(+po.rp||0)+1;save();if(activePostId===postId&&stack[stack.length-1]==='postdetail')rPostDetail()}
-      }catch(err){/* API failures should not block reading or manually replying */}})();
-    }
-  }
 }
-function sendPostReply(){const input=$('#pd-input'),text=input.value.trim(),o=S.posts.find(x=>x.id===activePostId);if(!text||!o)return;
+function sendPostReply(){const input=$('#pd-input'),text=input.value.trim(),o=S.posts.find(x=>x.id===activePostId);if(!text||!o||!momentVisible(o))return;
   S.postReplies=S.postReplies||{};S.postReplies[o.id]=S.postReplies[o.id]||[];S.postReplies[o.id].push({id:uid(),pid:'me',text,time:Date.now(),...(input.dataset.replyTarget?{replyTo:input.dataset.replyTarget}:{})});input.dataset.replyTarget='';o.rp=(+o.rp||0)+1;save();input.value='';rPostDetail();$('#pd-scroll').scrollTop=$('#pd-scroll').scrollHeight;toast('回复已发送')}
 $('#pd-input').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendPostReply()}});
 $('#pd-call').onclick=()=>toast('这是模拟手机界面，暂不支持真实通话');$('#pd-more').onclick=()=>{const o=S.posts.find(x=>x.id===activePostId);if(!o)return;if(o.pid!=='me')return toast('只能删除自己发布的帖子');if(confirm('确定删除这条朋友圈吗？')){S.posts=S.posts.filter(x=>x.id!==o.id);if(S.postReplies)delete S.postReplies[o.id];save();back();toast('帖子已删除')}};
@@ -6203,7 +6214,7 @@ document.addEventListener('click',e=>{
   else if(x=q('[data-open-post]')){if(q('[data-like],[data-prof]'))return;activePostId=x.dataset.openPost;go('postdetail')}
   else if(x=q('[data-unb]')){blkSet(P(x.dataset.unb),false);rApp()}
   else if(x=q('[data-prof]')){if(!(stack[stack.length-1]==='prof'&&PID===x.dataset.prof)){PID=x.dataset.prof;go('prof')}}
-  else if(q('#np'))modal('',v=>{if(v.trim()){S.posts.unshift({id:uid(),pid:'me',uid:S.activeUserProfile,text:v.trim(),time:Date.now(),rp:0,rt:0,likes:0,bm:0,views:0,liked:0});save();rApp()}});
+  else if(q('#np'))createUserPost();
   else if(q('#rf'))newPost();
   else if(q('#tw'))go('deco');
   else if(q('#csr'))srch(1);
@@ -6467,7 +6478,7 @@ function rApp(){
   $('#atitle').textContent=TT[T];{const _h=$('#atitle');$('#v-app').classList.toggle('ctc-nobk',T<=1);if(T<=1)_h.setAttribute('data-back','');else _h.removeAttribute('data-back')}
   $('#aact').innerHTML=['<button data-go="personas">管理</button>','','<button id="np">发帖</button><button id="rf">刷新</button>',''][T];
   const b=$('#abody'),row=(p,k)=>`<div class="row" data-prof="${p.id}"><div class="av">${av(p)}</div><div><p>${esc(p.name)}</p><small>${esc(p.bio||'')}</small></div></div>`;
-  if(T===0){const au=S.activeUserProfile,mine=S.personas.filter(p=>p.boundUser===au),bl=mine.filter(p=>p.blocked),ok=mine.filter(p=>!p.blocked),okIds=ok.map(p=>p.id),npcs=(S.npcs||[]).filter(n=>okIds.includes(n.bind)),npcRow=n=>`<div class="row"><div class="av">${av(n)}</div><div><p>${esc(n.name||'未命名NPC')}</p><small>${esc(n.bio||'')}</small></div><span class="tm">${esc((P(n.bind)||{}).name||'')}</span></div>`;
+  if(T===0){const au=S.activeUserProfile,mine=S.personas.filter(p=>p.boundUser===au),bl=mine.filter(p=>p.blocked),ok=mine.filter(p=>!p.blocked),okIds=ok.map(p=>p.id),npcs=(S.npcs||[]).filter(n=>okIds.includes(n.bind)),npcRow=n=>`<div class="row" data-chat="${esc(n.id)}"><div class="av">${av(n)}</div><div><p>${esc(n.name||'未命名NPC')}</p><small>${esc(n.bio||'')}</small></div><span class="tm">${esc((P(n.bind)||{}).name||'')}</span></div>`;
     b.innerHTML=row(Object.assign({},who('me'),{bio:(ctcActive().sign||'')}))+`<div class="sec">联系人 ${ok.length}</div>`+ok.map(row).join('')+(npcs.length?`<div class="sec">NPC ${npcs.length}</div>`+npcs.map(npcRow).join(''):'')+(bl.length?`<div class="sec">已拉黑 ${bl.length}</div>`+bl.map(p=>`<div class="row" data-prof="${p.id}"><div class="av">${av(p)}</div><div><p>${esc(p.name)}</p><small>${esc(p.bio||'')}</small></div><button class="pill sm" data-unb="${p.id}">解除拉黑</button></div>`).join(''):'')}
   else if(T===1){b.innerHTML=fvHTML();fvBind(b)
   }else if(T===2){
@@ -6481,7 +6492,7 @@ function feedIcon(name){
   return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="${name==='phone'||name==='user'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]||''}</svg>`
 }
 function renderFeedHome(root){
-  const posts=S.posts.filter(o=>!(P(o.pid)||{}).blocked&&(o.pid!=='me'||o.uid===S.activeUserProfile)&&(o.pid==='me'||(P(o.pid)||{}).boundUser===S.activeUserProfile)).slice().sort((a,b)=>(b.time||0)-(a.time||0));
+  const posts=S.posts.filter(momentVisible).sort((a,b)=>(b.time||0)-(a.time||0));
   const own=who('me');
   const quoteText=S.feedQuoteText||'文字是贫瘠的 我想你能读懂我的眼泪';
   const quoteAvatar=S.feedQuoteAvatar||'';
@@ -6497,13 +6508,13 @@ function renderFeedHome(root){
     const commentIcon=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 20l.9-4.3a8.5 8.5 0 1 1 16.6-4.2Z"/></svg>`;
     const shareIcon=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`;
     const saveIcon=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v18l-6-4-6 4Z"/></svg>`;
-    return `<article class="feed-post" data-feed-post="${o.id}"><div class="feed-author"><div class="feed-author-avatar"><div class="av" data-prof="${esc(u.id)}">${av(u)}</div><button type="button" class="feed-follow-plus" data-feed-menu2="${o.id}" aria-label="帖子选项">+</button></div><div class="feed-author-main"><b>${esc(u.name)}${u.id==='me'?'':BADGE}</b><small><span>@${esc(u.handle||u.id)}</span><span class="feed-published">${dt}</span></small></div><button data-feed-menu="${o.id}" aria-label="帖子选项"></button></div>${imageSrc?`<img class="feed-post-image" src="${esc(imageSrc)}" alt="朋友圈图片" loading="lazy">`:''}${feedCapHTML(o,u)}<div class="feed-actions"><button type="button" class="feed-action${liked?' liked':''}" data-feed-like="${o.id}" aria-label="点赞">${heart}</button><button type="button" class="feed-action" data-feed-comment="${o.id}" aria-label="评论">${commentIcon}</button><button type="button" class="feed-action" data-feed-share="${o.id}" aria-label="分享">${shareIcon}</button><button type="button" class="feed-action save-action" data-feed-save="${o.id}" aria-label="收藏">${saveIcon}</button></div>${likes?`<div class="feed-likes">${likes.toLocaleString('zh-CN')} 次赞</div>`:''}<button type="button" class="feed-view-comments" data-feed-comment="${o.id}">查看评论${commentCount?` · ${commentCount} 条`:''}</button></article>`;
+    return `<article class="feed-post" data-feed-post="${o.id}"><div class="feed-author"><div class="feed-author-avatar"><div class="av" data-prof="${esc(u.id)}">${av(u)}</div><button type="button" class="feed-follow-plus" data-feed-menu2="${o.id}" aria-label="帖子选项">+</button></div><div class="feed-author-main"><b>${esc(u.name)}${u.id==='me'?'':BADGE}</b><small><span>@${esc(u.handle||u.id)}</span><span class="feed-published">${dt}</span></small></div><button data-feed-menu="${o.id}" aria-label="帖子选项"></button></div>${imageSrc?`<img class="feed-post-image" src="${esc(imageSrc)}" alt="朋友圈图片" loading="lazy">`:''}${feedCapHTML(o,u)}<div class="feed-actions"><button type="button" class="feed-action${liked?' liked':''}" data-feed-like="${o.id}" aria-label="点赞">${heart}</button><button type="button" class="feed-action" data-feed-comment="${o.id}" aria-label="评论">${commentIcon}</button><button type="button" class="feed-action" data-feed-share="${o.id}" aria-label="分享">${shareIcon}</button><button type="button" class="feed-action save-action" data-feed-save="${o.id}" aria-label="收藏">${saveIcon}</button></div>${likes?`<div class="feed-likes">${likes.toLocaleString('zh-CN')} 次赞${(o.reactorIds||[]).length?' · '+esc((o.reactorIds||[]).filter(id=>momentCanInteract(o,id)).map(id=>who(id).name).join('、')):''}</div>`:''}<button type="button" class="feed-view-comments" data-feed-comment="${o.id}">查看评论${commentCount?` · ${commentCount} 条`:''}</button></article>`;
   }).join('');
   root.innerHTML=`<div class="feed-home"><div class="feed-head"><button data-feed-back aria-label="返回主页">${feedIcon('back')}</button><span class="feed-kaomoji">Yume</span><span class="feed-grow"></span><button data-feed-more aria-label="朋友圈设置">${feedIcon('gear')}</button></div><div class="feed-scroll" id="feed-scroll">${postMarkup||'<div class="empty">还没有帖子<br>点击右上角更多按钮发布第一条</div>'}</div></div>`;
   root.querySelector('[data-feed-back]').onclick=()=>{T=1;rApp()};
   root.querySelectorAll('[data-feed-tr]').forEach(b=>b.onclick=e=>{e.stopPropagation();const o=S.posts.find(x=>x.id===b.dataset.feedTr);if(o)feedTrClick(o,root,b)});
-  root.querySelector('[data-feed-more]').onclick=()=>showFeedSheet([{label:'发布朋友圈',run:createUserPost},{label:'选择发帖角色',run:momentPosterSheet},{label:'角色发帖',run:newPost},{label:'生成路人评论与点赞',run:()=>{const first=S.posts.slice().sort((a,b)=>(b.time||0)-(a.time||0))[0];if(first)generateFeedPasserby(first.id);else toast('先发布一条朋友圈')}} ,{label:'编辑自定义文案',run:editFeedQuote},{label:'取消',run:()=>{}}]);
-  root.querySelectorAll('[data-feed-menu],[data-feed-menu2]').forEach(btn=>btn.onclick=e=>{e.stopPropagation();const id=btn.dataset.feedMenu||btn.dataset.feedMenu2,post=S.posts.find(p=>p.id===id);if(!post)return;const actions=[{label:'写评论',run:()=>{const inp=root.querySelector(`[data-feed-input="${id}"]`);if(inp)inp.focus()}},{label:'让角色评论',run:()=>generateFeedCharacterComment(id)}];actions.push({label:'编辑帖子',run:()=>modal(post.text||'',v=>{if(v.trim()){post.text=v.trim();post.translation='';save();rApp()}})});actions.push({label:'删除这条帖子',run:()=>{if(confirm('确定删除这条朋友圈吗？')){S.posts=S.posts.filter(p=>p.id!==id);if(S.postReplies)delete S.postReplies[id];save();rApp();toast('已删除')}}});actions.push({label:'取消',run:()=>{}});showFeedSheet(actions)});
+  root.querySelector('[data-feed-more]').onclick=()=>showFeedSheet([{label:'发布朋友圈',run:createUserPost},{label:'选择发帖角色',run:momentPosterSheet},{label:'角色发帖',run:newPost},{label:'生成评论与点赞',run:()=>{const first=S.posts.filter(momentVisible).sort((a,b)=>(b.time||0)-(a.time||0))[0];if(first)generateFeedInteractions(first.id);else toast('先发布一条朋友圈')}} ,{label:'编辑自定义文案',run:editFeedQuote},{label:'取消',run:()=>{}}]);
+  root.querySelectorAll('[data-feed-menu],[data-feed-menu2]').forEach(btn=>btn.onclick=e=>{e.stopPropagation();const id=btn.dataset.feedMenu||btn.dataset.feedMenu2,post=S.posts.find(p=>p.id===id);if(!post)return;const actions=[{label:'写评论',run:()=>{const inp=root.querySelector(`[data-feed-input="${id}"]`);if(inp)inp.focus()}},{label:'生成评论与点赞',run:()=>generateFeedInteractions(id)}];actions.push({label:'编辑帖子',run:()=>modal(post.text||'',v=>{if(v.trim()){post.text=v.trim();post.translation='';save();rApp()}})});actions.push({label:'删除这条帖子',run:()=>{if(confirm('确定删除这条朋友圈吗？')){S.posts=S.posts.filter(p=>p.id!==id);if(S.postReplies)delete S.postReplies[id];save();rApp();toast('已删除')}}});actions.push({label:'取消',run:()=>{}});showFeedSheet(actions)});
   root.querySelectorAll('[data-feed-like]').forEach(btn=>btn.onclick=()=>{const post=S.posts.find(x=>x.id===btn.dataset.feedLike);if(!post)return;post.liked=post.liked?0:1;post.likes=Math.max(0,(+post.likes||0)+(post.liked?1:-1));save();renderFeedHome(root)});
   root.querySelectorAll('[data-feed-comment]').forEach(btn=>btn.onclick=()=>openFeedComments(btn.dataset.feedComment));
   root.querySelectorAll('[data-feed-save]').forEach(btn=>btn.onclick=()=>{const post=S.posts.find(x=>x.id===btn.dataset.feedSave);if(!post)return;post.saved=!post.saved;save();toast(post.saved?'已收藏':'已取消收藏');btn.style.fill=post.saved?'currentColor':'none'});
@@ -6531,7 +6542,7 @@ function fcxAv(idn){
   const ch=(idn.name||'?').replace(/^[_.\s]+/,'')[0]||'?';
   return`<span style="position:absolute;inset:0;display:grid;place-items:center;background:${FCX_PAL[fcxHash(idn.name)%FCX_PAL.length]}">${esc(ch.toUpperCase())}</span>`
 }
-function fcxTotal(pid){const a=(S.postReplies&&S.postReplies[pid])||[];return a.length+a.reduce((s,r)=>s+(+r.more||0),0)}
+function fcxTotal(pid){return ((S.postReplies&&S.postReplies[pid])||[]).length}
 function fcxSyncCount(pid){
   const post=S.posts.find(x=>x.id===pid),t=fcxTotal(pid);if(post)post.rp=t;
   document.querySelectorAll(`.feed-view-comments[data-feed-comment="${pid}"]`).forEach(b=>b.textContent='查看评论'+(t?` · ${fcxN(t)} 条`:''))
@@ -6567,12 +6578,15 @@ function fcxPostCtx(post){
   const self=post.pid==='me',au=who(post.pid);
   return`【帖子】\n发帖人：${self?(S.me.name||'用户')+'（用户本人）':au.name}\n发布于：${fcxAgo(post.time)}前\n正文：${post.text||'（无文字）'}${post.image?'\n附带：一张图片':''}`
 }
+function momentContextReplies(post){
+ return ((S.postReplies&&S.postReplies[post.id])||[]).filter(r=>!r.name&&(r.pid==='me'||momentCanInteract(post,r.pid)));
+}
 function fcxThreadCtx(post,limit){
-  const all=(S.postReplies&&S.postReplies[post.id])||[],byId=new Map(all.map(r=>[r.id,r]));
+  const all=momentContextReplies(post),byId=new Map(all.map(r=>[r.id,r]));
   return all.slice(-(limit||14)).map(r=>{const par=r.replyTo&&byId.get(r.replyTo);return`${fcxIdent(r).name}${par?' 回复 '+fcxIdent(par).name:''}：${(r.text||(r.sticker?'[表情包]':r.image?'[图片]':'')).slice(0,100)}`}).join('\n')
 }
 function fcxChain(post,rec){
-  const all=(S.postReplies&&S.postReplies[post.id])||[],byId=new Map(all.map(r=>[r.id,r])),out=[];let c=rec,g=0;
+  const all=momentContextReplies(post),byId=new Map(all.map(r=>[r.id,r])),out=[];let c=rec,g=0;
   while(c&&g++<6){out.unshift(`${fcxIdent(c).name}：${fcxRecText(c)}`);c=c.replyTo&&byId.get(c.replyTo)}
   return out.join('\n')
 }
@@ -6582,129 +6596,77 @@ function fcxRecText(r){
   if(r.image)t+=(t?' ':'')+'[图片]';
   return t||'（空）'
 }
-function fcxChatCtx(ch){
-  const h=(S.chats&&S.chats[ch.id])||[];
-  const rec=h.filter(m=>m&&!m.recalled&&(m.content||m.stk||m.image)).slice(-10).map(m=>(m.role==='user'?(S.me.name||'用户'):ch.name)+'：'+(m.stk?'[表情包]':m.image?'[图片]'+(m.content||''):String(m.content||'')).slice(0,120));
-  return rec.length?'\n\n【你和用户最近的聊天（仅用于保持关系、称呼与语气一致，不要在评论里复述）】\n'+rec.join('\n'):''
-}
 function fcxLang(ch){
   const cc=CC(ch.id);
   if(cc.trOn&&(cc.trOut||[]).length)return`使用「${cc.trOut.join('、')}」写；只有非简体书面普通话的原句才在 translation 给出简体中文译文`+cantoneseTranslationRule();
   return'使用角色按人设最自然的语言。原文已是简体字书面普通话时，translation 留空；其他语言在 translation 附简体中文译文。'+cantoneseTranslationRule()
 }
 async function fcxCharSpeak(ch,post,task,withImage){
-  const sys=build(ch,[])[0].content+fcxChatCtx(ch)+`
+  const sys=(String(ch.bio||'')+'\n'+String(ch.prompt||''))+`
 
 【场景】你正在 Instagram 风格的朋友圈评论区里。你就是「${ch.name}」本人，不是旁白，也不是 AI 助手。
 【不可违反的规则】
-1. 说话方式、称呼、情感浓度、用词习惯、是否使用表情/颜文字，全部严格依照上面的人设、世界书、记忆，以及你与用户的聊天关系；人设里没有的习惯不要凭空添加，也不要变得比平时更热情或更冷淡。
+1. 说话方式、称呼、情感浓度、用词习惯、是否使用表情/颜文字，全部严格依照上面的人设、世界书、记忆，以及帖子里可见的关系；人设里没有的习惯不要凭空添加，也不要变得比平时更热情或更冷淡。
 2. 只能依据帖子文字、图片和已有评论作答；不得编造帖子里没有的细节，不得知道在人设中不可能知道的信息。
 3. 像真实社交平台的评论：通常 1-2 句，口语化；不复述原帖，不总结，不套用模板化夸赞，不无缘无故煽情，不写动作描写或旁白。
 4. 如果按人设和当前关系，你此刻不会评论/回复（不认识、赌气中、本来就不会主动搭话等），输出 {"skip":true}。
 5. 语言：${fcxLang(ch)}。
-6. 只输出一个严格 JSON 对象，不要代码块、不要解释：{"text":"","translation":"","like":false}（like 表示你是否顺手给对方的评论点赞）`;
+6. 只输出一个严格 JSON 对象，不要代码块、不要解释：{"text":"","translation":"","like":false}（like 表示你是否愿意点赞当前互动对象）`;
   const raw=await fcxAsk(sys,fcxPostCtx(post)+task,withImage?post.image:'');
   let j=fcxJSON(raw);
   if(!j||typeof j!=='object'||Array.isArray(j)){const t=String(raw||'').trim();if(!t||t.length>240||/^[\[{]/.test(t))return null;j={text:t}}
   if(j.skip)return null;
-  let text=String(j.text||'').trim().replace(/^["“「]|["”」]$/g,'').trim();if(!text)return null;
+  let text=String(j.text||'').trim().replace(/^["“「]|["”」]$/g,'').trim();if(!text&&!j.like)return null;
   let tr=String(j.translation||'').trim();if(tr===text)tr='';
   return{text,translation:tr,like:!!j.like}
 }
-async function fcxCharComment(post,ch){
-  const out=await fcxCharSpeak(ch,post,`\n\n【已有评论】\n${fcxThreadCtx(post)||'（暂无）'}\n\n请以你的身份，给这条帖子写一条评论。`,true);
-  if(!out)return null;
-  return{id:uid(),pid:ch.id,text:out.text,translation:out.translation,time:Date.now(),likes:rnd(12)}
-}
-
-/* ---------- passerby (strangers) ---------- */
-const FCX_NAMES=['_one_life_it_is_','slow.morning','papercloud_','after.rain','bluehour_note','little_days_','mina.0412','jonas_h','noor.ally','tokyo.bluehour','m_e_l_o_n','kai.2201','yuna_ssi','rafa.lopes','east.of.eden_','n0vember_','arnab.chatterjee07','rknongmin1452','lemon.t_','sora.na','ohmy_dani','late.night.cafe'];
-function fcxLocalPasserby(post,n){
-  const img=!!post.image;
-  const zh=img?['这张好有氛围','光线太舒服了','好喜欢这种松弛感','求原图','哈哈哈哈哈哈','前排','这个角度太会了','mark一下']:['哈哈哈哈哈哈','前排','共鸣了','路过，祝你今天顺利','这句话我也想说','mark一下','突然有点想哭'];
-  const fx=[['This is so peaceful.','好安静啊。'],['Not me reading this three times','只有我读了三遍吗'],['Needed this today.','今天正好需要这个。'],['분위기 너무 좋다','氛围太好了'],['なんか落ち着く','莫名让人安心'],['Love this energy','好喜欢这种能量']];
-  const names=FCX_NAMES.slice().sort(()=>Math.random()-.5),out=[];
-  for(let i=0;i<n;i++){
-    const foreign=Math.random()<.3,it={name:names[i%names.length],minutesAgo:3+rnd(600),likes:Math.random()<.15?500+rnd(40000):rnd(60),more:Math.random()<.25?1+rnd(40):0,replies:[]};
-    if(foreign){const f=fx[rnd(fx.length)];it.text=f[0];it.translation=f[1]}else{it.text=zh[rnd(zh.length)];it.translation=''}
-    if(Math.random()<.3){const f=zh[rnd(zh.length)];it.replies.push({name:names[(i+7)%names.length],text:f,translation:'',likes:rnd(20),minutesAgo:2+rnd(120)})}
-    out.push(it)
+const momentGenerating=new Set();
+async function fcxGenerate(post){
+ const chars=momentParticipants(post);
+ if(momentGenerating.has(post.id))return;
+ if(!chars.length)return toast('这条朋友圈没有可互动的联系人或 NPC');
+ if(!S.cfg.key)return toast('请先在设置里填写 API Key');
+ S.postReplies=S.postReplies||{};
+ const uidAtStart=S.activeUserProfile;
+ momentGenerating.add(post.id);
+ try{
+  for(const ch of chars){
+   if(S.activeUserProfile!==uidAtStart||!S.posts.includes(post)||!momentCanInteract(post,ch.id))break;
+   const replies=(S.postReplies&&S.postReplies[post.id])||[];
+   if(replies.some(r=>r.pid===ch.id&&!r.replyTo)&&(post.reactorIds||[]).includes(ch.id))continue;
+   const out=await fcxCharSpeak(ch,post,`\n\n【已有评论】\n${fcxThreadCtx(post)||'（暂无）'}\n\n按人设决定是否评论、是否给帖子点赞。可以只点赞，text 留空。`,true);
+   if(S.activeUserProfile!==uidAtStart||!S.posts.includes(post)||!momentCanInteract(post,ch.id))break;
+   if(!out)continue;
+   if(out.like&&!(post.reactorIds||[]).includes(ch.id)){
+    (post.reactorIds=post.reactorIds||[]).push(ch.id);
+    post.likes=(+post.likes||0)+1;
+   }
+   if(out.text&&!replies.some(r=>r.pid===ch.id&&!r.replyTo)){
+    (S.postReplies[post.id]=S.postReplies[post.id]||[]).push({id:uid(),pid:ch.id,text:out.text,translation:out.translation,time:Date.now(),likes:0});
+   }
+   fcxSyncCount(post.id);save();
   }
-  return out
+ }finally{momentGenerating.delete(post.id)}
 }
-async function fcxAIPasserby(post,n){
-  const worlds=S.worlds.filter(w=>w.on!==false&&w.content&&(w.scope||'global')==='global').map(w=>w.content).join('\n').slice(0,1500);
-  const au=post.pid==='me'?`${S.me.name||'用户'}（普通账号）`:(()=>{const p=P(post.pid)||{};return`${p.name||'角色'}：${String(p.prompt||p.bio||'').slice(0,300)}`})();
-  const names=S.personas.map(p=>p.name).filter(Boolean).join('、');
-  const exist=((S.postReplies&&S.postReplies[post.id])||[]).filter(r=>r.name).map(r=>r.text).slice(-8).join(' / ');
-  const sys=`你在模拟 Instagram 评论区里的路人网友。
-${worlds?'【世界观（路人评论必须符合）】\n'+worlds+'\n':''}【发帖人资料（只用来判断他的公开形象；路人不知道其私下的秘密、感情和未公开的事）】${au}
-规则：
-- 为这条帖子生成 ${n} 条顶级评论，真实 Instagram 生态。用户名像真实账号（下划线/点/数字/英文，如 _one_life_it_is_、arnab.chatterjee07），禁止使用这些角色名：${names||'无'}。
-- 约 30% 的评论使用外语（英语/韩语/日语/西语/葡语/印地语等，与发帖语境合理即可），只在原文为简体字书面普通话时将 translation 留空，其他语言须配简体中文译文。${cantoneseTranslationRule()}
-- 内容多样：附和、玩梗、抬杠、提问、一句话、纯表情/颜文字、跑题、开玩笑；长短不一，别全是夸奖。不得出现帖子里没有的信息，不得替发帖人或任何角色发言，不得提及 AI。
-- likes 呈长尾分布（个别很高如 57000，多数个位数到几百）；minutesAgo 为 3 到 ${Math.max(10,Math.min(1500,Math.floor((Date.now()-(post.time||Date.now()))/60000)))} 之间的整数。
-- 约三分之一的评论带 replies（1-2 条网友互动回复，用户名各不相同），并用 more 表示这条评论下还有多少条未展开的回复（多数 0，高赞可到上百）。
-只输出严格 JSON 数组，不要代码块：[{"name":"","text":"","translation":"","likes":0,"minutesAgo":10,"more":0,"replies":[{"name":"","text":"","translation":"","likes":0,"minutesAgo":5}]}]`;
-  const raw=await fcxAsk(sys,fcxPostCtx(post)+(exist?'\n\n已有的路人评论（避免重复）：'+exist:''),post.image);
-  const j=fcxJSON(raw);return Array.isArray(j)?j.filter(x=>x&&x.name&&x.text):null
-}
-async function fcxGenPasserby(post,n){
-  n=n||8;let items=null;
-  if(S.cfg.key){try{items=await fcxAIPasserby(post,n)}catch(e){console.warn('passerby ai',e)}}
-  if(!items||!items.length)items=fcxLocalPasserby(post,n);
-  const list=(S.postReplies[post.id]=S.postReplies[post.id]||[]),used=new Set(list.map(r=>r.name).filter(Boolean)),now=Date.now(),minT=(post.time||now)+30000;
-  const mk=m=>Math.min(now-20000,Math.max(minT,now-Math.max(1,+m||5)*60000));
-  const uniq=nm=>{nm=String(nm).replace(/\s+/g,'').slice(0,30)||'user_'+uid();let k=nm,i=2;while(used.has(k))k=nm+i++;used.add(k);return k};
-  items.forEach(it=>{
-    const root={id:uid(),pid:'',name:uniq(it.name),text:String(it.text).trim(),translation:String(it.translation||'').trim(),time:mk(it.minutesAgo),likes:Math.max(0,Math.round(+it.likes||0)),more:Math.max(0,Math.min(999,Math.round(+it.more||0)))};
-    list.push(root);
-    (Array.isArray(it.replies)?it.replies:[]).slice(0,2).forEach(rp=>{if(!rp||!rp.text)return;list.push({id:uid(),pid:'',name:uniq(rp.name||'user'),text:String(rp.text).trim(),translation:String(rp.translation||'').trim(),time:Math.min(now-5000,Math.max(root.time+60000,mk(rp.minutesAgo))),likes:Math.max(0,Math.round(+rp.likes||0)),replyTo:root.id})})
-  });
-  post.likes=(+post.likes||0)+items.length*(4+rnd(20));post.passerbyGenerated=true;
-  fcxSyncCount(post.id);save();
-}
-async function fcxMoreReplies(post,root){
-  let items=null;
-  if(S.cfg.key){try{
-    const sys=`你在模拟 Instagram 评论区的路人网友。现在要为下面这条评论补充 3 条其他网友的回复，口吻真实随意，可玩梗、附和、抬杠；用户名各不相同且不同于已有用户；与评论语言相呼应，只在原文为简体字书面普通话时将 translation 留空，其他语言须配简体中文译文。${cantoneseTranslationRule()}不要替发帖人或任何角色发言。只输出严格 JSON 数组：[{"name":"","text":"","translation":"","likes":0,"minutesAgo":5}]`;
-    const j=fcxJSON(await fcxAsk(sys,fcxPostCtx(post)+`\n\n被回复的评论（${root.name}）：${root.text}`));if(Array.isArray(j))items=j.filter(x=>x&&x.text)
-  }catch(e){console.warn(e)}}
-  if(!items||!items.length)items=fcxLocalPasserby(post,3).map(x=>({name:x.name,text:x.text,translation:x.translation,likes:x.likes%80,minutesAgo:5+rnd(120)}));
-  const list=S.postReplies[post.id],used=new Set(list.map(r=>r.name).filter(Boolean)),now=Date.now();let added=0;
-  items.slice(0,3).forEach(it=>{let nm=String(it.name||'user').replace(/\s+/g,'').slice(0,30),k=nm,i=2;while(used.has(k))k=nm+i++;used.add(k);list.push({id:uid(),pid:'',name:k,text:String(it.text).trim(),translation:String(it.translation||'').trim(),time:Math.min(now-5000,Math.max((root.time||now)+60000,now-Math.max(1,+it.minutesAgo||5)*60000)),likes:Math.max(0,Math.round(+it.likes||0)),replyTo:root.id});added++});
-  root.more=Math.max(0,(+root.more||0)-added);fcxSyncCount(post.id);save()
-}
-
-/* ---------- responses to the user ---------- */
 async function fcxRespond(post,rec,target,ui){
-  if(!S.cfg.key)return;
-  let ch=null,pass=null,situation='';
-  if(target){
-    if(!target.name&&target.pid&&target.pid!=='me'&&P(target.pid)&&!P(target.pid).blocked){ch=P(target.pid);situation='用户在你的评论下回复了你'}
-    else if(target.name&&Math.random()<.6)pass=target;
-  }else if(post.pid!=='me'&&P(post.pid)&&!P(post.pid).blocked){ch=P(post.pid);situation='用户评论了你发的这条帖子'}
-  if(!ch&&!pass)return;
-  const who2=ch?ch.name:pass.name;ui.typing(who2,rec.id);
-  try{
-    let out=null;
-    if(ch){
-      out=await fcxCharSpeak(ch,post,`\n\n【评论串（旧→新）】\n${fcxChain(post,rec)}\n\n情境：${situation}，他/她说：「${fcxRecText(rec)}」\n请以你的身份回复。仅当人设明确不会理睬时才输出 skip。`,false)
-    }else{
-      const sys=`你是 Instagram 网友「${pass.name}」。你之前在这条帖子下评论：「${pass.text}」。请保持与原评论一致的语气、语言和性格（不要突然变成别人，更不要变成客服或 AI）。现在有人回复了你，请自然回一句（可以很短、玩梗或一个表情，也可以选择不理会）。语言与原评论一致。只有原文已经是简体字书面普通话时，translation 才留空，其他情况给出简体中文译文。${cantoneseTranslationRule()}只输出严格 JSON：{"text":"","translation":"","skip":false}`;
-      const j=fcxJSON(await fcxAsk(sys,fcxPostCtx(post)+`\n\n【评论串】\n${fcxChain(post,rec)}`));
-      if(j&&!j.skip&&String(j.text||'').trim())out={text:String(j.text).trim(),translation:String(j.translation||'').trim(),like:false}
-    }
-    if(!out)return;
-    const reply={id:uid(),pid:ch?ch.id:'',...(ch?{}:{name:pass.name}),text:out.text,translation:out.translation,time:Date.now(),likes:0,replyTo:rec.id};
-    (S.postReplies[post.id]=S.postReplies[post.id]||[]).push(reply);
-    if(out.like&&ch&&ch.id===post.pid)rec.authorLiked=true;
-    fcxSyncCount(post.id);save();ui.arrived(reply,who2)
-  }catch(e){toast('回复失败：'+(e&&e.message||'请检查 API 设置'))}
-  finally{ui.typing(null)}
+ if(!S.cfg.key)return;
+ const id=target?(!target.name&&target.pid):post.pid;
+ const ch=id&&id!=='me'&&P(id),uidAtStart=S.activeUserProfile;
+ if(!ch||!momentCanInteract(post,id))return;
+ ui.typing(ch.name,rec.id);
+ try{
+  const out=await fcxCharSpeak(ch,post,`\n\n【评论串】\n${fcxChain(post,rec)}\n\n请以你的身份回复用户的评论。`,false);
+  if(!out?.text||S.activeUserProfile!==uidAtStart||!S.posts.includes(post)||!momentCanInteract(post,id))return;
+  const reply={id:uid(),pid:id,text:out.text,translation:out.translation,time:Date.now(),likes:0,replyTo:rec.id};
+  (S.postReplies[post.id]=S.postReplies[post.id]||[]).push(reply);
+  if(out.like&&id===post.pid)rec.authorLiked=true;
+  fcxSyncCount(post.id);save();ui.arrived(reply,ch.name);
+ }catch(e){toast('回复失败：'+e.message)}
+ finally{ui.typing(null)}
 }
 async function fcxRegen(post,rec,ui){
-  const ch=P(rec.pid);if(!ch)return toast('这不是角色评论');
+  const uidAtStart=S.activeUserProfile;
+  const ch=P(rec.pid);if(!ch||!momentCanInteract(post,rec.pid))return toast('该角色不在这条帖子的可见范围内');
   if(!S.cfg.key)return toast('请先在设置里填写 API Key');
   toast('正在以 '+ch.name+' 的人设重新生成…');
   try{
@@ -6712,7 +6674,7 @@ async function fcxRegen(post,rec,ui){
     const out=par
       ?await fcxCharSpeak(ch,post,`\n\n【评论串（旧→新）】\n${fcxChain(post,par)}\n\n情境：对方评论/回复了你，他/她说：「${fcxRecText(par)}」\n请以你的身份回复。`,false)
       :await fcxCharSpeak(ch,post,`\n\n【已有评论】\n${fcxThreadCtx(post)||'（暂无）'}\n\n请以你的身份，给这条帖子写一条评论。`,true);
-    if(!out)return toast(ch.name+' 这次不想说话');
+    if(!out?.text||S.activeUserProfile!==uidAtStart||!S.posts.includes(post)||!momentCanInteract(post,rec.pid))return toast(ch.name+' 这次没有可保存的回复');
     rec.text=out.text;rec.translation=out.translation;rec.time=Date.now();save();ui.draw()
   }catch(e){toast('重新生成失败：'+(e&&e.message||''))}
 }
@@ -6720,7 +6682,7 @@ async function fcxRegen(post,rec,ui){
 /* ---------- the sheet ---------- */
 function openFeedComments(postId,opt){
   opt=opt||{};
-  const post=S.posts.find(x=>x.id===postId);if(!post)return;
+  const post=S.posts.find(x=>x.id===postId);if(!post||!momentVisible(post))return;
   S.postReplies=S.postReplies||{};S.postReplies[postId]=S.postReplies[postId]||[];
   S.postReplies[postId].forEach(r=>{if(r._originalText!==undefined){if(r._showTranslation)r.text=r._originalText;delete r._originalText;delete r._showTranslation}});
   document.querySelectorAll('.fcx-mask,.feed-comments-mask').forEach(m=>m.remove());
@@ -6744,7 +6706,7 @@ function openFeedComments(postId,opt){
   document.body.appendChild(mask);
   const sheet=mask.querySelector('.fcx-sheet'),list=mask.querySelector('[data-fx-list]'),input=mask.querySelector('[data-fx-input]'),file=mask.querySelector('[data-fx-file]');
   const banner=mask.querySelector('[data-fx-banner]'),pend=mask.querySelector('[data-fx-pend]'),stkPanel=mask.querySelector('[data-fx-stkpanel]'),postBtn=mask.querySelector('[data-fx="send"]'),photoBtn=mask.querySelector('[data-fx="photo"]'),stkBtn=mask.querySelector('[data-fx="stk"]');
-  const st={sort:S.feedSort||'top',exp:new Set(),flip:new Set(),reply:null,img:'',typing:null,loading:false,loadingMore:new Set()};
+  const st={sort:S.feedSort||'top',exp:new Set(),flip:new Set(),reply:null,img:'',typing:null,loading:false};
   const me=who('me');mask.querySelector('[data-fx-me]').innerHTML=fcxAv({name:me.name||'我',avatar:me.avatar||''});
   const heart=f=>`<svg viewBox="0 0 24 24" class="fcx-heart"><path d="M20.8 4.8a5.4 5.4 0 0 0-7.6 0L12 6l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.6a5.4 5.4 0 0 0 0-7.6Z" fill="${f?'currentColor':'none'}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
   const dots='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
@@ -6770,12 +6732,11 @@ ${authorLiked?`<div class="fcx-al"><span class="mini">${alAv}${svg('<path d="M20
   }
   const typingRow=()=>`<div class="fcx-typing is-reply"><span>${esc(st.typing.name)} 正在回复</span><i></i><i></i><i></i></div>`;
   function threadHTML(root,tree){
-    const kids=tree.kids.get(root.id)||[],more=+root.more||0,total=kids.length+more,typingHere=st.typing&&(st.typing.after===root.id||kids.some(k=>k.id===st.typing.after));
+    const kids=tree.kids.get(root.id)||[],total=kids.length,typingHere=st.typing&&(st.typing.after===root.id||kids.some(k=>k.id===st.typing.after));
     if(!total&&!typingHere)return'';
     if(!st.exp.has(root.id))return(typingHere?typingRow():'')+(total?`<button type="button" class="fcx-thr" data-fx="open" data-id="${esc(root.id)}"><i></i>查看另外${fcxN(total)}条回复</button>`:'');
     let h=(st.typing&&st.typing.after===root.id?typingRow():'');
     kids.forEach(k=>{h+=rowHTML(k,true,tree);if(st.typing&&st.typing.after===k.id)h+=typingRow()});
-    if(more>0)h+=`<button type="button" class="fcx-thr" data-fx="more" data-id="${esc(root.id)}"><i></i>${st.loadingMore.has(root.id)?'加载中…':'查看另外'+fcxN(more)+'条回复'}</button>`;
     return h+`<button type="button" class="fcx-thr" data-fx="hide" data-id="${esc(root.id)}"><i></i>隐藏回复</button>`
   }
   function sortRoots(roots){
@@ -6844,13 +6805,12 @@ ${authorLiked?`<div class="fcx-al"><span class="mini">${alAv}${svg('<path d="M20
     }
     else if(act==='open'&&r){st.exp.add(r.id);draw()}
     else if(act==='hide'&&r){st.exp.delete(r.id);draw()}
-    else if(act==='more'&&r){if(st.loadingMore.has(r.id))return;st.loadingMore.add(r.id);draw();try{await fcxMoreReplies(post,r)}finally{st.loadingMore.delete(r.id);draw()}}
     else if(act==='menu')menu(id);
     else if(act==='sort')showFeedSheet([
       {label:'热门评论',run:()=>{st.sort='top';S.feedSort='top';save();draw()}},
       {label:'最新评论',run:()=>{st.sort='new';S.feedSort='new';save();draw()}},
       {label:trDefault()?'外语评论默认显示原文':'外语评论默认显示译文',run:()=>{S.feedTrDefault=!trDefault();st.flip.clear();save();draw()}},
-      {label:'再生成一批路人评论',run:()=>regen()},
+      {label:'生成评论与点赞',run:()=>regen()},
       {label:'取消',run:()=>{}}]);
     else if(act==='photo')file.click();
     else if(act==='rmimg')setImg('');
@@ -6881,40 +6841,15 @@ ${authorLiked?`<div class="fcx-al"><span class="mini">${alAv}${svg('<path d="M20
   const vv=window.visualViewport;
   if(vv){const fit=()=>{if(!document.body.contains(mask)){vv.removeEventListener('resize',fit);return}const gap=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);mask.style.paddingBottom=gap>80?gap+'px':''};vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
   async function regen(){
+    if(st.loading||momentGenerating.has(post.id))return;
     st.loading=true;draw();
-    try{await fcxGenPasserby(post,6)}catch(e){toast('生成失败：'+(e&&e.message||''))}
-    st.loading=false;draw()
+    try{await fcxGenerate(post)}catch(e){toast('生成失败：'+(e&&e.message||''))}
+    st.loading=false;draw();if(stack[stack.length-1]==='app'&&T===2)rApp()
   }
   draw();refreshPost();
-  const empty=!S.postReplies[postId].length&&!post.passerbyGenerated;
   if(opt.gen)regen();
-  else if(empty){
-    if(S.cfg.key)regen();
-    else{fcxGenPasserby(post,6);draw()}
-  }
 }
-function generateFeedPasserby(postId){openFeedComments(postId,{gen:true})}
-async function fcxRunChars(post,chars){
-  S.postReplies=S.postReplies||{};S.postReplies[post.id]=S.postReplies[post.id]||[];
-  openFeedComments(post.id);const skipped=[],failed=[];let done=0;
-  for(const ch of chars){
-    toast(`正在生成 ${ch.name} 的评论…`);
-    try{
-      const rec=await fcxCharComment(post,ch);
-      if(!rec){skipped.push(ch.name);continue}
-      S.postReplies[post.id].push(rec);done++;fcxSyncCount(post.id);save();
-      if(FCX&&FCX.postId===post.id)FCX.draw()
-    }catch(e){failed.push(ch.name)}
-  }
-  toast(`${done?done+' 位角色已评论':'没有角色评论'}${skipped.length?'；'+skipped.join('、')+' 按人设选择不评论':''}${failed.length?'；'+failed.join('、')+' 生成失败':''}`)
-}
-function generateFeedCharacterComment(id){
-  const post=S.posts.find(p=>p.id===id);if(!post)return;
-  const cands=momentBound().filter(p=>p.id!==post.pid);
-  if(!cands.length)return toast('请先添加联系人角色');
-  if(!S.cfg.key)return toast('请先在设置里填写 API Key');
-  showFeedSheet([{label:'全部角色（按人设，不会评论的自动跳过）',run:()=>fcxRunChars(post,cands)},...cands.slice(0,14).map(c=>({label:c.name,run:()=>fcxRunChars(post,[c])})),{label:'取消',run:()=>{}}])
-}
+function generateFeedInteractions(postId){openFeedComments(postId,{gen:true})}
 function timeAgo(t){const n=Math.max(0,Date.now()-(+t||Date.now())),m=Math.floor(n/60000);if(m<1)return'刚刚';if(m<60)return m+'分钟';const h=Math.floor(m/60);if(h<24)return h+'小时';return Math.floor(h/24)+'天'}
 function editFeedQuote(){const old=S.feedQuoteText||'回复帖子 @ 水水：女孩';const v=prompt('设置朋友圈顶部文案',old);if(v===null)return;S.feedQuoteText=v.trim()||old;save();rApp()}
 function showFeedSheet(items){const old=document.querySelector('.feed-sheet-mask');if(old)old.remove();const mask=document.createElement('div');mask.className='feed-sheet-mask';mask.innerHTML=`<div class="feed-sheet">${items.map((x,i)=>`<button data-sheet-item="${i}">${esc(x.label)}</button>`).join('')}</div>`;mask.onclick=e=>{if(e.target===mask)mask.remove()};mask.querySelectorAll('[data-sheet-item]').forEach((b,i)=>b.onclick=()=>{mask.remove();items[i].run()});document.body.appendChild(mask)}
@@ -6922,12 +6857,12 @@ function showFeedSheet(items){const old=document.querySelector('.feed-sheet-mask
 function createUserPost(){
   const old=document.querySelector('.feed-compose-mask');if(old)old.remove();
   const mask=document.createElement('div');mask.className='feed-compose-mask';
-  mask.innerHTML=`<div class="feed-compose-panel" role="dialog" aria-label="发布朋友圈"><div class="feed-compose-top"><button type="button" data-compose-cancel>取消</button><span>新建帖子</span><span style="width:28px"></span></div><textarea data-compose-text placeholder="分享此刻…"></textarea><div class="feed-compose-tools"><button type="button" class="feed-compose-addphoto" data-compose-photo aria-label="添加图片"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button><img class="feed-compose-photo" data-compose-preview alt="图片预览" style="display:none"><button type="button" data-compose-remove style="display:none;background:transparent;color:var(--sub)">移除图片</button><button type="button" class="feed-compose-publish" data-compose-publish>发布</button></div></div>`;
-  document.body.appendChild(mask);let image='';const ta=mask.querySelector('[data-compose-text]');setTimeout(()=>ta.focus(),60);
+  mask.innerHTML=`<div class="feed-compose-panel" role="dialog" aria-label="发布朋友圈"><div class="feed-compose-top"><button type="button" data-compose-cancel>取消</button><span>新建帖子</span><span style="width:28px"></span></div><textarea data-compose-text placeholder="分享此刻…"></textarea><label>谁可以看<select data-compose-audience><option value="">仅自己</option>${momentBound().map(p=>`<option value="${esc(p.id)}">${esc(p.name||'未命名联系人')}及其 NPC</option>`).join('')}</select></label><div class="feed-compose-tools"><button type="button" class="feed-compose-addphoto" data-compose-photo aria-label="添加图片"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button><img class="feed-compose-photo" data-compose-preview alt="图片预览" style="display:none"><button type="button" data-compose-remove style="display:none;background:transparent;color:var(--sub)">移除图片</button><button type="button" class="feed-compose-publish" data-compose-publish>发布</button></div></div>`;
+  document.body.appendChild(mask);const owner=S.activeUserProfile;let image='';const ta=mask.querySelector('[data-compose-text]');setTimeout(()=>ta.focus(),60);
   mask.querySelector('[data-compose-cancel]').onclick=()=>mask.remove();mask.onclick=e=>{if(e.target===mask)mask.remove()};
   mask.querySelector('[data-compose-photo]').onclick=()=>pickImage(src=>{image=src;const preview=mask.querySelector('[data-compose-preview]');preview.src=src;preview.style.display='block';mask.querySelector('[data-compose-remove]').style.display='block';mask.querySelector('[data-compose-photo]').style.display='none'});
   mask.querySelector('[data-compose-remove]').onclick=()=>{image='';mask.querySelector('[data-compose-preview]').style.display='none';mask.querySelector('[data-compose-remove]').style.display='none';mask.querySelector('[data-compose-photo]').style.display='grid'};
-  mask.querySelector('[data-compose-publish]').onclick=()=>{const text=ta.value.trim();if(!text&&!image)return toast('写点正文或添加一张图片吧');S.posts.unshift({id:uid(),pid:'me',uid:S.activeUserProfile,text,time:Date.now(),...(image?{image}:{}),rp:0,rt:0,likes:0,bm:0,views:0,liked:0});save();mask.remove();rApp()};
+  mask.querySelector('[data-compose-publish]').onclick=()=>{const text=ta.value.trim();if(!text&&!image)return toast('写点正文或添加一张图片吧');const audience=mask.querySelector('[data-compose-audience]').value;if(owner!==S.activeUserProfile||(audience&&!momentBound().some(p=>p.id===audience)))return toast('可见范围已变化，请重新发布');S.posts.unshift({id:uid(),pid:'me',uid:owner,audience,text,time:Date.now(),...(image?{image}:{}),rp:0,rt:0,likes:0,bm:0,views:0,liked:0});save();mask.remove();rApp()};
 }
 
 function bindEmbeddedProfile(){
@@ -7760,7 +7695,7 @@ function rCset(){
 </div>`;
   $('#open-chat-memory').onclick=()=>{csetPage='memory';rChatMemory()};
   $('#cs-role-note').onchange=()=>draw();
-  $('#cs-role-note').oninput=e=>{cc.roleNote=e.target.value;save();const title=$('#ctitle');if(title)title.textContent=cc.roleNote.trim()||((S.personas.find(p=>p.id===cur)||{}).name||'聊天');const note=$('#chat-role-note');if(note)note.textContent=''};
+  $('#cs-role-note').oninput=e=>{cc.roleNote=e.target.value;save();const title=$('#ctitle');if(title)title.textContent=cc.roleNote.trim()||((P(cur)||{}).name||'聊天');const note=$('#chat-role-note');if(note)note.textContent=''};
   $('#cs-font-size').oninput=e=>{cc.fontSize=Number(e.target.value);$('#cs-font-value').textContent=cc.fontSize+'px';applyChatFont();save()};
   $('#cs-sys').oninput=e=>{cc.sys=e.target.value;save()};
   $$('#cbody [data-wb]').forEach(c=>c.onchange=()=>{const id=c.dataset.wb;cc.wb=c.checked?[...cc.wb.filter(x=>x!==id),id]:cc.wb.filter(x=>x!==id);save();window.csWbSync(cc)});
@@ -8239,6 +8174,7 @@ function ctcEdit(kind,o,isNew){
   if(row._mv){row._mv=0;return}
   if(CTC.open){ctcClose();return}
   if(!o)return;
+  if(k==='n'){if(!P(id))return toast('请先绑定当前用户的联系人');cur=id;go('chat');return}
   if(k==='u'&&id!==S.activeUserProfile){switchUser(id);S.me={name:o.name||'',handle:o.handle||'',bio:o.bio||'',avatar:o.avatar||''};saveNow();ctcList();toast('已切换到 '+(o.name||'未命名用户'))}
  });
  const qi=$('#ctc-q');qi.oninput=()=>{CTC.q=qi.value;ctcList()};
@@ -8478,7 +8414,7 @@ function kaMeta(title,artist){
  try{
   kaMetadata=new MediaMetadata({
    title:title||'Mio水汪汪',artist:artist||'静音保活',album:'Mio水汪汪',
-   artwork:[{src:new URL('icon-192.png?v=1eee1f6',location.href).href,sizes:'192x192',type:'image/png'}]
+   artwork:[{src:new URL('icon-192.png?v=mio-social-1',location.href).href,sizes:'192x192',type:'image/png'}]
   });
   navigator.mediaSession.metadata=kaMetadata;
   navigator.mediaSession.playbackState='playing';
@@ -8600,7 +8536,7 @@ async function xsjNotificationWorker(){
  });
  return null;
 }
-const XSJ_NOTIFICATION_ICON='icon-192.png?v=1eee1f6';
+const XSJ_NOTIFICATION_ICON='icon-192.png?v=mio-social-1';
 function xsjNotificationIcon(avatar){
  if(typeof avatar!=='string')return XSJ_NOTIFICATION_ICON;
  const src=avatar.trim();
@@ -11660,7 +11596,7 @@ setInterval(dyTick,30000);document.addEventListener('visibilitychange',()=>{if(!
  const rcAgo=t=>{if(!t)return'';const d=new Date(t),n=new Date(),k=Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);if(k<=1){const h=d.getHours();return(h%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+' '+(h<12?'AM':'PM')}return k<7?k+'d ago':(d.getMonth()+1)+'/'+d.getDate()};
  function rcRender(){
   const box=$('#rc');if(!box||!box.closest('.rc2'))return;
-  const L=(S.personas||[]).filter(p=>!p.blocked&&(S.chats[p.id]||[]).length).sort((a,b)=>((S.chats[b.id].slice(-1)[0].t)||0)-((S.chats[a.id].slice(-1)[0].t)||0)).slice(0,3);
+  const L=[...(S.personas||[]),...(S.npcs||[]).filter(n=>P(n.id))].filter(p=>!p.blocked&&(S.chats[p.id]||[]).length).sort((a,b)=>((S.chats[b.id].slice(-1)[0].t)||0)-((S.chats[a.id].slice(-1)[0].t)||0)).slice(0,3);
   const html=L.length?L.map(p=>{const m=S.chats[p.id].slice(-1)[0];return`<div class="rc2-row" data-chat="${p.id}"><div class="rc2-av">${av(p)}</div><div class="rc2-mid"><div class="rc2-top"><b>${esc(p.name)}</b><span class="rc2-t">${rcAgo(m.t)}</span></div><small>${esc(String(m.content==null?'':m.content).replace(/\s+/g,' '))}</small></div></div>`}).join(''):'<small class="rc2-empty">No messages yet</small>';
   box.removeAttribute('data-chat');
   if(box.dataset.sig!==html||!box.querySelector('.rc2-row,.rc2-empty')){box.dataset.sig=html;box.innerHTML=html}
