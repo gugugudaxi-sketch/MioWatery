@@ -8128,32 +8128,38 @@ function ctcDel(k,o){
  saveNow();ctcList();toast('已删除')}
 function ctcGenerateNpcs(){
  const chars=S.personas.filter(p=>!p.blocked&&(p.prompt?.trim()||p.bio?.trim()));
- if(!chars.length)return toast('请先给联系人填写角色人设或简介');
+ if(!chars.length)return report('请先给联系人填写角色人设或简介');
  const mask=document.createElement('div');
  mask.className='ctc-mask';
- mask.innerHTML=`<div class="ctc-sheet"><div class="ctc-sh-h"><button type="button" class="npc-close">关闭</button><h3>批量生成 NPC</h3><span></span></div>
- <label>依据哪个角色的人设</label><select class="npc-char">${chars.map(p=>`<option value="${esc(p.id)}">${esc(p.name||'未命名联系人')}</option>`).join('')}</select>
+ mask.innerHTML=`<div class="ctc-sheet"><div class="ctc-sh-h" style="display:grid;grid-template-columns:1fr auto 1fr;text-align:center"><button type="button" class="npc-close" style="justify-self:start">关闭</button><h3>批量生成 NPC</h3><span></span></div>
+ <p class="note npc-status" role="status"></p><label>依据哪个角色的人设</label><select class="npc-char">${chars.map(p=>`<option value="${esc(p.id)}">${esc(p.name||'未命名联系人')}</option>`).join('')}</select>
  <label>生成数量</label><input class="npc-count" type="number" min="2" max="10" step="1" value="4">
- <button type="button" class="btn fill npc-gen">用副 API 生成</button><p class="note npc-status" role="status"></p>
+ <button type="button" class="btn fill npc-gen">用副 API 生成</button>
  <div class="npc-preview"></div><button type="button" class="btn npc-save" hidden>保存勾选的 NPC</button></div>`;
  document.body.appendChild(mask);
  const q=x=>mask.querySelector(x),gen=q('.npc-gen'),saveButton=q('.npc-save'),status=q('.npc-status'),preview=q('.npc-preview');
  const char=q('.npc-char'),countInput=q('.npc-count');
  let draft=[],source;
- const reset=()=>{draft=[];preview.replaceChildren();saveButton.hidden=true;status.textContent=''};
+ const report=(message,error=false)=>{
+  status.textContent=message;
+  status.style.color=error?'var(--err)':'';
+  if(error)status.scrollIntoView({block:'nearest'});
+ };
+ const reset=()=>{draft=[];preview.replaceChildren();saveButton.hidden=true;report('')};
  char.onchange=reset;
  countInput.onchange=reset;
  q('.npc-close').onclick=()=>mask.remove();
  mask.onclick=e=>{if(e.target===mask)mask.remove()};
  gen.onclick=async()=>{
   const p=P(char.value),count=Number(countInput.value);
-  if(!p)return toast('该联系人已不存在');
-  if(!Number.isInteger(count)||count<2||count>10)return toast('请输入 2 到 10 之间的整数');
+  if(!p)return report('该联系人已不存在',true);
+  if(!Number.isInteger(count)||count<2||count>10)return report('请输入 2 到 10 之间的整数',true);
   const cfg=rolePhoneConfig();
-  if(!S.cfg.secondaryKey?.trim()||!S.cfg.secondaryModel?.trim()||!cfg.base)return toast('请先在模型与 API 设置里填写副 API Key 和模型');
+  if(![S.cfg.secondaryBase,S.cfg.secondaryKey,S.cfg.secondaryModel].some(v=>v?.trim()))return report('请在「模型与 API」填写副 API 配置，或使用一个已保存的副 API 预设。',true);
+  if(!cfg.base?.trim()||!cfg.key?.trim()||!cfg.model?.trim())return report('请检查「模型与 API」中的接口地址、Key 和模型。副 API 的空项会沿用主 API。',true);
   reset();
   gen.disabled=char.disabled=countInput.disabled=true;
-  status.textContent='正在生成…';
+  report('正在生成…');
   try{
    const existing=(S.npcs||[]).filter(n=>n.bind===p.id).map(n=>n.name);
    const out=await ask([
@@ -8177,14 +8183,14 @@ function ctcGenerateNpcs(){
    preview.innerHTML=draft.map((n,i)=>`<label class="chk"><input type="checkbox" value="${i}" checked> <strong>${esc(n.name)}</strong> · ${esc(n.bio)}</label><p class="note" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.prompt)}</p>`).join('');
    status.textContent='生成 '+draft.length+' 位 NPC，保存后绑定到「'+(p.name||'未命名联系人')+'」。';
    saveButton.hidden=false;
-  }catch(e){status.textContent='生成失败：'+e.message}
+  }catch(e){report('生成失败：'+e.message,true)}
   finally{gen.disabled=char.disabled=countInput.disabled=false}
  };
  saveButton.onclick=()=>{
-  if(P(source.id)!==source)return toast('该联系人已不存在，请重新生成');
+  if(P(source.id)!==source)return report('该联系人已不存在，请重新生成',true);
   const names=new Set(S.npcs.filter(n=>n.bind===source.id).map(n=>String(n.name||'').trim().toLowerCase()));
   const selected=[...preview.querySelectorAll('input:checked')].map(el=>draft[Number(el.value)]).filter(n=>!names.has(n.name.toLowerCase()));
-  if(!selected.length)return toast('请勾选尚未添加的 NPC');
+  if(!selected.length)return report('请勾选尚未添加的 NPC',true);
   S.npcs.push(...selected.map(n=>({...n,id:uid(),bind:source.id,avatar:'',group:''})));
   saveNow();mask.remove();ctcList();toast('已添加 '+selected.length+' 位 NPC');
  };
@@ -8244,7 +8250,7 @@ function ctcEdit(kind,o,isNew){
   {label:'添加联系人',run:()=>ctcEdit('p',{id:uid(),name:'',handle:'',bio:'',prompt:'',greet:'',avatar:'',boundUser:S.activeUserProfile,group:''},1)},
   {label:'新增用户',run:()=>ctcEdit('u',{id:uid(),name:'',handle:'',bio:'',avatar:'',background:''},1)},
   {label:'新增NPC',run:()=>ctcEdit('n',{id:uid(),name:'',bio:'',prompt:'',avatar:'',bind:(S.personas.find(p=>!p.blocked)||{}).id||'',group:''},1)},
-  {label:'按角色人设批量生成 NPC',run:ctcGenerateNpcs},
+  {label:'批量生成 NPC',run:ctcGenerateNpcs},
    {label:'导入人设包',run:()=>xrImportFiles('persona')},
    {label:'导出人设包',run:()=>xrExportPick('persona','选择要导出的人设')},
   ]});
