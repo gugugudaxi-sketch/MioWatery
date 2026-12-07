@@ -10011,12 +10011,11 @@ function msResultsHTML(){
  if(!MS.q)return `<div class="ms-h">热门搜索</div><div class="ms-chips">${MS_HOT.map(h=>`<button data-ms-hot="${esc(h)}">${esc(h)}</button>`).join('')}</div>`;
  if(!MS.results.length)return `<div class="ms-e">没有找到相关歌曲${MS.searchNotice?'<br>'+esc(MS.searchNotice):''}</div>`;
  const src=MS.results[0].src;
- const credit=src==='gd'?msGdCredit:src==='qq'?'来源：QQ 音乐':'来源：iTunes · 30 秒试听';
- const warning=MS.searchNotice?' · '+esc(MS.searchNotice):'';
- return `<div class="ms-h">歌曲${rpSvg('chr')}</div><div class="ms-ls">${MS.results.map((t,i)=>msRow(t,'s',i)).join('')}</div><p class="ms-note">${credit}${warning}</p>`;
+ const note=[src==='itunes'?'30 秒试听':'',MS.searchNotice].filter(Boolean).join(' · ');
+ return `<div class="ms-h">歌曲${rpSvg('chr')}</div><div class="ms-ls">${MS.results.map((t,i)=>msRow(t,'s',i)).join('')}</div>${note?`<p class="ms-note">${esc(note)}</p>`:''}`;
 }
 const msDiscover=()=>`<div class="ms-sbar"><div class="ms-search">${rpSvg('se')}<input id="ms-q" placeholder="搜索歌曲、艺人" value="${esc(MS.q)}" autocomplete="off" enterkeyhint="search"></div><button class="ms-cancel" data-ms-submit>搜索</button><button class="ms-cancel" data-ms-searchcancel>取消</button></div>
-${qqOn()?`<div class="ms-chips" aria-label="搜索来源"><button data-ms-source="auto" aria-pressed="${!MS.gdSearch}">QQ 音乐优先</button><button data-ms-source="gd" aria-pressed="${!!MS.gdSearch}">GD 音乐台</button></div>`:`<p class="ms-note">搜索来源：${msGdCredit}</p>`}
+${qqOn()?`<div class="ms-chips" aria-label="搜索方式"><button data-ms-source="auto" aria-pressed="${!MS.gdSearch}">QQ 音乐优先</button><button data-ms-source="gd" aria-pressed="${!!MS.gdSearch}">内置搜索</button></div>`:''}
 <div id="ms-results">${msResultsHTML()}</div>`;
 const msSkel=()=>`<div class="ms-sk"><div class="l s"></div><div class="l"></div><div class="l m"></div><div class="blk"></div><div class="l h"></div>${Array.from({length:4},()=>'<div class="rw"><i></i><div><div class="l"></div><div class="l m"></div></div></div>').join('')}</div>`;
 const qqCfg=()=>msM().qq||{};
@@ -10033,7 +10032,7 @@ async function qqApi(path,body){
  }catch(e){if(e.name==='AbortError')throw new Error('连接超时');if(e instanceof TypeError)throw new Error('无法连接后端，请检查网址');throw e}
  finally{clearTimeout(to)}
 }
-const msGdCredit='<a href="https://music.gdstudio.xyz/" target="_blank" rel="noopener noreferrer">GD 音乐台</a>';
+// 内置音乐搜索与播放音源由 GD 音乐台提供：https://music.gdstudio.xyz/
 const MS_GD_API='https://music-api.gdstudio.xyz/api.php';
 const msGdCache=new Map();
 async function msGdRequest(types,source,params,signal){
@@ -10107,7 +10106,7 @@ async function msLoadDisc(force){
 function msDiscEnsure(){const d=msM().disc;if(!qqOn()||MS.discLoading||MS.discErr)return;if(d&&d.pls&&Date.now()-d.ts<216e5)return;msLoadDisc()}
 function msBrowse(){
  const d=msM().disc,chr=rpSvg('chr');
- if(!qqOn())return`<div class="ms-e">用 GD 音乐台搜歌并在线播放<br><button class="ms-retry" data-ms-tab="1" data-ms-focus>搜索歌曲</button> <button class="ms-retry alt" data-ms-qqset>连接 QQ 音乐</button><p class="ms-note">来源：${msGdCredit}</p></div>`;
+ if(!qqOn())return`<div class="ms-e">搜索歌曲并在线播放<br><button class="ms-retry" data-ms-tab="1" data-ms-focus>搜索歌曲</button> <button class="ms-retry alt" data-ms-qqset>连接 QQ 音乐</button></div>`;
  if(!d||!d.pls||!d.pls.length){
   if(MS.discErr)return`<div class="ms-e">${esc(MS.discErr)}<br><button class="ms-retry" data-ms-retry>重试</button> <button class="ms-retry alt" data-ms-qqset>连接设置</button></div>`;
   return msSkel()
@@ -10225,12 +10224,12 @@ async function msSearch(q){
  try{
   if(qqOn()&&!MS.gdSearch){
    try{const j=await qqApi('search?q='+encodeURIComponent(q)+'&num=25');results=(j.songs||[]).map(msQQ)}
-   catch(e){notice='QQ 音乐搜索失败，已尝试 GD 音乐台'}
+   catch(e){notice='已切换到内置搜索'}
   }
   if(my!==MS.sid)return;
   if(!results.length){
    try{results=await msGdFind(q,ctrl.signal)}
-   catch(e){notice='GD 音乐台暂不可用，已尝试 iTunes 试听'}
+   catch(e){notice='完整音源暂不可用'}
   }
   if(my!==MS.sid)return;
   if(!results.length){
@@ -10270,7 +10269,7 @@ function msNP(){
  ${msLyricHTML()}<div class="ms-seek"><input type="range" id="ms-seek" min="0" max="1000" value="0"><div><span id="ms-t1">0:00</span><span id="ms-t2">0:00</span></div></div>
  <div class="ms-ctl"><button data-ms-prev aria-label="上一首">${rpSvg('pv',1)}</button><button class="big" data-ms-toggle aria-label="播放或暂停">${rpSvg(MS.playing?'pz':'pp',1)}</button><button data-ms-next aria-label="下一首">${rpSvg('sk',1)}</button></div>
  ${msModeBtn()}<button class="ms-tg" data-ms-together>${rpSvg('tg')}<span>${pt?'正在和 '+esc(pt.name)+' 一起听（点此更换或结束）':'和角色一起听'}</span></button>
- ${t.src==='itunes'?'<p class="ms-note">iTunes · 30 秒试听</p>':t.src==='gd'?'<p class="ms-note">来源：'+msGdCredit+'</p>':''}</div>`;
+ ${t.src==='itunes'?'<p class="ms-note">30 秒试听</p>':''}</div>`;
 }
 function msRender(){
  const root=$('#ms-root'),v=$('#v-music');if(!root||!v||!v.classList.contains('on'))return;
@@ -10309,7 +10308,7 @@ async function msPlay(list,i){
   }else if(t.src==='gd'){
    const r=await msGdRequest('url',t.gdSource,{id:t.gdId,br:128});
    url=msGdUrl(r?.url);
-   if(!url)throw new Error('GD 音乐台没有返回可播放的音源，可以试试同名的其他版本')
+   if(!url)throw new Error('暂无可播放的音源，可以试试同名的其他版本')
   }
   if(request!==MS.playRequest)return;
   if(!url)throw new Error('这首歌没有可播放的音源');
