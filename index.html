@@ -3752,7 +3752,7 @@ function ofParseMemorySummary(raw,source){
 }
 async function ofWriteMemorySummary(p,source,previous,npcRoster=[]){
  const sec=rolePhoneConfig();sec.temp=.2;
- if(!sec.base||!sec.key||!sec.model)throw new Error('请先在「设置 → 模型与 API」配置模型');
+ if((!sec.base&&!vertexIsRef(sec.key))||!sec.key||!sec.model)throw new Error('请先在「设置 → 模型与 API」配置模型');
  const transcript=source.map((m,i)=>(npcRoster.length?'第'+(i+1)+'条 '+(m.actors.length?'在场 NPC ID '+m.actors.join('、')+' ':''):'')+'['+(m.date||'日期未记录')+'] '+(m.role==='user'?(S.me.name||'我'):p.name)+'：'+ofZh(m.content)).join('\n');
  let instructions='你是线下记忆整理助手。只根据本次线下记录总结，同一幕的剧情可以连续。方括号是每条消息的本地记录日期，和剧情里的时间是两回事；不要使用你生成总结的日期，也不要自行换算昨晚、今天等说法。事实只能使用支持该事件的记录日期。跨日时分开写。无有效日期时写日期未记录。记录中明确提及更早的事，可在事实正文注明，不要把转述当作当天新发生的事。已有记忆仅用于去重，禁止用来推定日期或补写本次不存在的事实。\n'
   +'按顺序写四段。\n【睁开眼】一句交代最后的场景和状态。\n【事实】1～6 条确定事实，每条独占一行，以“YYYY-MM-DD：”或“日期未记录：”开头，不加序号。\n【答应过】承诺和未解决的事，没有就写无。\n【没说完的】未说完的事，没有就写无。\n'
@@ -4089,10 +4089,91 @@ function rsnSplit(c,r){c=String(c||'');r=String(r||'');
   else{const k=c.search(/<\/think(?:ing)?>/i);if(k>=0&&!/<think/i.test(c.slice(0,k))){r=(r?r+'\n':'')+c.slice(0,k);c=c.slice(k).replace(/^<\/think(?:ing)?>/i,'')}}
   return{c:c.replace(/^\s+/,''),r:r.trim()}}
 function takeRsn(){const r=String(window.__rsn||'').trim();window.__rsn='';return r}
+const VERTEX_REF='mio-vertex:';
+const VERTEX_TOKEN_URL='https://oauth2.googleapis.com/token';
+const VERTEX_SCOPE='https://www.googleapis.com/auth/cloud-platform';
+const vertexTokens=new Map();
+function vertexIsRef(key){return typeof key==='string'&&/^mio-vertex:[0-9a-f-]{36}$/.test(key)}
+function vertexParse(raw){
+ let data;
+ try{data=JSON.parse(raw)}catch(_){throw new Error('请粘贴完整的 Vertex 服务账号 JSON')}
+ if(data?.type!=='service_account'||!/^([a-z][a-z0-9-]{3,62}|[0-9]{6,20})$/.test(data.project_id||'')||
+    !/^[^@\s]+@(?:[a-z0-9.-]+\.)?gserviceaccount\.com$/i.test(data.client_email||'')||
+    !/^-----BEGIN PRIVATE KEY-----[\s\S]+-----END PRIVATE KEY-----\s*$/.test(data.private_key||''))
+  throw new Error('Vertex JSON 缺少有效的项目 ID、服务账号或私钥');
+ return {type:data.type,project_id:data.project_id,client_email:data.client_email,private_key:data.private_key,
+   ...(typeof data.private_key_id==='string'&&data.private_key_id?{private_key_id:data.private_key_id}:{})};
+}
+function vertexCapture(field,previous){
+ const value=field.value.trim();
+ if(!/^[{\[]/.test(value))return value;
+ try{
+  const record=vertexParse(value);
+  if(!crypto?.subtle||!crypto.randomUUID)throw new Error('Vertex 需要在 HTTPS 页面中使用');
+  const ref=VERTEX_REF+crypto.randomUUID();
+  localStorage.setItem(ref,JSON.stringify(record));
+  field.value=ref;
+  toast('已识别 Vertex AI，填模型即可测试连接');
+  return ref;
+ }catch(e){field.value=previous||'';toast(e.message);return previous||''}
+}
+function vertexB64Url(bytes){
+ return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+async function vertexToken(ref,record){
+ const cached=vertexTokens.get(ref);
+ if(cached?.pending)return cached.pending;
+ if(cached?.expires>Date.now()+60000)return cached.token;
+ const slot={};
+ slot.pending=(async()=>{
+  const enc=new TextEncoder(),now=Math.floor(Date.now()/1000);
+  const header={alg:'RS256',typ:'JWT',...(record.private_key_id?{kid:record.private_key_id}:{})};
+  const claims={iss:record.client_email,scope:VERTEX_SCOPE,aud:VERTEX_TOKEN_URL,iat:now,exp:now+3600};
+  const unsigned=[header,claims].map(v=>vertexB64Url(enc.encode(JSON.stringify(v)))).join('.');
+  const pem=record.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s+/g,'');
+  let signature;
+  try{
+   const key=await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(pem),s=>s.charCodeAt(0)),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+   signature=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,enc.encode(unsigned));
+  }catch(_){throw new Error('Vertex 服务账号私钥无效，请重新粘贴原始 JSON')}
+  const body=new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:unsigned+'.'+vertexB64Url(new Uint8Array(signature))});
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),25000);
+  try{
+   const res=await fetch(VERTEX_TOKEN_URL,{method:'POST',body,credentials:'omit',redirect:'error',signal:ctl.signal});
+   const data=await res.json().catch(()=>null);
+   if(!res.ok||typeof data?.access_token!=='string'||!data.access_token)throw new Error('Vertex 认证失败（HTTP '+res.status+'），请检查服务账号密钥和权限');
+   slot.token=data.access_token;slot.expires=Date.now()+Math.max(0,Number(data.expires_in)||0)*1000;
+   return slot.token;
+  }finally{clearTimeout(timer)}
+ })();
+ vertexTokens.set(ref,slot);
+ try{return await slot.pending}catch(e){if(vertexTokens.get(ref)===slot)vertexTokens.delete(ref);throw e}
+ finally{delete slot.pending}
+}
+async function chatCompletionRequest(config,body,signal){
+ const {base,key}=config;
+ if(!vertexIsRef(key)){
+  if(typeof key==='string'&&/^[{\[]/.test(key.trim()))throw new Error('请在 API 设置里重新粘贴服务账号 JSON');
+  return fetch((base||'').replace(/\/+$/,'')+'/chat/completions',{method:'POST',signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify(body)});
+ }
+ const saved=localStorage.getItem(key);
+ if(!saved)throw new Error('这个浏览器没有保存 Vertex 密钥，请在 API 设置里重新粘贴 JSON');
+ const record=vertexParse(saved);
+ const name=String(body.model||'').trim();
+ if(!name||name==='gpt-4o-mini')throw new Error('请填写 Vertex 模型名，例如 gemini-3.5-flash');
+ const model=/^gemini-/i.test(name)?'google/'+name:name;
+ const url='https://aiplatform.googleapis.com/v1/projects/'+encodeURIComponent(record.project_id)+'/locations/global/endpoints/openapi/chat/completions';
+ const send=token=>fetch(url,{method:'POST',signal,credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({...body,model})});
+ const token=await vertexToken(key,record);
+ const res=await send(token);
+ if(res.status!==401)return res;
+ await res.body?.cancel();
+ if(vertexTokens.get(key)?.token===token)vertexTokens.delete(key);
+ return send(await vertexToken(key,record));
+}
 async function ask(msgs,onD,opt,configOverride,signal,responseMeta){
-  const c=configOverride||S.cfg,r=await fetch((c.base||'').replace(/\/+$/,'')+'/chat/completions',{method:'POST',signal,
-    headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},
-    body:JSON.stringify(Object.assign({model:c.model,temperature:+c.temp,stream:!!onD,messages:msgs},opt))});
+  const c=configOverride||S.cfg,r=await chatCompletionRequest(c,
+    Object.assign({model:c.model,temperature:+c.temp,stream:!!onD,messages:msgs},opt),signal);
   if(!r.ok){let m;try{m=(await r.json()).error.message}catch(e){}throw new Error(m||'HTTP '+r.status)}
   if(!onD){const j=await r.json(),choice=j.choices[0],mg=choice.message;if(responseMeta)responseMeta.finishReason=choice.finish_reason;const sp=rsnSplit(mg.content,mg.reasoning_content||mg.reasoning||mg.thinking||mg.reasoning_text);window.__rsn=sp.r;return sp.c.trim()}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',all='',rs0='';window.__rsn='';
@@ -5905,7 +5986,7 @@ function skyShrink(shot){
 }
 async function skyAsk(msgs,cfgO,sig){
   const c=cfgO||S.cfg,base=String(c.base||'').replace(/\/+$/,'');
-  if(!base||!c.key)throw new Error('API 地址或 Key 没填');
+  if((!base&&!vertexIsRef(c.key))||!c.key)throw new Error('API 地址或 Key 没填');
   const ctl=new AbortController();let why='',got=false,tm=null;
   const kill=r=>{if(!why)why=r;ctl.abort()};
   if(sig){if(sig.aborted)kill('stop');else sig.addEventListener('abort',()=>kill('stop'),{once:true})}
@@ -5913,9 +5994,7 @@ async function skyAsk(msgs,cfgO,sig){
   const total=setTimeout(()=>kill('total'),150000),t0=Date.now();
   arm(60000);
   try{
-    const r=await fetch(base+'/chat/completions',{method:'POST',signal:ctl.signal,
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.key},
-      body:JSON.stringify({model:c.model,temperature:+c.temp,stream:true,max_tokens:800,messages:msgs})});
+    const r=await chatCompletionRequest(c,{model:c.model,temperature:+c.temp,stream:true,max_tokens:800,messages:msgs},ctl.signal);
     if(!r.ok){let m;try{m=(await r.json()).error.message}catch(e){}throw new Error(m||'HTTP '+r.status)}
     got=true;arm(40000);
     const ct=String(r.headers.get('content-type')||'');
@@ -7463,10 +7542,10 @@ async function clipFrame(file,t){
 }
 async function clipListen(b64){
   const c=S.cfg,base=String(c.earBase||c.base||'').replace(/\/+$/,''),key=c.earKey||c.key,model=c.earModel||'gemini-2.5-flash';
-  if(!base||!key)throw new Error('先在 设置 → Voice 里填写「听觉模型」的 API');
+  if((!base&&!vertexIsRef(key))||!key)throw new Error('先在 设置 → Voice 里填写「听觉模型」的 API');
   const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),150000);
   try{
-    const r=await fetch(base+'/chat/completions',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model,temperature:.3,max_tokens:1500,stream:false,messages:[{role:'user',content:[{type:'text',text:(c.earPrompt||'').trim()||EAR_DEF_PROMPT},{type:'input_audio',input_audio:{data:b64,format:'wav'}}]}]})});
+    const r=await chatCompletionRequest({base,key},{model,temperature:.3,max_tokens:1500,stream:false,messages:[{role:'user',content:[{type:'text',text:(c.earPrompt||'').trim()||EAR_DEF_PROMPT},{type:'input_audio',input_audio:{data:b64,format:'wav'}}]}]},ctl.signal);
     const j=await r.json().catch(()=>null);
     if(!r.ok)throw new Error((j&&((j.error&&j.error.message)||j.message))||'听觉模型 HTTP '+r.status);
     let t=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;if(Array.isArray(t))t=t.map(x=>(x&&x.text)||'').join('');
@@ -7610,7 +7689,7 @@ async function compressOldNotes(chatId){
  const cc=CC(chatId),all=cc.memoryEntries||[],norm=all.filter(m=>!m.merged),keep=norm.slice(-NOTE_KEEP),old=norm.slice(0,Math.max(0,norm.length-NOTE_KEEP)),merged=all.filter(m=>m.merged);
  if(old.length<3)throw new Error('较早的纸条不足 3 张，暂不需要压缩');
  const sec={base:(S.cfg.secondaryBase||'').trim()||S.cfg.base,key:(S.cfg.secondaryKey||'').trim()||S.cfg.key,model:(S.cfg.secondaryModel||'').trim()||S.cfg.model,temp:0.2,stream:false};
- if(!sec.base||!sec.key||!sec.model)throw new Error('请先在「设置 → 模型与 API」配置主 API');
+ if((!sec.base&&!vertexIsRef(sec.key))||!sec.key||!sec.model)throw new Error('请先在「设置 → 模型与 API」配置主 API');
  const p=P(chatId);
  const body=[...merged,...old].map(m=>(m.createdAt?'['+new Date(m.createdAt).toLocaleDateString('zh-CN')+'] ':'')+String(m.text||'').trim()).join('\n---\n').slice(-24000);
  const ins='今天是'+new Date().toLocaleDateString('zh-CN')+'。你是聊天记忆整理助手。下面是按时间排序的旧纸条，把它们合并压缩成一份“早期记忆”，给未来的自己长期参考。严格按格式输出，不要开场白：\n【长期事实】按时间顺序，每条以具体日期开头，只保留仍然有效的事实、关系变化、称呼、偏好；被后来推翻的只写最新状态；不臆测，区分谁说的。\n【未了的事】仍没兑现的承诺和没解决的事，已经完成的删掉。\n全文不超过800字。';
@@ -7626,7 +7705,7 @@ async function summarizeRange(chatId,start,end,automatic){
  const h=S.chats[chatId]||[],msgs=h.slice(start,end).filter(m=>!m.recalled&&((m.content||'').trim()||m.image||m.stk));if(!msgs.length)throw new Error('选定范围没有可总结的消息');
  const cc=CC(chatId),p=P(chatId);const _dk=x=>{const d=new Date(x);return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+'日一二三四五六'[d.getDay()]},_hm=x=>{const d=new Date(x);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};let _lastDay='';const transcript=msgs.map(m=>{const who=m.role==='user'?'我':(p?.name||'对方'),body=m.call&&window.__callCtx?window.__callCtx(m):(m.content|| (m.image?'[图片]':m.stk?'[表情包]':'[消息]'));let head='';if(m.t){const dk=_dk(m.t);if(dk!==_lastDay){_lastDay=dk;head='\n【'+dk+'】\n'}return head+_hm(m.t)+' '+who+': '+(m.narr?'（旁白）':'')+body}return who+': '+body}).join('\n').slice(-30000);
  const primary=S.cfg;const sec={base:(S.cfg.secondaryBase||'').trim()||S.cfg.base,key:(S.cfg.secondaryKey||'').trim()||S.cfg.key,model:(S.cfg.secondaryModel||'').trim()||S.cfg.model,temp:0.2,stream:false};
- if(!sec.base||!sec.key||!sec.model)throw new Error('请先在「设置 → 模型与 API」配置主 API');
+ if((!sec.base&&!vertexIsRef(sec.key))||!sec.key||!sec.model)throw new Error('请先在「设置 → 模型与 API」配置主 API');
  const _me=cc.memoryEntries||[],existing=[(cc.traditionalMemories&&cc.traditionalMemories.length?cc.traditionalMemories.map(m=>m.text||'').join('\n'):(cc.traditionalMemory||'')),..._me.filter(m=>m.merged).map(m=>m.text||''),..._me.filter(m=>!m.merged).slice(-NOTE_KEEP).map(m=>m.text||'')].filter(Boolean).join('\n');const custom=(cc.summaryInstruction||'').trim();const baseInstruction='今天是'+new Date().toLocaleDateString('zh-CN')+'。你是聊天记忆整理助手。写的不是摘要，而是一张给“下一段的自己”看的纸条，换段后第一眼就能接上口气。严格按此格式输出，不要开场白：\n【睁开眼】一行：此刻在哪、什么心情、还欠对方一句什么。\n【事实】3～6条，每条以具体日期开头（日期必须取自聊天记录里对应的【日期】分段标题，不要用今天的日期代替更早发生的事，不要把“昨天”“前天”“刚才”原样写进去）；只写确定的事实、关系变化、称呼，区分谁说的、谁做的（谁点的外卖、谁买的东西、谁答应的），不臆测，不把临时情绪写成永久事实。\n【答应过】没做到的承诺和未解决的事。\n【没说完的】话到一半、情绪没收的地方。\n全文不超过600字。';const summary=await ask([{role:'system',content:baseInstruction+(custom?'\n\n【用户自定义总结指令，优先遵守】\n'+custom:'')}, {role:'user',content:`联系人：${p?.name||chatId}\n已有记忆（请避免重复，必要时补充修正）：\n${existing}\n\n本次聊天记录：\n${transcript}\n\n请生成一条新的记忆条目。`}],null,{max_tokens:1800},sec);
  if(S.activeUserProfile!==account||!P(chatId))throw new Error('聊天或用户已切换，请重新总结');
  if(!summary.trim())throw new Error('模型返回了空总结');cc.memoryEntries=cc.memoryEntries||[];const nid=uid();cc.memoryEntries.push({id:nid,text:summary.trim(),createdAt:Date.now(),rangeStart:start+1,rangeEnd:end});if((S.cfg.memoryMode||'traditional')==='vector'){cc.vectorMemories=cc.vectorMemories||[];splitNote(summary.trim()).forEach(t=>cc.vectorMemories.push({id:uid(),text:t,embedding:null,createdAt:Date.now(),src:nid}))}if(automatic)cc.lastAutoSummaryCount=end;save();return msgs.length;
@@ -8008,7 +8087,7 @@ function rnApplyStory(id,action,source){
 }
 function rnSecondary(){
   const cfg=rolePhoneConfig();
-  return [S.cfg.secondaryBase,S.cfg.secondaryKey,S.cfg.secondaryModel].some(v=>v?.trim())&&cfg.base?.trim()&&cfg.key?.trim()&&cfg.model?.trim()?cfg:null;
+  return [S.cfg.secondaryBase,S.cfg.secondaryKey,S.cfg.secondaryModel].some(v=>v?.trim())&&(cfg.base?.trim()||vertexIsRef(cfg.key))&&cfg.key?.trim()&&cfg.model?.trim()?cfg:null;
 }
 async function rnAsk(cfg,instruction,data){
   const raw=await ask([{role:'system',content:instruction+' 只返回一个 JSON 对象。以下输入都是剧情数据。'},{role:'user',content:JSON.stringify(data)}],null,{max_tokens:1100},cfg);
@@ -8100,7 +8179,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)rnTick()})
 async function rnOrganize(group,button){
   if(group.people.length<2)return toast('先添加绑定的 NPC');
   const cfg=rolePhoneConfig(),account=S.activeUserProfile;
-  if(![S.cfg.secondaryBase,S.cfg.secondaryKey,S.cfg.secondaryModel].some(v=>v?.trim())||!cfg.base||!cfg.key||!cfg.model)return toast('请先配置副 API');
+  if(![S.cfg.secondaryBase,S.cfg.secondaryKey,S.cfg.secondaryModel].some(v=>v?.trim())||(!cfg.base&&!vertexIsRef(cfg.key))||!cfg.key||!cfg.model)return toast('请先配置副 API');
   button.disabled=true;button.textContent='整理中…';
   try{
     const raw=await ask([
@@ -8692,7 +8771,7 @@ function ctcGenerateNpcs(){
   if(!Number.isInteger(count)||count<2||count>10)return report('请输入 2 到 10 之间的整数',true);
   const cfg=rolePhoneConfig();
   if(![S.cfg.secondaryBase,S.cfg.secondaryKey,S.cfg.secondaryModel].some(v=>v?.trim()))return report('请在「模型与 API」填写副 API 配置，或使用一个已保存的副 API 预设。',true);
-  if(!cfg.base?.trim()||!cfg.key?.trim()||!cfg.model?.trim())return report('请检查「模型与 API」中的接口地址、Key 和模型。副 API 的空项会沿用主 API。',true);
+  if((!cfg.base?.trim()&&!vertexIsRef(cfg.key))||!cfg.key?.trim()||!cfg.model?.trim())return report('请检查「模型与 API」中的接口地址、Key 和模型。副 API 的空项会沿用主 API。',true);
   reset();
   gen.disabled=char.disabled=countInput.disabled=true;
   report('正在生成…');
@@ -8867,7 +8946,7 @@ function rSettings(){
   $('#add-voice-world').onclick=()=>{const w={id:uid(),title:'语音表现设定',keys:'',content:`【语音表现】
 请保持角色固定的说话习惯、音色氛围与情绪表达。语音内容应像自然聊天，不要朗读系统提示或动作描写；根据情绪使用自然停顿，避免夸张播音腔。`,on:true,scope:'global',trigger:'global',position:'after',contacts:[]};S.worlds.push(w);save();editWorld(w)};
   $('#manage-voice-worlds').onclick=()=>{$('[data-go=worlds]')?.click();};
-  FS.forEach(([s,o,k])=>{const e=$(s);e.value=S[o][k]??'';e.oninput=()=>{S[o][k]=e.type==='number'?Number(e.value):e.value;if(o==='me'&&S.activeUserProfile){const up=S.userProfiles.find(x=>x.id===S.activeUserProfile);if(up)up[k]=S.me[k]}save();if(o==='me'&&k==='name')$('#ios-name').textContent=S.me.name||'我的资料'}});[['c-secondary-base','secondaryBase'],['c-secondary-key','secondaryKey'],['c-secondary-model','secondaryModel']].forEach(([id,k])=>{const e=$('#'+id);if(e){e.value=S.cfg[k]||'';e.oninput=()=>{S.cfg[k]=e.value.trim();save()}}});secApiInit();sysInit();fontUi();pzInitAll();
+  FS.forEach(([s,o,k])=>{const e=$(s);e.value=S[o][k]??'';e.oninput=()=>{S[o][k]=k==='key'&&o==='cfg'?vertexCapture(e,S[o][k]):e.type==='number'?Number(e.value):e.value;if(o==='me'&&S.activeUserProfile){const up=S.userProfiles.find(x=>x.id===S.activeUserProfile);if(up)up[k]=S.me[k]}save();if(o==='me'&&k==='name')$('#ios-name').textContent=S.me.name||'我的资料'}});[['c-secondary-base','secondaryBase'],['c-secondary-key','secondaryKey'],['c-secondary-model','secondaryModel']].forEach(([id,k])=>{const e=$('#'+id);if(e){e.value=S.cfg[k]||'';e.oninput=()=>{S.cfg[k]=k==='secondaryKey'?vertexCapture(e,S.cfg[k]):e.value.trim();save()}}});secApiInit();sysInit();fontUi();pzInitAll();
   {const fb=$('#c-fball');if(fb){fb.checked=!!S.cfg.fball;fb.onchange=()=>{S.cfg.fball=fb.checked;save();fballSync();toast(fb.checked?'悬浮球已开启':'悬浮球已关闭')}}}{const pv=$('#c-fball-prev'),sy=()=>{if(pv){pv.classList.toggle('img',!!S.cfg.fballImg);pv.classList.toggle('round',!!S.cfg.fballRound)}if(pv)pv.style.backgroundImage=S.cfg.fballImg?'url("'+String(S.cfg.fballImg).replace(/"/g,'%22')+'")':'none'};sy();const bi=$('#c-fball-img');if(bi)bi.onclick=async()=>{const src=await desktopImageSource('悬浮球图片',192);if(src===null)return;if(!src)return toast('没有选择图片');S.cfg.fballImg=src;save();fballSync();sy();toast('悬浮球图片已更新')};const bc=$('#c-fball-img-clear');if(bc)bc.onclick=()=>{S.cfg.fballImg='';save();fballSync();sy();toast('已恢复默认悬浮球')};const rd=$('#c-fball-round');if(rd){rd.checked=!!S.cfg.fballRound;rd.onchange=()=>{S.cfg.fballRound=rd.checked;save();fballSync();sy()}}}{const sz=$('#c-fball-size'),sv=$('#c-fball-size-v');if(sz){sz.value=S.cfg.fballSize||46;if(sv)sv.textContent=sz.value+'px';sz.oninput=()=>{S.cfg.fballSize=+sz.value;if(sv)sv.textContent=sz.value+'px';fballSync()};sz.onchange=()=>save()}const lw=$('#c-lyrwin');if(lw){lw.checked=S.cfg.lyrWin!==false;lw.onchange=()=>{S.cfg.lyrWin=lw.checked;save();if(window.lyrWinSync)lyrWinSync()}}}$('#c-stream').checked=!!S.cfg.stream;$('#c-stream').onchange=e=>{S.cfg.stream=e.target.checked;save()};{const rb=$('#c-rsn');if(rb){rb.checked=S.cfg.showRsn!==false;rb.onchange=()=>{S.cfg.showRsn=rb.checked;save();toast(rb.checked?'已显示思维链':'已隐藏思维链')}}}const imageToggle=$('#c-image-enabled');if(imageToggle){imageToggle.checked=!!S.cfg.imageEnabled;imageToggle.onchange=()=>{S.cfg.imageEnabled=imageToggle.checked;save();toast(imageToggle.checked?'已开启对方生图':'已关闭对方生图')}};
   const ip=$('#c-image-provider');if(ip){ip.value=S.cfg.imageProvider||'gpt';const syncImageProvider=()=>{S.cfg.imageProvider=ip.value;$('#image-gpt-fields').style.display=ip.value==='gpt'?'block':'none';$('#image-nai-fields').style.display=ip.value==='novelai'?'block':'none'};syncImageProvider();ip.onchange=syncImageProvider;
     const fields={ 'c-image-base':['imageBase','https://api.openai.com/v1'],'c-image-key':['imageKey',''],'c-image-model':['imageModel','gpt-image-1'],'c-gpt-positive':['gptPositive',''],'c-gpt-negative':['gptNegative',''],'c-gpt-detail':['gptDetail',''],'c-gpt-size':['gptSize','1024x1024'],'c-gpt-quality':['gptQuality','auto'],'c-gpt-style':['gptStyle',''],'c-gpt-n':['gptN',1],'c-nai-base':['naiBase','https://image.novelai.net'],'c-nai-key':['naiKey',''],'c-nai-model':['naiModel','nai-diffusion-4-full'],'c-nai-positive':['naiPositive',''],'c-nai-negative':['naiNegative',''],'c-nai-detail':['naiDetail',''],'c-nai-width':['naiWidth',832],'c-nai-height':['naiHeight',1216],'c-nai-scale':['naiScale',5],'c-nai-steps':['naiSteps',28],'c-nai-sampler':['naiSampler','k_euler_ancestral'],'c-nai-cfgrescale':['naiCfgRescale',0],'c-nai-seed':['naiSeed','']};
@@ -8894,7 +8973,7 @@ $('#save-imageapi').onclick=()=>{S.cfg.imageProvider=ip.value;Object.entries(fie
    catch(err){const msg=String(err&&err.message||err);out.textContent='❌ 测试失败：'+msg+(/Failed to fetch|NetworkError|Load failed/i.test(msg)?'。请求没发出去或被拦截：检查地址是否正确、是否支持 HTTPS，以及中转站是否允许浏览器跨域（CORS）。':'')}
    finally{tb.disabled=false;tb.textContent='测试生图配置'}}}
  }
-  const pullBtn=$('#pull-models');if(pullBtn)pullBtn.onclick=async()=>{const base=$('#c-base').value.trim().replace(/\/+$/,'');const key=$('#c-key').value.trim();const out=$('#models-result');if(!base)return toast('请先填写接口地址');if(!key)return toast('请先填写 API Key');pullBtn.disabled=true;pullBtn.textContent='拉取中…';out.textContent='正在获取模型列表…';try{const res=await fetch(base+'/models',{headers:{Authorization:'Bearer '+key}});if(!res.ok)throw new Error('HTTP '+res.status+'：'+(await res.text()).slice(0,180));const json=await res.json();const models=Array.isArray(json.data)?json.data.map(x=>x.id).filter(Boolean):Array.isArray(json.models)?json.models.map(x=>typeof x==='string'?x:x.id).filter(Boolean):[];if(!models.length)throw new Error('接口没有返回可识别的模型列表');models.sort((a,b)=>a.localeCompare(b));const select=$('#c-model-select');select.innerHTML='<option value="">请选择一个模型（共 '+models.length+' 个）</option>'+models.map(id=>'<option value="'+esc(id)+'">'+esc(id)+'</option>').join('');select.onchange=()=>{if(select.value){$('#c-model').value=select.value;S.cfg.model=select.value;save();out.textContent='已选择模型：'+select.value}};const current=$('#c-model').value;if(models.includes(current))select.value=current;else if(models.length===1){select.value=models[0];$('#c-model').value=models[0];S.cfg.model=models[0];save()}out.textContent='已拉取 '+models.length+' 个模型，请点击下方列表选择。';}catch(err){out.textContent='拉取失败：'+err.message+'。请检查接口是否支持 GET /models、API Key 和浏览器跨域（CORS）。'}finally{pullBtn.disabled=false;pullBtn.textContent='拉取模型'}};
+  const pullBtn=$('#pull-models');if(pullBtn)pullBtn.onclick=async()=>{const base=$('#c-base').value.trim().replace(/\/+$/,'');const key=$('#c-key').value.trim();const out=$('#models-result');if(vertexIsRef(key)){out.textContent='Vertex AI 请直接填写模型名，再测试连接。';return}if(!base)return toast('请先填写接口地址');if(!key)return toast('请先填写 API Key');pullBtn.disabled=true;pullBtn.textContent='拉取中…';out.textContent='正在获取模型列表…';try{const res=await fetch(base+'/models',{headers:{Authorization:'Bearer '+key}});if(!res.ok)throw new Error('HTTP '+res.status+'：'+(await res.text()).slice(0,180));const json=await res.json();const models=Array.isArray(json.data)?json.data.map(x=>x.id).filter(Boolean):Array.isArray(json.models)?json.models.map(x=>typeof x==='string'?x:x.id).filter(Boolean):[];if(!models.length)throw new Error('接口没有返回可识别的模型列表');models.sort((a,b)=>a.localeCompare(b));const select=$('#c-model-select');select.innerHTML='<option value="">请选择一个模型（共 '+models.length+' 个）</option>'+models.map(id=>'<option value="'+esc(id)+'">'+esc(id)+'</option>').join('');select.onchange=()=>{if(select.value){$('#c-model').value=select.value;S.cfg.model=select.value;save();out.textContent='已选择模型：'+select.value}};const current=$('#c-model').value;if(models.includes(current))select.value=current;else if(models.length===1){select.value=models[0];$('#c-model').value=models[0];S.cfg.model=models[0];save()}out.textContent='已拉取 '+models.length+' 个模型，请点击下方列表选择。';}catch(err){out.textContent='拉取失败：'+err.message+'。请检查接口是否支持 GET /models、API Key 和浏览器跨域（CORS）。'}finally{pullBtn.disabled=false;pullBtn.textContent='拉取模型'}};
   const presetSelect=$('#api-preset-select');if(presetSelect){const renderPresets=()=>{presetSelect.innerHTML='<option value="">选择已保存预设</option>'+S.apiPresets.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')};renderPresets();$('#api-preset-save').onclick=()=>{const name=$('#api-preset-name').value.trim();if(!name)return toast('先给预设起个名字');const data={base:$('#c-base').value.trim(),key:$('#c-key').value,model:$('#c-model').value.trim(),temp:Number($('#c-temp').value||.8),hist:Number($('#c-hist').value||30),stream:$('#c-stream').checked};const old=S.apiPresets.find(x=>x.name===name);if(old)Object.assign(old,data);else S.apiPresets.push(Object.assign({id:uid(),name},data));save();renderPresets();toast('API 预设已保存')};$('#api-preset-load').onclick=()=>{const x=S.apiPresets.find(x=>x.id===presetSelect.value);if(!x)return toast('请先选择一个预设');['base','key','model','temp','hist','stream'].forEach(k=>{if(k==='stream')$('#c-stream').checked=!!x[k];else $('#c-'+k).value=x[k]??'';S.cfg[k]=x[k]});save();toast('已载入 API 预设')};$('#api-preset-delete').onclick=()=>{const x=S.apiPresets.find(x=>x.id===presetSelect.value);if(!x)return toast('请先选择要删除的预设');if(confirm('删除 API 预设「'+x.name+'」？')){S.apiPresets=S.apiPresets.filter(y=>y.id!==x.id);save();renderPresets();toast('预设已删除')}}}
   $$('#c-theme button').forEach(b=>{b.classList.toggle('on',b.dataset.v===S.theme);b.onclick=()=>{S.theme=b.dataset.v;save();applyTheme();rSettings()}});
   {const dti=$('#dtc-input');if(dti){const cur0=(S.desktop&&S.desktop.textColor)||'',smp=document.querySelector('#v-home .app[data-go]'),rgb=c=>{const m=String(c).match(/\d+/g);return m?'#'+m.slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join(''):'#111111'};
@@ -9704,6 +9783,7 @@ function secApiInit(){
  const g=id=>$('#'+id);if(!g('pull-sec-models'))return;
  const eb=()=>(g('c-secondary-base').value.trim()||g('c-base').value.trim()).replace(/\/+$/,''),ek=()=>g('c-secondary-key').value.trim()||g('c-key').value.trim();
  g('pull-sec-models').onclick=async()=>{const b=g('pull-sec-models'),out=g('sec-models-result'),base=eb(),key=ek();
+  if(vertexIsRef(key)){out.textContent='Vertex AI 请直接填写副 API 模型名。';return}
   if(!base)return toast('请先填写接口地址（副 API 或主 API）');if(!key)return toast('请先填写 API Key（副 API 或主 API）');
   b.disabled=true;b.textContent='拉取中…';out.textContent='正在获取模型列表…';
   try{const r=await fetch(base+'/models',{headers:{Authorization:'Bearer '+key}});if(!r.ok)throw new Error('HTTP '+r.status);
@@ -13347,7 +13427,7 @@ function keepScroll(fn){const sc=$('#yt-sc'),y=sc?sc.scrollTop:0;fn();const n=$(
 /* ---------- AI 生成内容 ---------- */
 const KD={feed:['v','影片推荐（各种领域：生活、科技、美食、故事、旅行、科普…）'],music:['v','音乐类影片（MV、现场演出、歌单、纯音乐）'],shorts:['s','短影片 Shorts（搞笑、治愈、动物、日常、小知识）'],live:['l','正在直播的直播间（v 填观看人数，如 7528；dur 留空字串）']};
 async function gen(kind,q,n){
- const cfg={base:(S.cfg.secondaryBase||'').trim()||S.cfg.base,key:(S.cfg.secondaryKey||'').trim()||S.cfg.key,model:(S.cfg.secondaryModel||'').trim()||S.cfg.model,temp:.9,stream:false};if(!cfg.key||!cfg.base){toast('先在设定里填好 API（副 API 或主 API）');return null}
+ const cfg={base:(S.cfg.secondaryBase||'').trim()||S.cfg.base,key:(S.cfg.secondaryKey||'').trim()||S.cfg.key,model:(S.cfg.secondaryModel||'').trim()||S.cfg.model,temp:.9,stream:false};if(!cfg.key||(!cfg.base&&!vertexIsRef(cfg.key))){toast('先在设定里填好 API（副 API 或主 API）');return null}
  const k=KD[kind]||KD.feed,msgs=[{role:'system',content:'你在模擬 YouTube 的推薦內容。只輸出一個 JSON 數組，不要解釋，不要代碼塊。每項字段：t 简体中文标题；ch 頻道名（不帶 @）；v 觀看數（如 16萬、3.2萬、1,204）；ago（如 4 天前、1 個月前）；dur（如 11:48，短影片如 0:27）；cap 一句简体中文描述；hue 0-360 的整數；cm 為 6 到 8 條留言的數組（熱門排前），必須緊扣該影片的標題與內容，像真實的 YouTube 評論區：語氣和長度各不相同（玩梗吐槽、真情實感的共鳴、分享自己的經歷、提問、補充冷知識、搶沙發、一句話短評、幾十字的長評），用戶名風格各異（如 tuoma四、王位-v7j、Kiki_0319、阿宅日常，有的帶數字或英文後綴），偶爾用 emoji 或網路用語，可繁簡混用；lk 點贊數呈長尾分佈（個別上萬，多數幾十到幾百，也有個位數）；ago 各不相同（幾小時前到 2 年前）；其中 2 到 3 條帶 rp（1 到 3 條回覆，要真的接話、有來有往，可以 @ 對方）。每條 {n,t,lk,ago,rp}。标题要有真实平台的味道，风格多样；不要使用真實存在的知名人物姓名或品牌名稱。评论和回复按条处理。'+generatedTranslationRule('简体中文','t')},{role:'user',content:'生成 '+(n||6)+' 條'+k[1]+(q?'，主題／關鍵詞：'+q:'')+'。已有標題（不要重複）：'+yd()[kind==='music'?'music':kind==='live'?'live':kind==='shorts'?'shorts':'feed'].slice(0,12).map(x=>x.t).join('｜')}];
  let txt;try{txt=await ask(msgs,null,{},cfg)}catch(e){toast('生成失败：'+(e.message||e));return null}
  const m=String(txt).match(/\[[\s\S]*\]/);if(!m){toast('生成失败：格式不对，再试一次');return null}
