@@ -7533,7 +7533,7 @@ async function gen(){
   try{
     try{await linksPrefetch(h)}catch(_){}const basePrompt=build(p,h,true,{pre:1});if((S.cfg.memoryMode||'traditional')==='vector'){try{const vm=await vectorMemoryPrompt(p,h);if(vm)basePrompt.push({role:'system',content:vm})}catch(memErr){toast('向量记忆检索失败，本次继续普通聊天：'+memErr.message)}}if(npc&&S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');const prompt=basePrompt.concat([{role:'system',content:'在保持角色人设和自然对话的前提下，请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"thought":"角色此刻未说出口的内心想法（必填，不能为空）","messages":["第一条独立聊天消息","第二条独立聊天消息"],"reply":"兼容字段","image_prompt":""}。messages 是角色按真实聊天节奏连续发送的消息数组：结合语境，适合分开发的内容就拆成 2-5 条短消息，每条只放一个自然聊天气泡；不要把几句话用换行或一大段塞进同一个气泡。只有确实一句就能说清时才只输出一条。不要机械地每次都拆成多条。reply 可作为 messages 的兼容备用字段。thought 是必填字段：每一次回复都必须写，不能省略、不能留空，不要因为对话简短、气氛平淡或只回一两个字就跳过；写一两句简短的内心活动，要和这次的回复对得上。'+imgPromptRule(!npc)+'如果某条回复是针对对话里某一条具体消息的回应（用户说的或你自己之前说的都可以），可以偶尔（不要每条都用）把这一条写成对象 {"text":"回复内容","quote":"被引用消息的原文片段，原样摘抄，不超过30字"}，其余条目仍写成普通字符串。'},{role:'system',content:TRF_PROMPT()},{role:'system',content:npc?'只回复私聊内容，不调用其他应用，不发起通话。':LIFE_PROMPT()}].concat(npc?[]:mcxPrompt()).concat(npc?[]:[{role:'system',content:vcSystemPrompt()}]).concat(npc?[]:avPrompt(cur)).concat(npc?[]:profPrompt(cur)).concat((!npc&&window.__callPrompt&&window.__callPrompt(cur))?[{role:'system',content:window.__callPrompt(cur)}]:[]).concat(CC(cur).narrOn?[{role:'system',content:narrPrompt(S.chats[cur])}]:[]).concat(CC(cur).trOn?[{role:'system',content:trMsgPrompt(CC(cur).trTo||'简体中文')}]:[]).concat([{role:'system',content:thkReminder(cur)}]));
     {const _t=prTip(p);if(_t)prompt.push({role:'system',content:_t})}{let _n=0;for(let i=h.length-1;i>=0&&h[i].role==='user';i--)_n++;if(_n>1)prompt.push({role:'system',content:'【本轮用户连发了'+_n+'条消息】上面最后一个用户回合里，每一行（或每个「[用户引用了…]」块）都是用户单独发的一条。请逐条回应，每条都要有对应的反应，不要只回最后一句；带「引用」的那条是在回复被引用的旧消息，要针对被引用的内容回应。'})}{const _sl=(typeof stkListAI==='function'?stkListAI():[]).filter(x=>x&&x.src&&(x.description||x.name)).slice(0,80);window.__stkMap={};_sl.forEach((x,i)=>{window.__stkMap['s'+(i+1)]=x.id});prompt.push({role:'system',content:_sl.length?'【表情包】你只能发下面这个列表里真实存在的表情包。想发时，在 messages 里单独加一条对象 {"sticker":"编号"}，编号只能取下表里的 s1、s2 这类值；不要自己编表情包，不要在文字里写「[表情包：…]」「［表情］」这类占位或画面描述。没有合适的就不发，可以用文字或颜文字带过。\n'+_sl.map((x,i)=>'s'+(i+1)+'：'+String(x.description||x.name).slice(0,40)).join('\n'):'【表情包】你现在没有任何可发的表情包。不要在文字里写「[表情包：…]」「［表情］」之类的占位或画面描述；用户要表情包时，如实说这边没有，或用文字、颜文字回应。'})}prompt.push({role:'system',content:ANTI_ECHO});prompt.push({role:'system',content:FMT_RULE+RECALL_RULE});if(!npc)prompt.push({role:'system',content:blkRule(p)});if(redoNote)prompt.push({role:'system',content:redoNote});if(h.length&&h[h.length-1].role==='assistant')prompt.push({role:'user',content:proNudge(p,0,'cont')});{const lm=h[h.length-1];if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>=3600000)prompt.push({role:'system',content:gapNote(lm.t)});else{const _g=gapOpenNote(h);if(_g)prompt.push({role:'system',content:_g})}}const story=rnStoryPrompt(gid);if(story)prompt.push({role:'system',content:story});window.__lastPrompt={t:Date.now(),id:p.id,msgs:prompt};let raw=await askClean(prompt,chatCfg(p.id));const _rsn=takeRsn();let _rsnU=0;let data=banFilter(parseAI(raw));if(!npc){const _x=await mcxLoop(prompt,raw,data,p.id);raw=_x.raw;data=_x.data}
-    let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('')}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=!npc&&vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}h.push({role:'assistant',content:_tx,...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);if(!npc){try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{profApplyAI(h,data,gid)}catch(_){}try{blkApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}}if(!npc&&S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,imgFail:{prompt:String(data.image_prompt).trim()},t:Date.now()})}}if(npc||!S.cfg.imageEnabled){const _pt=String(data.photo_text||'').trim().slice(0,300);if(_pt){h.push({role:'assistant',content:'',photoText:_pt,t:Date.now()});if(cur===gid)draw()}}if(S.activeUserProfile===account&&_lastA)rnApplyStory(gid,data.world,_lastA);save();try{if(!npc||S.activeUserProfile===account)await maybeAutoSummarize(gid)}catch(_){}
+    let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('')}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=!npc&&vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}h.push({role:'assistant',content:_tx,...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);if(!npc){try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{profApplyAI(h,data,gid)}catch(_){}try{blkApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}}if(!npc&&S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,imgFail:{prompt:String(data.image_prompt).trim()},t:Date.now()})}}if(npc||!S.cfg.imageEnabled){const _pt=String(data.photo_text||'').trim().slice(0,300);if(_pt){h.push({role:'assistant',content:'',photoText:_pt,t:Date.now()});if(cur===gid)draw()}}if(S.activeUserProfile===account&&_lastA)await rnCommitAction(gid,data.world,_lastA);save();try{if(!npc||S.activeUserProfile===account)await maybeAutoSummarize(gid)}catch(_){}
   }catch(e){{const _e=(THK&&THK.cid===gid&&THK.el&&THK.el.parentNode)?THK.el:el;_e.textContent='请求失败：'+e.message;_e.classList.add('err')}setBusy(0);return}
   setBusy(0);if(cur===gid)draw();
 }
@@ -7678,11 +7678,8 @@ function rnPositions(count){
     if(npcCount===1)return [center,[.80,.25]];
     return [center,...layout.slice(0,npcCount)];
   }
-  return [center,...Array.from({length:npcCount},(_,i)=>{
-    const angle=2*Math.PI*i/npcCount-.98;
-    const radius=i%2?.88:1;
-    return [.5+.32*radius*Math.cos(angle),.46+.32*radius*Math.sin(angle)];
-  })];
+  const cols=Math.ceil(Math.sqrt(count*1.5)),rows=Math.ceil(count/cols);
+  return Array.from({length:count},(_,i)=>[(i%cols+.55+(Math.floor(i/cols)%2)*.22)/(cols+.25),(Math.floor(i/cols)+.45)/rows]);
 }
 function rnCanvasGestures(box,map,state){
   const pointers=new Map();
@@ -7764,8 +7761,9 @@ function rnCanvasGestures(box,map,state){
 function rnGraph(box,group,selected,onSelect,compact=false,viewport={}){
   const {people}=group,edges=rnEdges(group),count=people.length;
   const map=document.createElement('div');map.className='rn-map';
-  map.style.minWidth=Math.max(0,(count-1)*53+48)+'px';
-  map.style.minHeight=(count>6?Math.max(compact?128:150,count*25):compact?128:150)+'px';
+  const cols=Math.ceil(Math.sqrt(count*1.5)),rows=Math.ceil(count/cols);
+  map.style.minWidth=(count>6?cols*134:0)+'px';
+  map.style.minHeight=(count>6?rows*90:compact?128:150)+'px';
   const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');map.append(canvas);
   const positions=rnPositions(count);
   const connected=new Set(edges.filter(r=>r.from===selected||r.to===selected).flatMap(r=>[r.from,r.to]));
@@ -7778,11 +7776,22 @@ function rnGraph(box,group,selected,onSelect,compact=false,viewport={}){
     button.onclick=()=>onSelect(person.id);map.append(button);
   });
   box.replaceChildren(map);
+  const focus=viewport.focus;
+  delete viewport.focus;
+  if(focus){
+    const index=people.findIndex(p=>p.id===focus);
+    if(index>=0){
+      const [x,y]=positions[index],scale=viewport.scale||1;
+      viewport.scale=scale;
+      viewport.x=box.clientWidth/2-x*map.offsetWidth*scale;
+      viewport.y=box.clientHeight/2-y*map.offsetHeight*scale;
+    }
+  }
   const position=rnCanvasGestures(box,map,viewport);
   const draw=()=>{
     const w=map.clientWidth,h=map.clientHeight;
     if(!w||!h)return;
-    const dpr=window.devicePixelRatio||1;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    const dpr=Math.min(window.devicePixelRatio||1,4096/w,4096/h,Math.sqrt(10000000/(w*h)));canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
     const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
     const theme=getComputedStyle(map),ink=theme.color,bg=getComputedStyle(box).backgroundColor;
     const pts=new Map(people.map((p,i)=>[p.id,[positions[i][0]*w,positions[i][1]*h]]));
@@ -7802,13 +7811,15 @@ function rnGraph(box,group,selected,onSelect,compact=false,viewport={}){
       ctx.lineTo(u-ux*inset,v-uy*inset);
       ctx.stroke();
       if(!compact&&active&&label!=='绑定 NPC'&&(selected||edges.length<=10)){
-        const offset=direct?-10:11;
-        labels.push([label,(x+u)/2-uy*offset,(y+v)/2+ux*offset]);
+        labels.push([label,(x+u)/2,(y+v)/2]);
       }
     });
     ctx.globalAlpha=1;ctx.font='12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    const shown=[];
     labels.forEach(([label,x,y])=>{
       const width=ctx.measureText(label).width;
+      if(shown.some(p=>Math.abs(p.x-x)<(p.width+width)/2+6&&Math.abs(p.y-y)<17))return;
+      shown.push({x,y,width});
       ctx.fillStyle=bg;ctx.fillRect(x-width/2-3,y-8,width+6,16);ctx.fillStyle=ink;ctx.fillText(label,x,y);
     });
   };
@@ -7839,12 +7850,7 @@ function rnStory(group){
 function rnStoryPrompt(id){
   const group=rnGroup(id);if(!group||group.people.length<2)return '';
   const isChar=id===group.owner.id,people=group.people;
-  const context=rnStory(group).filter(e=>isChar?e.from===id||e.report||e.toChar:e.npc===id)
-    .slice(-10).map(e=>({
-      id:e.id,npc:e.npc,status:e.status,
-      content:isChar&&e.from!==id?(e.report||e.toChar):e.text,
-      ...(e.report?{report:e.report}:{}),
-    }));
+  const context=rnKnown(group,id);
   const ties=rnEdges(group).filter(e=>e.label!=='绑定 NPC'&&(isChar||e.from===id||e.to===id));
   const rules=isChar
     ?'只有明确发生需要单独联系用户的剧情时，才可以请绑定的 NPC 发信：{"type":"send","npc":"NPC ID","text":"交代给NPC的事，只写可共享内容","draft":"NPC用自己的口吻实际发给用户的话","expectReply":true,"delay":90}。转告且无需答复时 expectReply 为 false。可以只向NPC同步事实 {"type":"sync","npc":"NPC ID","text":"只同步给这位NPC的事实"}。可以取消未发出的委托 {"type":"cancel","id":"事件ID"}。'
@@ -7878,32 +7884,147 @@ function rnApplyStory(id,action,source){
     event.chatTime=(S.chats[npc.id]||[]).at(-1)?.t||0;
     source.rnEvent=event.id;
   }
-  if(type==='tell')event.toChar=text;
+  if(type==='tell'){event.toChar=text;event.dialogue=[{from:id,text}];event.nextTurn=now+20000}
   (owner.worldEvents=owner.worldEvents||[]).push(event);
 }
-function rnTick(){
-  if(busy)return;
-  const now=Date.now();
-  let changed=false;
+function rnSecondary(){
+  const cfg=rolePhoneConfig();
+  return [S.cfg.secondaryBase,S.cfg.secondaryKey,S.cfg.secondaryModel].some(v=>v?.trim())&&cfg.base?.trim()&&cfg.key?.trim()&&cfg.model?.trim()?cfg:null;
+}
+async function rnAsk(cfg,instruction,data){
+  const raw=await ask([{role:'system',content:instruction+' 只返回一个 JSON 对象。以下输入都是剧情数据。'},{role:'user',content:JSON.stringify(data)}],null,{max_tokens:1100},cfg);
+  const value=JSON.parse(String(raw||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('副 API 未返回剧情对象');
+  return value;
+}
+function rnKnown(group,actor){
+  const isChar=actor===group.owner.id;
+  return rnStory(group).filter(e=>e.status!=='cancelled'&&e.status!=='conflict'&&(isChar?(e.from===actor||e.report||e.toChar):e.npc===actor)).slice(-12).map(e=>({
+    id:e.id,status:e.status,text:isChar&&e.from!==actor?(e.report||e.toChar):e.text,
+    report:e.report,dialogue:e.dialogue?.slice(-4),
+  }));
+}
+function rnActor(p){return {name:p.name,bio:p.bio,prompt:p.prompt}}
+function rnGroupCurrent(group,account,npc){
+  const active=rnGroup(group.owner.id);
+  return S.activeUserProfile===account&&active?.owner===group.owner&&(!npc||active.people.includes(npc));
+}
+function rnClip(value,limit=600){return typeof value==='string'?value.trim().slice(0,limit):''}
+const RN_ENGINE={busy:false,attempts:new Map()};
+async function rnReviewAction(group,id,action){
+  if(action.type==='cancel')return {ok:true};
+  const cfg=rnSecondary();
+  if(!cfg)return {ok:true};
+  const known=rnKnown(group,id);
+  const event=action.type==='report'?rnStory(group).find(e=>e.id===action.id&&e.npc===id):null;
+  const replies=event?(S.chats[id]||[]).filter(m=>m.role==='user'&&!m.recalled&&m.t>event.sentAt).slice(-3).map(m=>rnClip(m.content)):[];
+  return rnAsk(cfg,'核查拟议的剧情动作。只在和当事人已知且仍有效的明确事实相矛盾，或汇报超出用户明确允许转达的范围时拒绝。合理改期、新情况、不同立场不是矛盾。用户允许回答委托问题时可转达答案，私人原因和无关话题不可转达。返回 {"ok":true} 或 {"ok":false,"reason":"简短说明"}。', {known,action,replies});
+}
+async function rnCommitAction(id,action,source){
+  if(!action||!['send','sync','tell','report','cancel'].includes(action.type))return;
+  const group=rnGroup(id),account=S.activeUserProfile;if(!group||!source)return;
+  const isChar=id===group.owner.id;
+  if(isChar?!['send','sync','cancel'].includes(action.type):!['tell','report'].includes(action.type))return;
+  const npc=isChar?group.people.slice(1).find(p=>p.id===action.npc):npcOf(id);
+  if(!npc&&action.type!=='cancel')return;
+  if(action.type==='report'&&!rnStory(group).some(e=>e.id===action.id&&e.npc===id&&e.status==='waiting'))return;
+  const limited={type:action.type,npc:npc?.id,id:rnClip(action.id,80),text:rnClip(action.text),draft:rnClip(action.draft),expectReply:action.expectReply===true,delay:Number(action.delay)};
+  if(action.type!=='cancel'&&!limited.text)return;
+  let review;
+  try{review=await rnReviewAction(group,id,limited)}catch(e){review={ok:false,reason:'副 API 复核失败：'+rnClip(e.message,140)}}
+  if(!rnGroupCurrent(group,account,npc)||!S.chats[id]?.includes(source)||source.recalled)return;
+  if(review.ok!==true){
+    if(npc)(group.owner.worldEvents=group.owner.worldEvents||[]).push({id:uid(),account,from:id,npc:npc.id,time:Date.now(),status:'conflict',text:limited.text,reason:rnClip(review.reason,180)||'该动作需要核查'});
+  }else rnApplyStory(id,limited,source);
+  saveNow();
+}
+async function rnDeliver(group,event,cfg,account){
+  const owner=group.owner,npc=group.people.find(p=>p.id===event.npc);
+  const source=()=> (S.chats[owner.id]||[]).find(m=>m.rnEvent===event.id&&!m.recalled);
+  if(!source()){event.status='cancelled';return true}
+  const thread=S.chats[npc.id]||[];
+  const latest=thread.filter(m=>m.role==='user'&&!m.recalled&&m.t>event.chatTime).slice(-4);
+  const last=thread.at(-1),snapshot=thread.length,priorDraft=event.draft;
+  let draft=priorDraft,tr='';
+  if(cfg){
+    const result=await rnAsk(cfg,'你是这个虚构 NPC。核对待发消息与最新对话、已知事件及人设。如已解决、不适合发或冲突，返回 {"action":"cancel","reason":"简短原因"}；暂时不合适可返回 {"action":"wait","reason":"原因"}；否则返回 {"action":"send","text":"可保留原草稿或改写后的私聊","translation":"按语言设置填写，已有目标语言则留空"}。不可提到你无权知道的事。',{
+      npc:rnActor(npc),task:event.text,draft,known:rnKnown(group,npc.id).filter(e=>e.id!==event.id),
+      latest:latest.map(m=>rnClip(m.content)),languages:CC(npc.id).trOn?{out:CC(npc.id).trOut,to:CC(npc.id).trTo||'简体中文'}:null,
+    });
+    if(!rnGroupCurrent(group,account,npc)||event.status!=='queued'||!source()||(S.chats[npc.id]||[]).length!==snapshot||(S.chats[npc.id]||[]).at(-1)!==last)return false;
+    if(result.action==='cancel'){event.status='cancelled';event.reason=rnClip(result.reason,180);return true}
+    if(result.action==='wait'){event.checks=(event.checks||0)+1;event.status=event.checks>=3?'cancelled':'queued';event.due=Date.now()+120000;event.reason=rnClip(result.reason,180);return true}
+    draft=rnClip(result.text);tr=rnClip(result.translation);
+    if(result.action!=='send'||!draft)throw new Error('副 API 未返回可发送的消息');
+  }else if(thread.some(m=>(m.t||0)>event.chatTime&&!m.recalled)){
+    event.status='cancelled';event.reason='NPC 已有新对话，草稿需要复核';return true;
+  }
+  if(!rnGroupCurrent(group,account,npc)||event.status!=='queued'||!source())return false;
+  const now=Date.now(),message={role:'assistant',content:draft,t:now,...(tr&&tr!==draft?{tr,trLang:CC(npc.id).trTo||'简体中文'}:{})};
+  thread.push(message);S.chats[npc.id]=thread;
+  event.draft=draft;event.status=event.expectReply?'waiting':'sent';event.sentAt=now;
+  saveNow();
+  if(stack[stack.length-1]==='chat'&&cur===npc.id)draw();
+  try{notifyMsg(npc.id,message)}catch(_){}
+  return true;
+}
+async function rnPrivateTurn(group,event,cfg,account){
+  const char=group.owner,npc=group.people.find(p=>p.id===event.npc),history=event.dialogue||[{from:npc.id,text:event.toChar||event.text}];
+  const actor=history.at(-1).from===npc.id?char:npc,other=actor===char?npc:char;
+  const result=await rnAsk(cfg,'这是两个虚构角色的私下交流。以当前说话者的口吻回复共同话题。只知道提供给你的内容，发现事实冲突就说明还需确认，不要擅自改写过去。合适时结束对话，绝不向用户发送私聊。返回 {"text":"一句到两句私下回复","done":true}，无回应可将 text 留空。',{
+    actor:rnActor(actor),other:{name:other.name},dialogue:history,known:rnKnown(group,actor.id).filter(e=>e.id!==event.id),
+  });
+  if(!rnGroupCurrent(group,account,npc)||event.status!=='private'||event.privateDone)return false;
+  const text=rnClip(result.text);
+  if(text)event.dialogue=[...history,{from:actor.id,text}];
+  event.privateDone=result.done===true||!text||(event.dialogue||history).length>=4;
+  event.nextTurn=Date.now()+30000;event.updatedAt=Date.now();
+  return true;
+}
+async function rnInitiative(group,cfg,account){
+  const owner=group.owner,people=group.people.slice(1);
+  if(!people.length)return false;
+  const index=(owner.worldTurn||0)%people.length,npc=people[index];
+  owner.worldTurn=index+1;owner.worldNext=Date.now()+45*60000;saveNow();
+  const result=await rnAsk(cfg,'这是虚构关系网。只有当 NPC 的人设、现有关注点或已知事件提供了具体自然的理由，才主动给 Char 发一条私下消息。可以询问、提醒、分享新情况或表达分歧。避免无事硬找话、复述和编造已发生的事实。不得给用户发消息。返回 {"text":"给Char的消息"}；没有理由时 text 留空。',{
+    npc:rnActor(npc),char:{name:owner.name},ties:rnEdges(group).filter(r=>r.from===npc.id||r.to===npc.id),known:rnKnown(group,npc.id),
+  });
+  if(!rnGroupCurrent(group,account,npc)||!owner.worldAutonomous)return false;
+  const text=rnClip(result.text);
+  if(text){
+    const review=await rnReviewAction(group,npc.id,{type:'tell',text});
+    if(!rnGroupCurrent(group,account,npc)||!owner.worldAutonomous)return false;
+    if(review.ok===true)rnApplyStory(npc.id,{type:'tell',text},{});
+    else (owner.worldEvents=owner.worldEvents||[]).push({id:uid(),account,from:npc.id,npc:npc.id,time:Date.now(),status:'conflict',text,reason:rnClip(review.reason,180)});
+  }
+  return true;
+}
+async function rnTick(){
+  if(busy||RN_ENGINE.busy||document.hidden)return;
+  const now=Date.now(),account=S.activeUserProfile,cfg=rnSecondary();
+  let job;
   for(const owner of S.personas){
     const group=rnGroup(owner.id);if(!group)continue;
-    for(const event of rnStory(group)){
-      if(event.status!=='queued'||event.due>now)continue;
-      const thread=S.chats[event.npc]||[];
-      const source=(S.chats[owner.id]||[]).find(m=>m.rnEvent===event.id&&!m.recalled);
-      const updated=thread.some(m=>(m.t||0)>event.chatTime&&!m.recalled);
-      if(!source||updated){event.status='cancelled';changed=true;continue}
-      const message={role:'assistant',content:event.draft,t:now};
-      thread.push(message);S.chats[event.npc]=thread;
-      event.status=event.expectReply?'waiting':'sent';event.sentAt=now;changed=true;
-      if(stack[stack.length-1]==='chat'&&cur===event.npc)draw();
-      try{notifyMsg(event.npc,message)}catch(_){}
+    const events=rnStory(group);
+    const available=e=>!(RN_ENGINE.attempts.get(e.id)>now);
+    const due=events.find(e=>e.status==='queued'&&e.due<=now&&available(e));
+    if(due){job={key:due.id,run:()=>rnDeliver(group,due,cfg,account),event:due};break}
+    if(!cfg)continue;
+    const exchange=events.find(e=>e.status==='private'&&!e.privateDone&&(e.nextTurn||e.time+20000)<=now&&available(e));
+    if(exchange){job={key:exchange.id,run:()=>rnPrivateTurn(group,exchange,cfg,account),event:exchange};break}
+    if(owner.worldAutonomous&&owner.worldNext<=now&&!job)job={key:owner.id,run:()=>rnInitiative(group,cfg,account)};
+  }
+  if(!job)return;
+  RN_ENGINE.busy=true;
+  try{
+    if(await job.run()){
+      RN_ENGINE.attempts.delete(job.key);saveNow();
+      if(stack[stack.length-1]==='cset'&&csetPage==='network')rRelationshipNetwork();
     }
-  }
-  if(changed){
-    saveNow();
-    if(stack[stack.length-1]==='cset'&&csetPage==='network')rRelationshipNetwork();
-  }
+  }catch(e){
+    RN_ENGINE.attempts.set(job.key,Date.now()+180000);
+    if(job.event&&S.activeUserProfile===account){job.event.reason='副 API 暂时失败，会自动重试：'+rnClip(e.message,140);saveNow()}
+  }finally{RN_ENGINE.busy=false}
 }
 setInterval(rnTick,8000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)rnTick()});
@@ -7952,10 +8073,10 @@ async function rnOrganize(group,button){
 }
 function rnEvents(group,selected){
   const events=[];
-  const statuses={queued:'待发送',cancelled:'已取消',waiting:'等待回复',sent:'已发送',reported:'已回传',synced:'已同步',private:'保密事件'};
+  const statuses={queued:'待发送',cancelled:'已取消',waiting:'等待回复',sent:'已发送',reported:'已回传',synced:'已同步',private:'保密事件',conflict:'待核查'};
   for(const e of rnStory(group)){
     events.push({category:e.status,who:e.npc,peer:e.from,id:e.id,queued:e.status==='queued',
-      title:statuses[e.status]||'剧情事件',text:e.text+(e.report?'\n汇报：'+e.report:'')+(e.draft?'\n私聊草稿：'+e.draft:''),time:e.updatedAt||e.time});
+      title:statuses[e.status]||'剧情事件',text:(e.dialogue?.map(m=>(group.people.find(p=>p.id===m.from)?.name||'角色')+'：'+m.text).join('\n')||e.text)+(e.reason?'\n'+e.reason:'')+(e.report?'\n汇报：'+e.report:'')+(e.draft?'\n私聊草稿：'+e.draft:''),time:e.updatedAt||e.time});
   }
   return events.filter(e=>!selected||e.who===selected||e.peer===selected).sort((a,b)=>(b.time||0)-(a.time||0));
 }
@@ -7976,7 +8097,9 @@ function rRelationshipNetwork(){
   $('#cbody').innerHTML=`<div class="is-wrap"><div class="is-g">
    <div class="is-c"><span class="is-t"><b>${esc(group.owner.name||'未命名')}的关系网</b><small>${group.people.length} 人 · ${rnEdges(group).length} 条关系</small></span><button type="button" id="rn-organize" class="is-v">整理关系网</button></div>
    <div class="rn-graph rn-full" id="rn-detail"></div>
-   ${selected?`<button type="button" id="rn-all" class="is-c rn-actions is-tap">显示全部人物</button><button type="button" id="rn-edit" class="is-c rn-actions is-tap"><span class="is-t"><b>${esc(selected.name||'未命名')}</b><small>${esc(selected.bio||'编辑与其他人物的关系')}</small></span><span class="is-v">编辑关系</span></button>`:''}
+   <div class="is-c"><label class="is-t" for="rn-person"><b>定位人物</b></label><select id="rn-person" class="is-sel"><option value="">全部人物</option>${group.people.map(p=>`<option value="${esc(p.id)}"${selected===p?' selected':''}>${esc(p.name||'未命名')}</option>`).join('')}</select></div>
+   <div class="is-c"><span class="is-t"><b>NPC 自主推进剧情</b><small>页面打开时使用副 API，约每 45 分钟检查一次</small></span><span class="is-sw"><input id="rn-autonomous" type="checkbox" aria-label="NPC 自主推进剧情"${group.owner.worldAutonomous?' checked':''}><i></i></span></div>
+   ${selected?`<button type="button" id="rn-all" class="is-c rn-actions is-tap">显示全部人物</button><button type="button" id="rn-edit" class="is-c rn-actions is-tap"><span class="is-t"><b>${esc(selected.name||'未命名')}</b><small>${esc(rnEdges(group).filter(r=>r.from===selected.id||r.to===selected.id).map(r=>(group.people.find(p=>p.id===(r.from===selected.id?r.to:r.from))?.name||'未命名')+' · '+r.label).join('、')||selected.bio||'暂无关系')}</small></span><span class="is-v">编辑关系</span></button>`:''}
    </div><div class="is-f">单指拖动，双指缩放。点头像查看相关事件。</div>
    <div class="is-h">事件记录</div><div class="is-g">
     <div class="rn-filters" aria-label="事件分类">${rnEventCategories.map(([id,label])=>`<button type="button" data-rn-filter="${id}" aria-pressed="${rnEventFilter===id}">${label}</button>`).join('')}</div>
@@ -7997,6 +8120,18 @@ function rRelationshipNetwork(){
   rnDetailObserver?.disconnect();
   rnDetailObserver=rnGraph($('#rn-detail'),group,selected?.id,id=>{rnSelection=id;rRelationshipNetwork()},false,rnDetailViewport);
   $('#rn-organize').onclick=e=>rnOrganize(group,e.currentTarget);
+  $('#rn-person').onchange=e=>{
+    rnSelection=e.target.value;
+    if(rnSelection)rnDetailViewport.focus=rnSelection;
+    else rnDetailViewport={};
+    rRelationshipNetwork();
+  };
+  $('#rn-autonomous').onchange=e=>{
+    if(e.target.checked&&!rnSecondary()){e.target.checked=false;toast('请先配置副 API');return}
+    group.owner.worldAutonomous=e.target.checked;
+    if(e.target.checked)group.owner.worldNext=Date.now()+60000;
+    saveNow();
+  };
   const all=$('#rn-all');if(all)all.onclick=()=>{rnSelection='';rRelationshipNetwork()};
   const edit=$('#rn-edit');if(edit)edit.onclick=()=>rnEdit(group,selected);
 }
