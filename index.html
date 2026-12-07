@@ -1370,8 +1370,8 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .ctc-cardt{flex:1;min-width:0}
 .ctc-cardt b{display:block;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ctc-cardt small{display:block;font-size:16px;color:var(--sub);margin-top:1px}
-.ctc-user-picker{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px}
-.ctc-user-picker select{width:auto;max-width:65%;padding:7px 9px}
+.ctc-card-chev{color:var(--sub);opacity:.65;flex:none;display:grid;place-items:center}
+.ctc-card-chev svg{width:16px;height:16px}
 .ctc-sh{margin:0 13px 0 18px;padding:22px 0 8px;font-size:15px;color:var(--sub);border-bottom:1px solid var(--line)}
 .ctc-acts{position:absolute;right:0;top:0;bottom:0;display:flex}
 .ctc-acts button{width:72px;height:100%;padding:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:600;line-height:1;background:#9a9aa1}
@@ -8836,30 +8836,31 @@ function ctcSwitchUser(id){
  S.me={name:user.name||'',handle:user.handle||'',bio:user.bio||'',avatar:user.avatar||''};
  saveNow();rPersonas();toast('已切换到 '+(user.name||'未命名用户'));
 }
+function ctcPickUser(){
+ iosSheet({title:'切换用户',items:S.userProfiles.map(user=>({
+  label:user.name||'未命名用户',av:av(user),on:user.id===S.activeUserProfile,run:()=>ctcSwitchUser(user.id)
+ }))});
+}
 function ctcSections(items){const gs=S.ctcGroups||[],secs=[];
  gs.forEach(g=>{const l=items.filter(i=>i.o.group===g);if(l.length)secs.push({label:g,idx:[...g][0],items:l})});
  const m={};items.filter(i=>!i.o.group||!gs.includes(i.o.group)).forEach(i=>{const k=ctcInit(i.name);(m[k]=m[k]||[]).push(i)});
  Object.keys(m).sort((a,b)=>a==='#'?1:b==='#'?-1:a<b?-1:1).forEach(k=>{m[k].sort((a,b)=>ctcCol.compare(a.name,b.name));secs.push({label:k,idx:k,items:m[k]})});
  return secs}
-function ctcRow(k,id,o,name,tag,acts,card){return`<div class="ctc-row" data-k="${k}" data-id="${esc(id)}"><div class="ctc-acts">${acts}</div><div class="ctc-main"><div class="ctc-av">${av(o)}</div>${card?`<div class="ctc-cardt"><b>${esc(name)}</b><small>我的名片</small></div>`:`<span class="ctc-nm">${esc(name)}</span>${tag?`<span class="ctc-tag">${esc(tag)}</span>`:''}`}</div></div>`}
+function ctcRow(k,id,o,name,tag,acts,card){return`<div class="ctc-row" data-k="${k}" data-id="${esc(id)}"><div class="ctc-acts">${acts}</div><div class="ctc-main"${card?' role="button" tabindex="0" aria-label="我的名片，切换用户"':''}><div class="ctc-av">${av(o)}</div>${card?`<div class="ctc-cardt"><b>${esc(name)}</b><small>我的名片</small></div><span class="ctc-card-chev" aria-hidden="true">${rpSvg('chr')}</span>`:`<span class="ctc-nm">${esc(name)}</span>${tag?`<span class="ctc-tag">${esc(tag)}</span>`:''}`}</div></div>`}
 function ctcClose(){if(CTC.open){CTC.open.style.transform='';CTC.open=null}}
 function ctcList(){
  const box=$('#plist');if(!box)return;ctcClose();
  const q=CTC.q.trim().toLowerCase(),items=ctcItems();
  const act=ctcActive(),uA='<button data-a="edit" class="ctc-bl">编辑</button><button data-a="del" class="ctc-rd">删除</button>',pA='<button data-a="grp">分组</button>'+uA;
- const uRow=(u,t)=>ctcRow('u',u.id,u,u.name||'未命名用户',t,uA);
- let h='',idx=[];
+ let h=`<div class="ctc-me">${ctcRow('u',act.id,act,act.name||'未命名用户','',uA,true)}</div>`,idx=[];
  if(q){
-  const us=[act].filter(u=>u&&((u.name||'').toLowerCase().includes(q)||(u.handle||'').toLowerCase().includes(q))),
-   its=items.filter(i=>i.name.toLowerCase().includes(q)||(i.o.handle||'').toLowerCase().includes(q)||(i.o.group||'').toLowerCase().includes(q));
-  h=(us.length+its.length)?`<div class="ctc-sec"><div class="ctc-sh">搜索结果</div>${us.map(u=>uRow(u,u.id===act.id?'本人':'用户')).join('')}${its.map(i=>ctcRow(i.k,i.id,i.o,i.name,i.tag,pA)).join('')}</div>`:'<div class="ctc-empty">没有找到相关联系人</div>';
+  const its=items.filter(i=>i.name.toLowerCase().includes(q)||(i.o.handle||'').toLowerCase().includes(q)||(i.o.group||'').toLowerCase().includes(q));
+  h+=its.length?`<div class="ctc-sec"><div class="ctc-sh">搜索结果</div>${its.map(i=>ctcRow(i.k,i.id,i.o,i.name,i.tag,pA)).join('')}</div>`:'<div class="ctc-empty">没有找到相关联系人</div>';
  }else{
-  h=`<div class="ctc-me">${ctcRow('u',act.id,act,act.name||'未命名用户','',uA,true)}</div><div class="ctc-sec"><div class="ctc-sh ctc-user-picker"><label for="ctc-active-user">用户</label><select id="ctc-active-user">${S.userProfiles.map(u=>`<option value="${esc(u.id)}"${u.id===act.id?' selected':''}>${esc(u.name||'未命名用户')}</option>`).join('')}</select></div></div>`;
   ctcSections(items).forEach((sc,i)=>{h+=`<div class="ctc-sec" id="ctc-s-${i}"><div class="ctc-sh">${esc(sc.label)}</div>${sc.items.map(it=>ctcRow(it.k,it.id,it.o,it.name,it.tag,pA)).join('')}</div>`;idx.push({id:'ctc-s-'+i,label:sc.idx})});
   if(!items.length)h+='<div class="ctc-empty">还没有联系人，点右下角 + 添加</div>';
  }
  box.innerHTML=h;
- const selector=box.querySelector('#ctc-active-user');if(selector)selector.onchange=()=>ctcSwitchUser(selector.value);
  const ix=$('#ctc-index');ix.className='ctc-index'+(idx.length>12?' dense':'');ix.style.display=idx.length>=2?'':'none';
  ix.innerHTML=idx.map((x,i)=>`<b data-t="${x.id}">${esc(x.label)}</b>${i<idx.length-1?'<i></i>':''}`).join('');
  ctcBindRows(box);
@@ -8996,6 +8997,11 @@ function ctcEdit(kind,o,isNew){
 {
  const box=$('#plist');
  box.addEventListener('scroll',ctcClose,{passive:true});
+ box.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.ctc-me .ctc-main')){
+   e.preventDefault();e.target.click();
+  }
+ });
  box.addEventListener('click',e=>{
   const row=e.target.closest('.ctc-row');if(!row)return;
   const k=row.dataset.k,id=row.dataset.id,o=ctcFind(k,id),b=e.target.closest('.ctc-acts button');
@@ -9004,7 +9010,7 @@ function ctcEdit(kind,o,isNew){
   if(CTC.open){ctcClose();return}
   if(!o)return;
   if(k==='n'){if(!P(id))return toast('请先绑定当前用户的联系人');cur=id;go('chat');return}
-  if(k==='u')ctcSwitchUser(id)
+  if(k==='u')ctcPickUser()
  });
  const qi=$('#ctc-q');qi.oninput=()=>{CTC.q=qi.value;ctcList()};
  const ix=$('#ctc-index'),jump=e=>{const el=document.elementFromPoint(e.clientX,e.clientY),b=el&&el.closest&&el.closest('#ctc-index [data-t]');if(!b)return;const t=document.getElementById(b.dataset.t);if(t)box.scrollTop=t.offsetTop-4};
