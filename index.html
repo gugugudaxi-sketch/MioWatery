@@ -3464,11 +3464,30 @@ function ofScrub(t){return String(t||'').split('\n').filter(l=>!OF_META.test(l.t
 const ofS=()=>S.off||(S.off={char:'',tab:'main',fanSub:'gen',by:{}});
 function ofD(){const o=ofS();if(!o.char)return null;const k=(S.activeUserProfile||'u')+'|'+o.char;const d=o.by[k]||(o.by[k]={msgs:[],mem:[],fan:[],fav:[],lastSum:0,auto:true,every:30});d.msgs=d.msgs||[];d.mem=d.mem||[];d.fan=d.fan||[];d.fav=d.fav||[];d.scenes=d.scenes||[];d.sceneNo=d.sceneNo||0;return d}
 function offlineCtx(p){try{const o=S.off,d=o&&o.by&&o.by[(S.activeUserProfile||'u')+'|'+p.id];if(!d)return'';const mem=(d.mem||[]).slice(-5).map(m=>{const t=m.createdAt?new Date(m.createdAt).toLocaleDateString('zh-CN'):'';return(t?'['+t+'] ':'')+String(m.text||'').trim().slice(0,600)}).join('\n---\n').slice(-3000);return mem?'【线下记忆】这是你和用户线下面对面相处时发生的事。线下和线上是同一条时间线，线下发生的一切你都清楚、都记得，线上聊天时也一样：\n'+mem:''}catch(e){return''}}
-function offlineTail(p,h){try{const o=S.off,d=o&&o.by&&o.by[(S.activeUserProfile||'u')+'|'+p.id];if(!d)return'';const cur0=(d.msgs||[]).filter(m=>m&&m.content),pv=(d.scenes||[]).slice(-1)[0],ms=(cur0.length<4&&pv?[...(pv.msgs||[]).filter(m=>m&&m.content),...cur0]:cur0);if(!ms.length&&!(d.mem||[]).length)return'';
- const lastOf=ms.filter(m=>m.t).slice(-1)[0],t0=lastOf?lastOf.t:(((d.mem||[]).slice(-1)[0]||{}).createdAt||0);
+function offlineTail(p,h,npc=false){try{
+ let t0=0,rec='',st='';
+ if(npc){
+  let latest;
+  for(const note of CC(p.id).memoryEntries||[]){
+   if(!note?.offlineEvidence?.length||!String(note.text||'').trim()||!(Number(note.createdAt)>0))continue;
+   if(!latest||Number(note.createdAt)>=Number(latest.createdAt))latest=note;
+  }
+  if(!latest)return '';
+  t0=Number(latest.createdAt);
+  st=String(latest.text).trim().slice(0,700);
+ }else{
+  const d=S.off?.by?.[(S.activeUserProfile||'u')+'|'+p.id];
+  if(!d)return '';
+  const cur0=(d.msgs||[]).filter(m=>m&&m.content),pv=(d.scenes||[]).slice(-1)[0];
+  const ms=cur0.length<4&&pv?[...(pv.msgs||[]).filter(m=>m&&m.content),...cur0]:cur0;
+  const ln=(d.mem||[]).slice(-1)[0];
+  if(!ms.length&&!ln)return '';
+  const lastOf=ms.filter(m=>m.t).slice(-1)[0];
+  t0=lastOf?lastOf.t:(ln?.createdAt||0);
+  rec=ms.slice(-8).map(m=>(m.role==='user'?(S.me.name||'用户'):p.name)+'：'+ofZh(m.content).replace(/\s+/g,' ').slice(0,300)).join('\n');
+  st=ln?String(ln.text||'').trim().slice(0,700):'';
+ }
  const lastOn=[...(h||[])].reverse().find(m=>m&&!m.recalled&&m.t),t1=lastOn?lastOn.t:0;
- const rec=ms.slice(-8).map(m=>(m.role==='user'?(S.me.name||'用户'):p.name)+'：'+ofZh(m.content).replace(/\s+/g,' ').slice(0,300)).join('\n');
- const ln=(d.mem||[]).slice(-1)[0],st=ln?String(ln.text||'').trim().slice(0,700):'';
  let s='\n\n【线下进展（最新）】线下面对面的互动和线上聊天是同一条时间线上的事，不是两个平行世界。'+(t0?'线下最近一次互动在'+tsAI(t0)+'。':'')+(t1?'线上这段对话的最后一条消息在'+tsAI(t1)+'。':'');
  if(t0&&t0>=t1)s+='线下发生得更晚，是更新的进展：上面线上聊天记录里更早的话题可能已经翻篇了，不要被它带着走、顺着它继续延展；以线下的最新状态为准（时间地点、关系变化、称呼、约定、没说完的话），线上自然接着这个状态聊。';
  else s+='线上的消息更新，但线下发生过的事依然真实存在，你记得清清楚楚，不要说不记得，也不要当它没发生过；需要时自然提起或承接。';
@@ -4399,7 +4418,8 @@ function build(p,h,split,opt){
   if(notes.length)sys+='\n\n【最近的纸条】\n'+notes.join('\n---\n').slice(-NOTE_TOTAL);
   if(!npc){const offm=offlineCtx(p);if(offm)sys+='\n\n'+offm}
   /* L4/L5 尾巴：每轮可能变，放缓存断点之后 */
-  let tail=npc?'':((opt&&opt.noTr)?'':String(offlineTail(p,h)||''))+String(msTogetherCtx(p)||'')+String(cpWishCtx(p)||'')+String(npcCtx(p)||'')+String(coreadCtx(p)||'')+String(blkCtx(p)||'');
+  let tail=(opt&&opt.noTr)?'':offlineTail(p,h,npc);
+  if(!npc)tail+=String(msTogetherCtx(p)||'')+String(cpWishCtx(p)||'')+String(npcCtx(p)||'')+String(coreadCtx(p)||'')+String(blkCtx(p)||'');
   const wbB=wb.filter(w=>w.position==='before').map(w=>w.content),wbA=wb.filter(w=>w.position!=='before').map(w=>w.content);
   if(wbB.length||wbA.length)tail+='\n\n【世界书】\n'+[...wbB,...wbA].join('\n\n');
   const rc=dailyRecall(cc);if(rc)tail+='\n\n'+rc;
