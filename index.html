@@ -3617,6 +3617,51 @@ function ofMainView(){
 }
 function ofStop(){if(OF.ctl){OF.stopped=1;OF.ctl.abort()}}
 function ofSend(){if(OF.busy){if(OF.kind==='main'&&OF.ctl)ofStop();else toast('番外正在生成中，请稍等');return}const d=ofD(),ta=$('#of-ta');if(!d)return;const t=(ta&&ta.value||'').trim();if(t){d.msgs.push({role:'user',content:t,t:Date.now()});ta.value='';save()}ofGen('reply')}
+function ofNpcRoster(p){
+ return (S.npcs||[]).filter(n=>n.bind===p.id&&P(n.id)===n);
+}
+function ofNpcTurn(p,d){
+ const allowed=ofNpcRoster(p).filter(n=>(d.npcAllowed||[]).includes(n.id));
+ const last=d.msgs.slice().reverse().find(m=>m.role==='assistant');
+ const recent=d.msgs.at(-1)?.role==='user'?String(d.msgs.at(-1).content||''):'';
+ const chosen=new Set([d.npcInvite,...allowed.filter(n=>n.name&&recent.includes(n.name)).map(n=>n.id),...(last?.npcNext||[]),...(last?.npcActors||[])]);
+ return {allowed,loaded:allowed.filter(n=>chosen.has(n.id)),invite:allowed.find(n=>n.id===d.npcInvite)?.id};
+}
+function ofNpcPrompt(turn){
+ if(!turn.allowed.length)return '';
+ const describe=n=>{
+  const cc=CC(n.id);
+  const memories=[...(cc.traditionalMemories||[]).map(m=>m.text),cc.traditionalMemory,
+    ...(cc.memoryEntries||[]).slice(-4).map(m=>m.text)].filter(Boolean).join('\n').slice(-1600);
+  const history=(S.chats[n.id]||[]).filter(m=>m.content&&!m.recalled&&!m.sysnote).slice(-5)
+    .map(m=>'['+(m.t?tsAI(m.t):'时间未记录')+'] '+(m.role==='user'?(S.me.name||'用户'):n.name)+'：'+String(m.content).slice(0,220)).join('\n');
+  return {id:n.id,name:n.name,bio:n.bio,persona:String(n.prompt||'').slice(0,2400),memories,history};
+ };
+ return '\n\n【线下 NPC】按剧情决定是否出场，可一位也不出场。若明确点名邀请，优先安排该人出场。没有载入资料的人只可提到或安排下轮出场；已经载入的人也只有在实际在场、参与或亲历时才算出场。线上时间戳供角色接续已有约定，不等于本幕剧情时间。每份线上私聊和记忆只属于对应 NPC，不得让 Char 或其他人凭空知道。换场或离场要随场景调整，结束时只给当事人记录亲历和明确获知的事。正文保持原格式。末尾另起一行输出 <npc-scene>{"present":["实际在场且亲历这一段的NPC ID"],"next":["下轮实际可能出场的NPC ID"]}</npc-scene>。数组可以留空。正文里用完整名字明确标识每个 present 的 NPC。\n可出场名单：'+JSON.stringify(turn.allowed.map(n=>({id:n.id,name:n.name,bio:n.bio})))+'\n本轮已经载入：'+JSON.stringify(turn.loaded.map(describe))+(turn.invite?'\n用户手动邀请这位 NPC 下轮出场：'+JSON.stringify(turn.invite):'');
+}
+function ofNpcSplit(raw,turn){
+ const text=String(raw||'');
+ const body=text.split(/<npc-scene(?:>|$)|<npc-scen?e?$/i)[0].trim();
+ const match=text.match(/<npc-scene>\s*([\s\S]*?)\s*<\/npc-scene>/i);
+ if(!match)return {body,present:[],next:[]};
+ try{
+  const data=JSON.parse(match[1]),ids=(list,roster,requireName=false)=>Array.isArray(list)?
+     roster.filter(n=>list.includes(n.id)&&(!requireName||n.name&&body.includes(n.name))).map(n=>n.id):[];
+  return {body,present:ids(data.present,turn.loaded,true),next:ids(data.next,turn.allowed)};
+ }catch(_){return {body,present:[],next:[]}}
+}
+function ofNpcSummaryRows(raw,source,roster){
+ const valid=new Set(roster.map(n=>n.id));
+ if(!Array.isArray(raw))throw new Error('NPC 记忆缺少有效清单');
+ const rows=[];
+ for(const row of raw){
+  if(!row||!valid.has(row.npc)||!Number.isInteger(row.line)||typeof row.text!=='string')continue;
+  const entry=source[row.line-1],text=row.text.trim().slice(0,450);
+  if(!entry?.actors.includes(row.npc)||!text)continue;
+  rows.push({npc:row.npc,key:entry.key,date:entry.date||'日期未记录',t:entry.t,text});
+ }
+ return rows;
+}
 function ofSys(p){
   const online=(S.chats[p.id]||[]).slice(-14).map(m=>(m.t?'['+tsAI(m.t)+'] ':'')+(m.role==='user'?(S.me.name||'用户'):p.name)+'：'+qc(m)).join('\n');
   const dd=ofD();let sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...dd.msgs.slice(-6)],false,{noTr:true,wbIds:dd.wb||undefined})[0].content;
@@ -3632,6 +3677,7 @@ async function ofGen(mode,note,idx){
   const removed=[],sep='\n\n';let base='';
   if(mode==='redo'){if(typeof idx==='number'&&idx>=0&&idx<d.msgs.length){d.msgs.splice(idx).reverse().forEach(m=>removed.push(m))}while(d.msgs.length&&d.msgs[d.msgs.length-1].role==='assistant')removed.push(d.msgs.pop())}
   if(mode==='cont'){const l=d.msgs[d.msgs.length-1];if(l&&l.role==='assistant')base=l.content;else mode='reply'}
+  const turn=ofNpcTurn(p,d),invite=d.npcInvite;
   OF.busy=1;OF.kind='main';OF.stopped=0;OF.ctl=new AbortController();
   ['#of-re','#of-cont'].forEach(q=>{const b=$(q);if(b)b.disabled=true});const sb=$('#of-send');if(sb)sb.textContent='终止';
   const shown=base?d.msgs.slice(0,-1):d.msgs,draw=t=>{const l=$('#of-list');if(!l)return;l.innerHTML=shown.map(ofMsgHtml).join('')+`<div class="of-m ta"><div class="of-n">${ofNameHtml(0,p)}</div><div class="of-b">${t?ofRich(t):'<span style="color:var(--sub)">…</span>'}</div></div>`;l.scrollTop=l.scrollHeight};
@@ -3642,9 +3688,21 @@ async function ofGen(mode,note,idx){
     else if(hist[0].role==='assistant')hist.unshift({role:'user',content:'（线下场景开始）'});
     if(hist[hist.length-1].role==='assistant')hist.push({role:'user',content:mode==='cont'?'（请紧接上文继续往下写，不要重复已有内容，不要总结，不要重新开头。）':'（请继续推进这一幕。）'});
     if(note){const tip='（重回要求：上一版回复已丢弃，请重新写这一轮。上一版的问题与改进方向：'+note+'。请保持人设与剧情连贯，不要提及这条说明。）';hist[hist.length-1].content+='\n\n'+tip}
-    const out=ofScrub(String(await ask([{role:'system',content:ofSys(p)},...hist],t=>{OF.lt=base?base+sep+t:t;draw(OF.lt)},undefined,undefined,OF.ctl.signal)||'').trim());
+    const raw=await ask([{role:'system',content:ofSys(p)+ofNpcPrompt(turn)},...hist],t=>{
+      const visible=ofNpcSplit(t,turn).body;OF.lt=base?base+sep+visible:visible;draw(OF.lt);
+    },undefined,undefined,OF.ctl.signal);
+    if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
+    const valid=new Set(ofNpcRoster(p).map(n=>n.id));
+    const parsed=ofNpcSplit(raw,turn),present=parsed.present.filter(id=>valid.has(id)),next=parsed.next.filter(id=>valid.has(id));
+    const out=ofScrub(parsed.body);
     if(!out)throw new Error('模型没有返回内容');
-    if(base){const l=d.msgs[d.msgs.length-1];l.content=base+sep+out}else d.msgs.push({role:'assistant',content:out,t:Date.now()});
+    const last=d.msgs.at(-1);
+    if(base&&last.npcActors?.length){
+      // Keep separate evidence and timestamps when a continuation changes the cast.
+      d.msgs.push({role:'assistant',content:out,t:Date.now(),npcActors:present,npcNext:next,npcKey:uid()});
+    }else if(base&&!present.length){last.content=base+sep+out;last.npcNext=next}
+    else d.msgs.push({role:'assistant',content:out,t:Date.now(),npcActors:present,npcNext:next,npcKey:uid()});
+    if(d.npcInvite===invite)delete d.npcInvite;
     if(await save()){try{notifyMsg(p.id,{content:ofZh(out)},{view:'offline',profile})}catch(e){console.warn('线下通知失败',e)}}
   }catch(e){removed.reverse().forEach(m=>d.msgs.push(m));save();toast(OF.stopped||(e&&e.name==='AbortError')?'已终止':'线下回复失败：'+e.message)}
   finally{OF.busy=0;OF.ctl=null;OF.stopped=0;OF.draw=null;OF.lt='';ofRender()}
@@ -3671,13 +3729,13 @@ function ofMemoryDate(timestamp){
 }
 function ofMemorySource(messages){
  return messages.map(message=>({
-  message,date:ofMemoryDate(message.t),role:message.role,content:message.content,t:message.t
+  message,date:ofMemoryDate(message.t),role:message.role,content:message.content,t:message.t,actors:(message.npcActors||[]).slice(),key:message.npcKey
  }));
 }
 function ofMemorySourceMatches(source,messages,from){
  return source.every((entry,i)=>{
   const m=messages[from+i];
-  return m===entry.message&&m.content===entry.content&&m.t===entry.t&&m.role===entry.role;
+  return m===entry.message&&m.content===entry.content&&m.t===entry.t&&m.role===entry.role&&JSON.stringify(m.npcActors||[])===JSON.stringify(entry.actors);
  });
 }
 function ofParseMemorySummary(raw,source){
@@ -3692,13 +3750,14 @@ function ofParseMemorySummary(raw,source){
  });
  return valid?text.replace(/\s*【总结完成】$/,''):'';
 }
-async function ofWriteMemorySummary(p,source,previous){
+async function ofWriteMemorySummary(p,source,previous,npcRoster=[]){
  const sec=rolePhoneConfig();sec.temp=.2;
  if(!sec.base||!sec.key||!sec.model)throw new Error('请先在「设置 → 模型与 API」配置模型');
- const transcript=source.map(m=>'['+(m.date||'日期未记录')+'] '+(m.role==='user'?(S.me.name||'我'):p.name)+'：'+ofZh(m.content)).join('\n');
- const instructions='你是线下记忆整理助手。只根据本次线下记录总结，同一幕的剧情可以连续。方括号是每条消息的本地记录日期，和剧情里的时间是两回事；不要使用你生成总结的日期，也不要自行换算昨晚、今天等说法。事实只能使用支持该事件的记录日期。跨日时分开写。无有效日期时写日期未记录。记录中明确提及更早的事，可在事实正文注明，不要把转述当作当天新发生的事。已有记忆仅用于去重，禁止用来推定日期或补写本次不存在的事实。\n'
+ const transcript=source.map((m,i)=>(npcRoster.length?'第'+(i+1)+'条 '+(m.actors.length?'在场 NPC ID '+m.actors.join('、')+' ':''):'')+'['+(m.date||'日期未记录')+'] '+(m.role==='user'?(S.me.name||'我'):p.name)+'：'+ofZh(m.content)).join('\n');
+ let instructions='你是线下记忆整理助手。只根据本次线下记录总结，同一幕的剧情可以连续。方括号是每条消息的本地记录日期，和剧情里的时间是两回事；不要使用你生成总结的日期，也不要自行换算昨晚、今天等说法。事实只能使用支持该事件的记录日期。跨日时分开写。无有效日期时写日期未记录。记录中明确提及更早的事，可在事实正文注明，不要把转述当作当天新发生的事。已有记忆仅用于去重，禁止用来推定日期或补写本次不存在的事实。\n'
   +'按顺序写四段。\n【睁开眼】一句交代最后的场景和状态。\n【事实】1～6 条确定事实，每条独占一行，以“YYYY-MM-DD：”或“日期未记录：”开头，不加序号。\n【答应过】承诺和未解决的事，没有就写无。\n【没说完的】未说完的事，没有就写无。\n'
   +'全文不超过600字。四段写完后，最后单独一行输出【总结完成】。';
+ if(npcRoster.length)instructions+='\n照常输出以主角色为核心的总结，不要把 NPC 的私密所知写给主角色。在【总结完成】之后另起一行输出 <npc-memory>[{"npc":"NPC ID","line":记录条号数字,"text":"这位NPC亲历或明确获知的一条事实，用他自己的视角写"}]</npc-memory>。只写值得记住的新内容。每条必须引用他实际在场的记录条，禁止写他离场后的事、他没有听到的对话、其他人的内心想法。时间由系统从所引用的记录填入，text 不要另写记录日期。没有内容返回空数组。NPC 名单：'+JSON.stringify(npcRoster.map(n=>({id:n.id,name:n.name})));
  const context=previous.map(m=>m.text).filter(Boolean).join('\n').slice(-2200);
  const input=(context?'已有记忆（仅查重）：\n'+context+'\n\n':'')+'本次线下记录：\n'+transcript;
  for(const max_tokens of [1800,3600]){
@@ -3706,16 +3765,25 @@ async function ofWriteMemorySummary(p,source,previous){
   const output=await ask([{role:'system',content:instructions},{role:'user',content:input}],null,{max_tokens},sec,undefined,meta);
   if(meta.finishReason==='content_filter')throw new Error('模型未返回完整总结');
   if(meta.finishReason==='length'||meta.finishReason==='max_tokens')continue;
-  const text=ofParseMemorySummary(output,source);
-  if(text)return text;
+  const serialized=String(output||'').trim();
+  if(!npcRoster.length){
+   const text=ofParseMemorySummary(serialized,source);
+   if(text)return {text,npc:[]};
+   continue;
+  }
+  const split=serialized.match(/^([\s\S]*?【总结完成】)\s*<npc-memory>\s*([\s\S]*?)\s*<\/npc-memory>$/);
+  if(!split)continue;
+  const text=ofParseMemorySummary(split[1],source);
+  if(text)try{return {text,npc:ofNpcSummaryRows(JSON.parse(split[2]),source,npcRoster)}}catch(_){}
  }
  throw new Error('模型回复不完整，或事实日期与原记录不符。原记忆和总结进度已保留');
 }
 async function ofSummarize(fromStart=false){
  const p=P(ofS().char),d=ofD();if(!p||!d)throw new Error('先选择角色');
+ const account=S.activeUserProfile,roster=ofNpcRoster(p);
  const oldProgress=d.lastSum,start=fromStart?0:(oldProgress||0),scene=d.sceneNo||0;
  const messages=d.msgs,source=ofMemorySource(messages.slice(start));
- if(source.length<2)throw new Error('线下内容太少，暂时不用总结');
+ if(!source.length||(source.length<2&&!source.some(m=>m.actors.length)))throw new Error('线下内容太少，暂时不用总结');
  const previous=fromStart?[]:d.mem.slice(-3);
  const pending=[];
  let from=start,group=[],size=0;
@@ -3727,15 +3795,32 @@ async function ofSummarize(fromStart=false){
   group.push(entry);size+=length;
  }
  pending.push({from,entries:group});
- const notes=[];
+ const notes=[],npcRows=[];
  for(const part of pending){
-  const text=await ofWriteMemorySummary(p,part.entries,[...previous,...notes].slice(-3));
+  const actors=new Set(part.entries.flatMap(m=>m.actors));
+  const {text,npc}=await ofWriteMemorySummary(p,part.entries,[...previous,...notes].slice(-3),roster.filter(n=>actors.has(n.id)));
+  npcRows.push(...npc);
   notes.push({id:uid(),text,createdAt:Date.now(),from:part.from,to:part.from+part.entries.length,sc:scene,
    firstAt:part.entries[0].t,lastAt:part.entries.at(-1).t});
  }
- if(d.msgs!==messages||(d.sceneNo||0)!==scene||d.lastSum!==oldProgress||!ofMemorySourceMatches(source,messages,start))throw new Error('这段线下记录已变化，请重新总结');
+ if(S.activeUserProfile!==account||ofS().char!==p.id||ofD()!==d||d.msgs!==messages||(d.sceneNo||0)!==scene||d.lastSum!==oldProgress||!ofMemorySourceMatches(source,messages,start))throw new Error('这段线下记录已变化，请重新总结');
+ const writes=[];
+ const allowed=ofNpcRoster(p);
+ for(const n of allowed){
+  const cc=CC(n.id),oldEntries=cc.memoryEntries,oldVectors=cc.vectorMemories;
+  const seen=new Set((oldEntries||[]).flatMap(m=>m.offlineEvidence||[]));
+  const rows=npcRows.filter(row=>row.npc===n.id&&row.key&&!seen.has(row.key));
+  if(!rows.length)continue;
+  const distinct=new Map(rows.map(row=>[row.key+'\0'+row.text,row]));
+  const picked=[...distinct.values()].sort((a,b)=>(a.t||0)-(b.t||0));
+  const entry={id:uid(),text:'【线下经历】\n'+picked.map(row=>row.date+'：'+row.text).join('\n'),createdAt:picked.at(-1).t,offlineEvidence:[...new Set(picked.map(row=>row.key))]};
+  cc.memoryEntries=[...(oldEntries||[]),entry];
+  if(S.cfg.memoryMode==='vector')cc.vectorMemories=[...(oldVectors||[]),...picked.map(row=>({id:uid(),text:row.date+'：'+row.text,createdAt:row.t,embedding:null,src:entry.id}))];
+  writes.push({cc,oldEntries,oldVectors});
+ }
  d.mem.push(...notes);d.lastSum=start+source.length;
  if(!await save()){
+  for(const {cc,oldEntries,oldVectors} of writes){cc.memoryEntries=oldEntries;cc.vectorMemories=oldVectors}
   d.mem=d.mem.filter(m=>!notes.includes(m));
   if(d.lastSum===start+source.length)d.lastSum=oldProgress;
   throw new Error('线下记忆保存失败');
@@ -3759,7 +3844,7 @@ async function ofRegenerateMemory(p,d,note,canReplace){
  const {messages,from,to}=range,source=ofMemorySource(messages.slice(from,to)),old=note.text;
  OF.mem=1;
  try{
-  const text=await ofWriteMemorySummary(p,source,[]);
+  const {text}=await ofWriteMemorySummary(p,source,[]);
   if(!d.mem.includes(note)||note.text!==old||ofMemoryRange(d,note)?.messages!==messages||!ofMemorySourceMatches(source,messages,from)||!canReplace())throw new Error('记忆或原记录已修改，请重新总结');
   note.text=text;
   if(!await save()){
@@ -3777,7 +3862,7 @@ function ofCardMenu(o){const old=document.getElementById('of-cm');if(old)old.rem
  document.body.appendChild(m)}
 function ofSceneMenu(){const d=ofD();if(!d)return;if(OF.busy)return toast('正在生成中，请稍等');ofCardMenu({title:'第'+(d.sceneNo+1)+'幕',sub:'这一幕 '+d.msgs.length+' 条　·　之前 '+d.scenes.length+' 幕',items:[{label:'结束这一幕',run:ofEndScene},{label:'查看之前的幕（'+d.scenes.length+'）',run:()=>ofScenesView()}]})}
 async function ofEndScene(){const d=ofD(),p=P(ofS().char);if(!d||!p)return;if(OF.busy||OF.mem)return toast('正在处理中，请稍等');if(!d.msgs.length)return toast('这一幕还没有内容');if(!confirm('结束第'+(d.sceneNo+1)+'幕？这一幕会收进「之前的幕」，之后是全新的一幕。'))return;
- let ok=true;if(d.msgs.length-(d.lastSum||0)>=2){OF.mem=1;toast('正在整理这一幕的记忆…');try{await ofSummarize()}catch(e){ok=confirm('这一幕的记忆总结失败（'+e.message+'）。仍要结束吗？没总结的内容之后不会再进入线上记忆。')}finally{OF.mem=0}}
+ let ok=true;if(d.msgs.length-(d.lastSum||0)>=2||d.msgs.slice(d.lastSum||0).some(m=>m.npcActors?.length)){OF.mem=1;toast('正在整理这一幕的记忆…');try{await ofSummarize()}catch(e){ok=confirm('这一幕的记忆总结失败（'+e.message+'）。仍要结束吗？没总结的内容之后不会再进入线上记忆。')}finally{OF.mem=0}}
  if(!ok)return;
  d.scenes.push({id:uid(),no:d.sceneNo+1,msgs:d.msgs,startedAt:(d.msgs[0]&&d.msgs[0].t)||Date.now(),endedAt:Date.now()});d.sceneNo++;d.msgs=[];d.lastSum=0;save();ofRender();toast('已结束，新的一幕开始了')}
 function ofScenesView(openId){const d=ofD(),w=$('#v-offline .of-wrap');if(!d||!w)return;const ov=document.createElement('div');ov.className='of-ov';const fd=t=>t?new Date(t).toLocaleDateString('zh-CN'):'日期未知';
@@ -3832,6 +3917,10 @@ function ofSettings(){
   ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">设置</button></h1></div><div class="of-fan">
     <div class="of-gh">叙述人称</div><div class="of-g"><div class="of-r"><div class="of-m3" id="of-pov">${[['1','第一人称'],['2','第二人称'],['3','第三人称']].map(([k,l])=>`<button data-k="${k}" class="${pov===k?'on':''}" type="button">${l}</button>`).join('')}</div></div></div>
     <div class="of-gh">每次回复字数（仅线下，番外不限制）</div><div class="of-g"><div class="of-r"><span>最少字数（0 = 不限）</span><input class="of-num" id="of-lmin" type="number" min="0" max="20000" value="${d.lenMin===undefined?150:d.lenMin}"></div><div class="of-r"><span>最多字数（0 = 不限）</span><input class="of-num" id="of-lmax" type="number" min="0" max="20000" value="${d.lenMax===undefined?400:d.lenMax}"></div></div>
+    <div class="of-gh">NPC 出场</div><div class="of-g">
+      ${ofNpcRoster(p).map(n=>`<label class="of-r"><span>${esc(n.name||'未命名 NPC')}</span><span class="of-sw"><input type="checkbox" data-of-npc="${esc(n.id)}" ${(d.npcAllowed||[]).includes(n.id)?'checked':''}><i></i></span></label>`).join('')||'<div class="of-r"><span>当前角色还没有绑定 NPC</span></div>'}
+      ${ofNpcRoster(p).length?`<label class="of-r"><span>下一轮叫谁出场</span><select id="of-npc-invite" style="max-width:55%"><option value="">按剧情决定</option>${ofNpcRoster(p).filter(n=>(d.npcAllowed||[]).includes(n.id)).map(n=>`<option value="${esc(n.id)}"${d.npcInvite===n.id?' selected':''}>${esc(n.name||'未命名 NPC')}</option>`).join('')}</select></label>`:''}
+    </div><p class="of-hint">勾选只代表允许出场。实际出场的 NPC 才会写回自己的记忆。</p>
     <div class="of-gh">记忆</div><div class="of-g"><label class="of-r"><span>自动总结记忆</span>${sw('of-sa',d.auto!==false)}</label><div class="of-r"><span>总结间隔（线下消息条数）</span><input class="of-num" id="of-ev" type="number" min="10" max="500" value="${d.every||30}"></div><div class="of-r of-tap" id="of-sumnow"><span>立即总结记忆</span><span class="v" id="of-sumv"></span></div><div class="of-r of-tap" id="of-memv"><span>查看 / 编辑记忆</span><span class="v" id="of-memc"></span></div></div>
     <div class="of-gh">世界书</div><div class="of-g"><div class="of-r of-tap" id="of-wbo"><span>生效的世界书</span><span class="v" id="of-wbv">${wbTxt()}</span></div></div>
     <div class="of-gh">翻译</div><div class="of-g"><label class="of-r"><span>显示对白译文</span>${sw('of-st',d.showTr!==false)}</label></div>
@@ -3839,6 +3928,14 @@ function ofSettings(){
   ov.querySelector('#of-ovx').onclick=()=>{ov.remove();ofRender()};
   ov.querySelectorAll('#of-pov [data-k]').forEach(b=>b.onclick=()=>{d.pov=b.dataset.k;save();ov.querySelectorAll('#of-pov [data-k]').forEach(x=>x.classList.toggle('on',x===b));toast('下一次生成起生效')});
   {const lm=ov.querySelector('#of-lmin'),lx=ov.querySelector('#of-lmax'),fix=()=>{let a=Math.max(0,Math.min(20000,+lm.value||0)),b=Math.max(0,Math.min(20000,+lx.value||0));if(a&&b&&a>b)b=a;d.lenMin=a;d.lenMax=b;lm.value=a;lx.value=b;save()};lm.onchange=fix;lx.onchange=fix}
+  const invite=ov.querySelector('#of-npc-invite');
+  if(invite)invite.onchange=()=>{d.npcInvite=invite.value;save()};
+  ov.querySelectorAll('[data-of-npc]').forEach(box=>box.onchange=()=>{
+    d.npcAllowed=Array.from(ov.querySelectorAll('[data-of-npc]:checked'),node=>node.dataset.ofNpc);
+    if(!d.npcAllowed.includes(d.npcInvite))delete d.npcInvite;
+    invite.innerHTML='<option value="">按剧情决定</option>'+ofNpcRoster(p).filter(n=>d.npcAllowed.includes(n.id)).map(n=>`<option value="${esc(n.id)}">${esc(n.name||'未命名 NPC')}</option>`).join('');
+    invite.value=d.npcInvite||'';save();
+  });
   ov.querySelector('#of-sa').onchange=e=>{d.auto=e.target.checked;save()};
   ov.querySelector('#of-ev').onchange=e=>{d.every=Math.max(10,Math.min(500,Number(e.target.value)||30));e.target.value=d.every;save()};
   const refMem=()=>{ov.querySelector('#of-sumv').textContent='未总结 '+Math.max(0,d.msgs.length-(d.lastSum||0))+' 条 ›';ov.querySelector('#of-memc').textContent=d.mem.length+' 条 ›'};refMem();
