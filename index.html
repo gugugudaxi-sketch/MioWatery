@@ -1092,6 +1092,25 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-cset,#v-cset .body{background:#f2f2f7}
 [data-theme=dark] #v-cset,[data-theme=dark] #v-cset .body{background:#000}
 .is-wrap{padding:6px 16px 48px}
+#v-cset .rn-open{width:100%;text-align:left;background:none}
+#v-cset .rn-graph{position:relative;margin:0 8px 8px;border-radius:9px;background:#f8f8fa;height:190px;overflow:auto}
+#v-cset .rn-graph.rn-full{height:clamp(285px,53vh,445px)}
+[data-theme=dark] #v-cset .rn-graph{background:#262629}
+.rn-map{position:relative;min-width:100%;height:100%;min-height:180px}
+.rn-map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rn-node{position:absolute;display:grid;justify-items:center;gap:2px;transform:translate(-50%,-15px);padding:0 2px;white-space:nowrap;font-size:12px}
+.rn-node .av{width:30px;height:30px;border:2px solid var(--bg);font-size:13px}
+.rn-full .rn-node{transform:translate(-50%,-19px)}
+.rn-full .rn-node .av{width:38px;height:38px;font-size:15px}
+.rn-node span:last-child{background:var(--bg);border-radius:4px;padding:1px 4px}
+.rn-node[aria-pressed=true] .av{outline:1px solid currentColor;outline-offset:2px}
+.rn-node.rn-dim{opacity:.42}
+.rn-event{padding:12px 16px}
+.rn-event+.rn-event{border-top:1px solid rgba(128,128,128,.22)}
+.rn-event summary{cursor:pointer;font-size:15px}
+.rn-event p{white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0 0}
+.rn-actions{width:100%;text-align:left}
+.rn-actions .is-v{font-size:14px;max-width:60%}
 .is-h{font-size:13px;color:#6d6d72;margin:24px 16px 7px}
 .is-f{font-size:13px;color:#6d6d72;margin:7px 16px 0;line-height:1.45}
 [data-theme=dark] .is-h,[data-theme=dark] .is-f{color:#8d8d93}
@@ -7636,11 +7655,117 @@ function rChatMemory(){
     finally{window.__vecBusy=0;save();toast('向量完成：成功 '+ok+(bad?'，失败 '+bad:''));if($('#cbody .mem3'))rChatMemory()}
   });
 }
+function rnGroup(id){
+  const owner=P(npcOf(id)?.bind||id);
+  if(!owner||!S.personas.includes(owner)||owner.blocked||owner.boundUser!==S.activeUserProfile)return null;
+  return {owner,people:[owner,...S.npcs.filter(n=>n.bind===owner.id)]};
+}
+function rnEdges(group){
+  const ids=new Set(group.people.map(p=>p.id));
+  const saved=(group.owner.relationships||[]).filter(r=>ids.has(r.from)&&ids.has(r.to)&&r.from!==r.to);
+  return [...group.people.slice(1).filter(p=>!saved.some(r=>(r.from===group.owner.id&&r.to===p.id)||(r.to===group.owner.id&&r.from===p.id))).map(p=>({from:group.owner.id,to:p.id,label:'绑定 NPC'})),...saved];
+}
+function rnGraph(box,group,selected,onSelect,compact=false){
+  const {people}=group,edges=rnEdges(group),count=people.length;
+  const map=document.createElement('div');map.className='rn-map';
+  map.style.width=Math.max(0,(count-1)*53+48)+'px';
+  const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');map.append(canvas);
+  const positions=[[.5,.46],...people.slice(1).map((_,i)=>{
+    const angle=2*Math.PI*i/Math.max(1,count-1)-Math.PI/2;
+    return [.5+.36*Math.cos(angle),.46+.32*Math.sin(angle)];
+  })];
+  const connected=new Set(edges.filter(r=>r.from===selected||r.to===selected).flatMap(r=>[r.from,r.to]));
+  people.forEach((person,i)=>{
+    const button=document.createElement('button');
+    button.type='button';button.className='rn-node'+(selected&&selected!==person.id&&!connected.has(person.id)?' rn-dim':'');
+    button.style.left=100*positions[i][0]+'%';button.style.top=100*positions[i][1]+'%';
+    if(!compact)button.setAttribute('aria-pressed',String(selected===person.id));
+    button.innerHTML='<span class="av">'+av(person)+'</span><span>'+esc(person.name||'未命名')+'</span>';
+    button.onclick=()=>onSelect(person.id);map.append(button);
+  });
+  box.replaceChildren(map);
+  const draw=()=>{
+    const w=map.clientWidth,h=map.clientHeight;
+    if(!w||!h)return;
+    const dpr=window.devicePixelRatio||1;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
+    const theme=getComputedStyle(map),ink=theme.color,bg=getComputedStyle(box).backgroundColor;
+    const pts=new Map(people.map((p,i)=>[p.id,[positions[i][0]*w,positions[i][1]*h]]));
+    const labels=[];
+    edges.forEach(({from,to,label})=>{
+      const [x,y]=pts.get(from),[u,v]=pts.get(to);
+      const direct=from===group.owner.id||to===group.owner.id;
+      const active=!selected||from===selected||to===selected;
+      ctx.globalAlpha=active?.54:.18;ctx.strokeStyle=ink;ctx.lineWidth=active?1.3:1;
+      ctx.setLineDash(direct?[]:[3,3]);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
+      if(!compact&&active&&(selected||edges.length<=10))labels.push([label,(x+u)/2,(y+v)/2]);
+    });
+    ctx.globalAlpha=1;ctx.font='12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    labels.forEach(([label,x,y])=>{
+      const width=ctx.measureText(label).width;
+      ctx.fillStyle=bg;ctx.fillRect(x-width/2-3,y-8,width+6,16);ctx.fillStyle=ink;ctx.fillText(label,x,y);
+    });
+  };
+  requestAnimationFrame(draw);
+  const observer=new ResizeObserver(draw);observer.observe(map);return observer;
+}
+let rnSelection='',rnPreviewObserver,rnDetailObserver;
+function rnOpen(id){rnSelection=id;csetPage='network';rCset()}
+function rnEdit(group,person){
+  const ids=group.people.filter(p=>p!==person);
+  if(!ids.length)return;
+  const account=S.activeUserProfile;
+  iosSheet({title:'选择关系另一方',items:ids.map(other=>({label:other.name||'未命名',run:async()=>{
+    const same=r=>(r.from===person.id&&r.to===other.id)||(r.to===person.id&&r.from===other.id);
+    const current=(group.owner.relationships||[]).find(same);
+    const value=await sgPrompt('编辑关系',current?.label||'','例如 旧友、同事。留空清除自定义关系');
+    if(value==null||account!==S.activeUserProfile||rnGroup(cur)?.owner!==group.owner||!rnGroup(cur).people.includes(other)||!rnGroup(cur).people.includes(person))return;
+    const next=(group.owner.relationships||[]).filter(r=>!same(r));
+    const label=value.trim().slice(0,16);
+    if(label)next.push({from:person.id,to:other.id,label});
+    group.owner.relationships=next;saveNow();if(csetPage==='network')rCset();
+  }}))});
+}
+function rnEvents(group,selected){
+  const ids=new Set(group.people.map(p=>p.id)),owner=group.owner;
+  const events=[];
+  for(const post of S.posts){
+    if(!momentVisible(post)||(post.pid==='me'?post.audience!==owner.id:post.pid!==owner.id))continue;
+    for(const reply of (S.postReplies?.[post.id]||[])){
+      if(!ids.has(reply.pid)||reply.name||!momentCanInteract(post,reply.pid))continue;
+      events.push({who:reply.pid,title:who(reply.pid).name+' · 朋友圈评论',text:reply.text,time:reply.time});
+    }
+    for(const id of new Set(post.reactorIds||[])){
+      if(ids.has(id)&&momentCanInteract(post,id))events.push({who:id,title:who(id).name+' · 朋友圈点赞',text:'',time:post.time});
+    }
+  }
+  return events.filter(e=>!selected||e.who===selected).sort((a,b)=>(b.time||0)-(a.time||0)).slice(0,40);
+}
+function rRelationshipNetwork(){
+  const group=rnGroup(cur);
+  if(!group){csetPage='main';rCset();return}
+  const title=document.querySelector('#v-cset .bar h2');if(title)title.textContent='关系网';
+  const selected=group.people.find(p=>p.id===rnSelection);
+  const events=rnEvents(group,selected?.id);
+  $('#cbody').innerHTML=`<div class="is-wrap"><div class="is-g">
+   <div class="is-c"><span class="is-t"><b>${esc(group.owner.name||'未命名')}的关系网</b><small>${group.people.length} 人 · ${rnEdges(group).length} 条关系</small></span><button type="button" id="rn-all" class="is-v">显示全部</button></div>
+   <div class="rn-graph rn-full" id="rn-detail"></div>
+   ${selected?`<button type="button" id="rn-edit" class="is-c rn-actions is-tap"><span class="is-t"><b>${esc(selected.name||'未命名')}</b><small>${esc(selected.bio||'编辑与其他人物的关系')}</small></span><span class="is-v">编辑关系</span></button>`:''}
+   </div><div class="is-f">点头像聚焦人物。虚线是 NPC 之间的关系。</div>
+   <div class="is-h">事件记录</div><div class="is-g">${events.map(e=>`<details class="rn-event"><summary>${esc(e.title)}</summary>${e.text?`<p>${esc(e.text)}</p>`:''}${e.time?`<p class="is-f">${esc(new Date(e.time).toLocaleString('zh-CN'))}</p>`:''}</details>`).join('')||'<div class="is-c"><span class="is-t"><small>还没有这组人物的互动记录</small></span></div>'}</div></div>`;
+  rnDetailObserver?.disconnect();
+  rnDetailObserver=rnGraph($('#rn-detail'),group,selected?.id,id=>{rnSelection=id;rRelationshipNetwork()});
+  $('#rn-all').onclick=()=>{rnSelection='';rRelationshipNetwork()};
+  const edit=$('#rn-edit');if(edit)edit.onclick=()=>rnEdit(group,selected);
+}
 function rCset(){
+  rnPreviewObserver?.disconnect();rnDetailObserver?.disconnect();
+  if(csetPage==='network'){rRelationshipNetwork();return;}
   if(csetPage==='memory'){rChatMemory();return;}
   {const ttl=document.querySelector('#v-cset .bar h2');if(ttl)ttl.textContent='聊天设置'}
-  const p=P(cur),cc=CC(cur),npc=!!npcOf(cur);
+  const p=P(cur),cc=CC(cur),npc=!!npcOf(cur),group=rnGroup(cur);
   $('#cbody').innerHTML=`<div class="is-wrap">
+${group?`<div class="is-g"><button type="button" class="is-c is-tap rn-open" id="rn-open"><span class="is-t"><b>关系网</b><small>${esc(group.owner.name||'未命名')} · ${group.people.length} 人</small></span><span class="is-chev">${rpSvg('chr')}</span></button><div class="rn-graph" id="rn-mini"></div></div>`:''}
 ${npc?'':`  <div class="is-g"><div class="is-c is-tap is-prof" data-go="personas"><div class="av">${av(p)}</div><div class="is-t"><b>${esc(p.name)}</b><small>编辑名字、简介、开场白、人设提示词</small></div><span class="is-chev">${rpSvg('chr')}</span></div></div>
 `}  <div class="is-h">翻译</div>
   <div class="is-g">
@@ -7700,6 +7825,7 @@ ${npc?'':`  <div class="is-h">调试</div>
   <div class="is-f">拉黑后聊天里不能发消息，TA 只能通过「讯息」的传讯联系你，可在「联系人」里解除。</div>
   <div class="is-g" style="margin-top:14px"><div class="is-c"><span class="is-t"><b>被拉黑时 TA 每天最多传讯</b><small>0 表示完全不发，默认 4 条</small></span><input id="cs-bkmax" type="number" min="0" max="50" step="1" inputmode="numeric" value="${blkMax(cc)}" style="flex:none;width:56px;background:none;border:0;border-radius:0;padding:4px 0;text-align:right;font-size:17px;color:var(--ink)"></div>${p.ublk?`<div class="is-c is-tap" id="cs-ublk-off"><span class="is-t"><b>TA 把你拉黑了</b><small>已 ${blkDur(Date.now()-((p.ublk&&p.ublk.t)||Date.now()))}，TA 会在传讯里决定放不放你出来；点这里可强行解除</small></span></div>`:''}</div>`}
 </div>`;
+  if(group){$('#rn-open').onclick=()=>rnOpen(npc?cur:'');rnPreviewObserver=rnGraph($('#rn-mini'),group,'',rnOpen,true)}
   $('#open-chat-memory').onclick=()=>{csetPage='memory';rChatMemory()};
   $('#cs-role-note').onchange=()=>draw();
   $('#cs-role-note').oninput=e=>{cc.roleNote=e.target.value;save();const title=$('#ctitle');if(title)title.textContent=cc.roleNote.trim()||((P(cur)||{}).name||'聊天');const note=$('#chat-role-note');if(note)note.textContent=''};
