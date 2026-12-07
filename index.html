@@ -3261,7 +3261,7 @@ setTimeout(function(){finish(false)},7600);
     <label>语音模型</label><input id="c-voice-model" placeholder="speech-02-turbo">
     <label>音色 ID</label><input id="c-voice-id" placeholder="female-shaonv，例如系统支持的音色 ID">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>语速（0.5–2）</label><input id="c-voice-speed" type="number" min="0.5" max="2" step="0.1"></div><div><label>音量（0–2）</label><input id="c-voice-vol" type="number" min="0" max="2" step="0.1"></div><div><label>音高（−12–12）</label><input id="c-voice-pitch" type="number" min="-12" max="12" step="1"></div></div>
-    <button class="btn fill" id="save-voice-settings" type="button">保存语音设置</button><button class="btn" id="test-voice" type="button">测试语音</button>
+    <button class="btn fill" id="save-voice-settings" type="button">保存语音设置</button><button class="btn" id="test-voice" type="button">测试语音</button><p class="note" id="voice-test-result" role="status" aria-live="polite"></p>
     <hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><div class="cap" style="margin-top:0">语音世界书</div><p class="note">可以专门写角色说话的语气、停顿、情绪与音色要求。保存后作为普通世界书参与提示词注入。</p><button class="btn" id="add-voice-world" type="button">＋ 添加语音世界书</button><button class="btn" id="manage-voice-worlds" type="button">查看和管理世界书</button>
     </div>
   </div>
@@ -7273,8 +7273,8 @@ function miniMaxSpeechURL(address,group){
  url.hash='';
  return url;
 }
-async function makeVoice(text,pid){
- const c=S.cfg||{};if(!c.voiceEnabled)return 'simulated-voice';
+async function makeVoice(text,pid,c=S.cfg||{}){
+ if(!c.voiceEnabled)return 'simulated-voice';
  const key=String(c.voiceKey||'').trim().replace(/^Bearer\s+/i,'');
  if(!key)throw new Error('请先到设置 → 语音接入（MiniMax）填写 API Key');
  const url=miniMaxSpeechURL(c.voiceBase,c.voiceGroupId);
@@ -9155,8 +9155,38 @@ function rSettings(){
   $$('#v-settings [data-setting-section]').forEach(b=>b.onclick=()=>showSetting(b.dataset.settingSection));
   const openProfile=$('#open-settings-profile');if(openProfile)openProfile.onclick=()=>{showSetting('profile')};
   showSetting(settingsPage||'main');
-  $('#save-voice-settings').onclick=()=>{S.cfg.voiceEnabled=$('#c-voice-enabled').checked;S.cfg.voiceBase=$('#c-voice-base').value.trim().replace(/\/+$/,'')||'https://api.minimax.cn/v1';S.cfg.voiceKey=$('#c-voice-key').value.trim();S.cfg.voiceGroupId=$('#c-voice-group').value.trim();S.cfg.voiceModel=$('#c-voice-model').value.trim()||'speech-02-turbo';S.cfg.voiceId=$('#c-voice-id').value.trim()||'female-shaonv';S.cfg.voiceSpeed=Math.max(.5,Math.min(2,Number($('#c-voice-speed').value)||1));S.cfg.voiceVol=Math.max(0,Math.min(2,Number($('#c-voice-vol').value)||1));S.cfg.voicePitch=Math.max(-12,Math.min(12,Number($('#c-voice-pitch').value)||0));save();toast('MiniMax 语音设置已保存')};
-  $('#test-voice').onclick=async()=>{try{const audio=await makeVoice('你好，这是语音接入测试。');if(audio==='simulated-voice')playVoice(audio,'你好，这是模拟语音测试。');else playVoice(audio);toast(S.cfg.voiceEnabled?'语音已生成':'当前为模拟语音模式');}catch(e){toast('语音测试失败：'+e.message)}};
+  const readVoiceSettings=()=>({
+    voiceEnabled:$('#c-voice-enabled').checked,
+    voiceBase:$('#c-voice-base').value.trim()||'https://api.minimax.cn/v1',
+    voiceKey:$('#c-voice-key').value.trim(),
+    voiceGroupId:$('#c-voice-group').value.trim(),
+    voiceModel:$('#c-voice-model').value.trim()||'speech-02-turbo',
+    voiceId:$('#c-voice-id').value.trim()||'female-shaonv',
+    voiceSpeed:Math.max(.5,Math.min(2,Number($('#c-voice-speed').value)||1)),
+    voiceVol:Math.max(0,Math.min(2,$('#c-voice-vol').value.trim()?Number($('#c-voice-vol').value):1)),
+    voicePitch:Math.max(-12,Math.min(12,Number($('#c-voice-pitch').value)||0))
+  });
+  const voiceTestResult=$('#voice-test-result');
+  $('#save-voice-settings').onclick=async()=>{
+    const cfg=readVoiceSettings();
+    try{
+      const host=miniMaxSpeechURL(cfg.voiceBase,cfg.voiceGroupId).host;
+      Object.assign(S.cfg,cfg);
+      voiceTestResult.textContent=await save()?'语音设置已保存 · '+host:'语音设置未能保存';
+    }catch(e){voiceTestResult.textContent=e.message}
+  };
+  $('#test-voice').onclick=async()=>{
+    const cfg=readVoiceSettings(),button=$('#test-voice');
+    button.disabled=true;
+    try{
+      const host=miniMaxSpeechURL(cfg.voiceBase,cfg.voiceGroupId).host;
+      voiceTestResult.textContent=cfg.voiceEnabled?'正在测试 '+host+'…':'正在测试模拟语音…';
+      const audio=await makeVoice('你好，这是语音接入测试。',undefined,cfg);
+      if(audio==='simulated-voice')playVoice(audio,'你好，这是模拟语音测试。');else playVoice(audio);
+      voiceTestResult.textContent=audio==='simulated-voice'?'当前表单为模拟语音模式':'语音已生成 · '+host;
+    }catch(e){voiceTestResult.textContent='语音测试失败 · '+e.message}
+    finally{button.disabled=false}
+  };
   $('#add-voice-world').onclick=()=>{const w={id:uid(),title:'语音表现设定',keys:'',content:`【语音表现】
 请保持角色固定的说话习惯、音色氛围与情绪表达。语音内容应像自然聊天，不要朗读系统提示或动作描写；根据情绪使用自然停顿，避免夸张播音腔。`,on:true,scope:'global',trigger:'global',position:'after',contacts:[]};S.worlds.push(w);save();editWorld(w)};
   $('#manage-voice-worlds').onclick=()=>{$('[data-go=worlds]')?.click();};
