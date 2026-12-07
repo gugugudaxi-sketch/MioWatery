@@ -1094,10 +1094,10 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .is-wrap{padding:6px 16px 48px}
 #v-cset .rn-preview{margin-bottom:14px}
 #v-cset .rn-open{width:100%;text-align:left;background:none}
-#v-cset .rn-graph{position:relative;margin:0 8px 8px;border-radius:9px;background:#f8f8fa;height:170px;overflow:auto}
-#v-cset .rn-graph.rn-full{height:min(340px,50dvh);min-height:240px}
+#v-cset .rn-graph{position:relative;margin:0 8px 8px;border-radius:9px;background:#f8f8fa;height:128px;overflow:auto}
+#v-cset .rn-graph.rn-full{height:150px}
 [data-theme=dark] #v-cset .rn-graph{background:#262629}
-.rn-map{position:relative;min-width:100%;height:100%;min-height:174px}
+.rn-map{position:relative;min-width:100%;height:100%}
 .rn-graph{display:grid}
 .rn-map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .rn-node{position:absolute;display:grid;justify-items:center;gap:2px;transform:translate(-50%,-15px);padding:0 2px;white-space:nowrap;font-size:12px}
@@ -1107,6 +1107,9 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .rn-node span:last-child{background:var(--bg);border-radius:4px;padding:1px 4px;max-width:112px;overflow:hidden;text-overflow:ellipsis}
 .rn-node[aria-pressed=true] .av{outline:1px solid currentColor;outline-offset:2px}
 .rn-node.rn-dim{opacity:.42}
+.rn-filters{display:flex;gap:5px;overflow-x:auto;padding:8px 10px;border-bottom:1px solid rgba(128,128,128,.18);scrollbar-width:thin}
+.rn-filters button{flex:none;padding:6px 9px;border-radius:16px;font-size:13px;color:var(--ink)}
+.rn-filters button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .rn-event{padding:12px 16px}
 .rn-event+.rn-event{border-top:1px solid rgba(128,128,128,.22)}
 .rn-event summary{cursor:pointer;font-size:15px}
@@ -7685,7 +7688,7 @@ function rnGraph(box,group,selected,onSelect,compact=false){
   const {people}=group,edges=rnEdges(group),count=people.length;
   const map=document.createElement('div');map.className='rn-map';
   map.style.minWidth=Math.max(0,(count-1)*53+48)+'px';
-  map.style.minHeight=(count>6?Math.max(compact?174:240,count*25):compact?170:240)+'px';
+  map.style.minHeight=(count>6?Math.max(compact?128:150,count*25):compact?128:150)+'px';
   const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');map.append(canvas);
   const positions=rnPositions(count);
   const connected=new Set(edges.filter(r=>r.from===selected||r.to===selected).flatMap(r=>[r.from,r.to]));
@@ -7734,8 +7737,8 @@ function rnGraph(box,group,selected,onSelect,compact=false){
   requestAnimationFrame(draw);
   const observer=new ResizeObserver(draw);observer.observe(map);return observer;
 }
-let rnSelection='',rnPreviewObserver,rnDetailObserver;
-function rnOpen(id){rnSelection=id;csetPage='network';rCset()}
+let rnSelection='',rnEventFilter='all',rnPreviewObserver,rnDetailObserver;
+function rnOpen(id){rnSelection=id;rnEventFilter='all';csetPage='network';rCset()}
 function rnEdit(group,person){
   const ids=group.people.filter(p=>p!==person);
   if(!ids.length)return;
@@ -7876,19 +7879,21 @@ function rnEvents(group,selected){
     if(!momentVisible(post)||(post.pid==='me'?post.audience!==owner.id:post.pid!==owner.id))continue;
     for(const reply of (S.postReplies?.[post.id]||[])){
       if(!ids.has(reply.pid)||reply.name||!momentCanInteract(post,reply.pid))continue;
-      events.push({who:reply.pid,title:who(reply.pid).name+' · 朋友圈评论',text:reply.text,time:reply.time});
+      events.push({category:"moments",who:reply.pid,title:who(reply.pid).name+' · 朋友圈评论',text:reply.text,time:reply.time});
     }
     for(const id of new Set(post.reactorIds||[])){
-      if(ids.has(id)&&momentCanInteract(post,id))events.push({who:id,title:who(id).name+' · 朋友圈点赞',text:'',time:post.time});
+      if(ids.has(id)&&momentCanInteract(post,id))events.push({category:'moments',who:id,title:who(id).name+' · 朋友圈点赞',text:'',time:post.time});
     }
   }
   const statuses={queued:'待发送',cancelled:'已取消',waiting:'等待回复',sent:'已发送',reported:'已回传',synced:'已同步',private:'保密事件'};
   for(const e of rnStory(group)){
-    events.push({who:e.npc,peer:e.from,id:e.id,queued:e.status==='queued',
+    events.push({category:e.status,who:e.npc,peer:e.from,id:e.id,queued:e.status==='queued',
       title:statuses[e.status]||'剧情事件',text:e.text+(e.report?'\n汇报：'+e.report:'')+(e.draft?'\n私聊草稿：'+e.draft:''),time:e.updatedAt||e.time});
   }
-  return events.filter(e=>!selected||e.who===selected||e.peer===selected).sort((a,b)=>(b.time||0)-(a.time||0)).slice(0,40);
+  return events.filter(e=>!selected||e.who===selected||e.peer===selected).sort((a,b)=>(b.time||0)-(a.time||0));
 }
+const rnEventCategories=[['all','全部'],['queued','待发送'],['waiting','等待回复'],['private','保密'],['synced','已同步'],['reported','已回传'],['sent','已发送'],['cancelled','已取消'],['moments','朋友圈']];
+function rnFilterEvents(events,category){return events.filter(e=>category==='all'||e.category===category).slice(0,40)}
 function rRelationshipNetwork(){
   const group=rnGroup(cur);
   if(!group){csetPage='main';rCset();return}
@@ -7900,15 +7905,26 @@ function rRelationshipNetwork(){
    <div class="rn-graph rn-full" id="rn-detail"></div>
    ${selected?`<button type="button" id="rn-all" class="is-c rn-actions is-tap">显示全部人物</button><button type="button" id="rn-edit" class="is-c rn-actions is-tap"><span class="is-t"><b>${esc(selected.name||'未命名')}</b><small>${esc(selected.bio||'编辑与其他人物的关系')}</small></span><span class="is-v">编辑关系</span></button>`:''}
    </div><div class="is-f">点头像聚焦人物。虚线是 NPC 之间的关系。</div>
-   <div class="is-h">事件记录</div><div class="is-g">${events.map(e=>`<details class="rn-event"><summary>${esc(e.title)}</summary>${e.text?`<p>${esc(e.text)}</p>`:''}${e.time?`<p class="is-f">${esc(new Date(e.time).toLocaleString('zh-CN'))}</p>`:''}${e.queued?`<button type="button" class="btn" data-rn-cancel="${esc(e.id)}">取消待发消息</button>`:''}</details>`).join('')||'<div class="is-c"><span class="is-t"><small>还没有这组人物的互动记录</small></span></div>'}</div></div>`;
+   <div class="is-h">事件记录</div><div class="is-g">
+    <div class="rn-filters" aria-label="事件分类">${rnEventCategories.map(([id,label])=>`<button type="button" data-rn-filter="${id}" aria-pressed="${rnEventFilter===id}">${label}</button>`).join('')}</div>
+    <div id="rn-event-list"></div>
+   </div></div>`;
+  const filters=$$('#cbody [data-rn-filter]');
+  const renderEvents=()=>{
+    const visible=rnFilterEvents(events,rnEventFilter);
+    $('#rn-event-list').innerHTML=visible.map(e=>`<details class="rn-event"><summary>${esc(e.title)}</summary>${e.text?`<p>${esc(e.text)}</p>`:''}${e.time?`<p class="is-f">${esc(new Date(e.time).toLocaleString('zh-CN'))}</p>`:''}${e.queued?`<button type="button" class="btn" data-rn-cancel="${esc(e.id)}">取消待发消息</button>`:''}</details>`).join('')||'<div class="is-c"><span class="is-t"><small>这个分类还没有事件</small></span></div>';
+    filters.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.rnFilter===rnEventFilter)));
+    $$('#cbody [data-rn-cancel]').forEach(b=>b.onclick=()=>{
+      const event=rnStory(group).find(e=>e.id===b.dataset.rnCancel);
+      if(event?.status==='queued'){event.status='cancelled';saveNow();rRelationshipNetwork()}
+    });
+  };
+  filters.forEach(b=>b.onclick=()=>{rnEventFilter=b.dataset.rnFilter;renderEvents()});
+  renderEvents();
   rnDetailObserver?.disconnect();
   rnDetailObserver=rnGraph($('#rn-detail'),group,selected?.id,id=>{rnSelection=id;rRelationshipNetwork()});
   $('#rn-organize').onclick=e=>rnOrganize(group,e.currentTarget);
   const all=$('#rn-all');if(all)all.onclick=()=>{rnSelection='';rRelationshipNetwork()};
-  $$('#cbody [data-rn-cancel]').forEach(b=>b.onclick=()=>{
-    const event=rnStory(group).find(e=>e.id===b.dataset.rnCancel);
-    if(event?.status==='queued'){event.status='cancelled';saveNow();rRelationshipNetwork()}
-  });
   const edit=$('#rn-edit');if(edit)edit.onclick=()=>rnEdit(group,selected);
 }
 function rCset(){
