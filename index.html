@@ -1094,11 +1094,11 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .is-wrap{padding:6px 16px 48px}
 #v-cset .rn-preview{margin-top:16px}
 #v-cset .rn-open{width:100%;text-align:left;background:none}
-#v-cset .rn-graph{position:relative;margin:0 8px 8px;border-radius:9px;background:#f8f8fa;height:128px;overflow:auto}
+#v-cset .rn-graph{position:relative;margin:0 8px 8px;border-radius:9px;background:#f8f8fa;height:128px;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
 #v-cset .rn-graph.rn-full{height:150px}
 [data-theme=dark] #v-cset .rn-graph{background:#262629}
-.rn-map{position:relative;min-width:100%;height:100%}
-.rn-graph{display:grid}
+.rn-map{position:relative;transform-origin:0 0;min-width:100%;height:100%}
+.rn-graph.rn-dragging,.rn-graph.rn-dragging button{cursor:grabbing}
 .rn-map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .rn-node{position:absolute;display:grid;justify-items:center;gap:2px;transform:translate(-50%,-15px);padding:0 2px;white-space:nowrap;font-size:12px}
 .rn-node .av{width:30px;height:30px;border:2px solid var(--bg);font-size:13px}
@@ -7684,7 +7684,84 @@ function rnPositions(count){
     return [.5+.32*radius*Math.cos(angle),.46+.32*radius*Math.sin(angle)];
   })];
 }
-function rnGraph(box,group,selected,onSelect,compact=false){
+function rnCanvasGestures(box,map,state){
+  const pointers=new Map();
+  let previous=null,ignoreClickUntil=0;
+  const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
+  const render=()=>{
+    const gutter=32;
+    const bounds=(outer,inner)=>{
+      const free=outer-inner*state.scale;
+      return [Math.min(0,free)-gutter,Math.max(0,free)+gutter];
+    };
+    state.x=clamp(state.x,...bounds(box.clientWidth,map.offsetWidth));
+    state.y=clamp(state.y,...bounds(box.clientHeight,map.offsetHeight));
+    map.style.transform=`translate(${state.x}px,${state.y}px) scale(${state.scale})`;
+  };
+  const reset=()=>{
+    state.scale=1;
+    state.x=Math.min(0,(box.clientWidth-map.offsetWidth)/2);
+    state.y=Math.min(0,(box.clientHeight-map.offsetHeight)/2);
+    render();
+  };
+  const point=e=>{const r=box.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
+  const measure=()=>{
+    const [a,b]=pointers.values();
+    if(!a)return null;
+    return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}:{...a,d:0};
+  };
+  const zoom=(scale,from,to=from)=>{
+    const next=clamp(scale,.65,3.5),factor=next/state.scale;
+    state.x=to.x-(from.x-state.x)*factor;
+    state.y=to.y-(from.y-state.y)*factor;
+    state.scale=next;render();
+  };
+  box.tabIndex=0;box.setAttribute('aria-label','关系图，可拖动，双指缩放；键盘可用方向键、加号和减号');
+  if(state.scale)render();else reset();
+  box.addEventListener('pointerdown',e=>{
+    if((e.pointerType==='mouse'&&e.button!==0)||pointers.size>=2)return;
+    if(!pointers.size){ignoreClickUntil=0;box.classList.remove('rn-dragging')}
+    pointers.set(e.pointerId,point(e));previous=measure();
+    e.target.setPointerCapture?.(e.pointerId);
+    if(pointers.size===2)box.classList.add('rn-dragging');
+  });
+  box.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId))return;
+    pointers.set(e.pointerId,point(e));
+    const current=measure(),dx=current.x-previous.x,dy=current.y-previous.y;
+    if(!current.d&&!box.classList.contains('rn-dragging')&&Math.hypot(dx,dy)<5)return;
+    box.classList.add('rn-dragging');
+    if(current.d&&previous.d)zoom(state.scale*current.d/previous.d,previous,current);
+    else{state.x+=dx;state.y+=dy;render()}
+    previous=current;
+  });
+  const end=e=>{
+    if(!pointers.delete(e.pointerId))return;
+    previous=measure();
+    if(!pointers.size&&box.classList.contains('rn-dragging')){
+      box.classList.remove('rn-dragging');ignoreClickUntil=Date.now()+350;
+    }
+  };
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])box.addEventListener(event,end);
+  box.addEventListener('click',e=>{
+    if(e.detail&&Date.now()<ignoreClickUntil){e.preventDefault();e.stopImmediatePropagation()}
+  },true);
+  box.addEventListener('wheel',e=>{
+    e.preventDefault();zoom(state.scale*Math.exp(-e.deltaY*.002),point(e));
+  },{passive:false});
+  box.addEventListener('dblclick',e=>{if(!e.target.closest('button'))reset()});
+  box.addEventListener('keydown',e=>{
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','0'].includes(e.key))return;
+    e.preventDefault();
+    if(e.key==='0'){reset();return}
+    if(['+','=','-'].includes(e.key)){zoom(state.scale*(e.key==='-'?1/1.2:1.2),{x:box.clientWidth/2,y:box.clientHeight/2});return}
+    state.x+=e.key==='ArrowLeft'?28:e.key==='ArrowRight'?-28:0;
+    state.y+=e.key==='ArrowUp'?28:e.key==='ArrowDown'?-28:0;
+    render();
+  });
+  return render;
+}
+function rnGraph(box,group,selected,onSelect,compact=false,viewport={}){
   const {people}=group,edges=rnEdges(group),count=people.length;
   const map=document.createElement('div');map.className='rn-map';
   map.style.minWidth=Math.max(0,(count-1)*53+48)+'px';
@@ -7701,6 +7778,7 @@ function rnGraph(box,group,selected,onSelect,compact=false){
     button.onclick=()=>onSelect(person.id);map.append(button);
   });
   box.replaceChildren(map);
+  const position=rnCanvasGestures(box,map,viewport);
   const draw=()=>{
     const w=map.clientWidth,h=map.clientHeight;
     if(!w||!h)return;
@@ -7735,10 +7813,10 @@ function rnGraph(box,group,selected,onSelect,compact=false){
     });
   };
   requestAnimationFrame(draw);
-  const observer=new ResizeObserver(draw);observer.observe(map);return observer;
+  const observer=new ResizeObserver(()=>{draw();position()});observer.observe(map);observer.observe(box);return observer;
 }
-let rnSelection='',rnEventFilter='all',rnPreviewObserver,rnDetailObserver;
-function rnOpen(id){rnSelection=id;rnEventFilter='all';csetPage='network';rCset()}
+let rnSelection='',rnEventFilter='all',rnPreviewObserver,rnDetailObserver,rnDetailViewport={};
+function rnOpen(id){rnSelection=id;rnEventFilter='all';rnDetailViewport={};csetPage='network';rCset()}
 function rnEdit(group,person){
   const ids=group.people.filter(p=>p!==person);
   if(!ids.length)return;
@@ -7904,7 +7982,7 @@ function rRelationshipNetwork(){
    <div class="is-c"><span class="is-t"><b>${esc(group.owner.name||'未命名')}的关系网</b><small>${group.people.length} 人 · ${rnEdges(group).length} 条关系</small></span><button type="button" id="rn-organize" class="is-v">整理关系网</button></div>
    <div class="rn-graph rn-full" id="rn-detail"></div>
    ${selected?`<button type="button" id="rn-all" class="is-c rn-actions is-tap">显示全部人物</button><button type="button" id="rn-edit" class="is-c rn-actions is-tap"><span class="is-t"><b>${esc(selected.name||'未命名')}</b><small>${esc(selected.bio||'编辑与其他人物的关系')}</small></span><span class="is-v">编辑关系</span></button>`:''}
-   </div><div class="is-f">点头像聚焦人物。虚线是 NPC 之间的关系。</div>
+   </div><div class="is-f">单指拖动，双指缩放。点头像查看相关事件。</div>
    <div class="is-h">事件记录</div><div class="is-g">
     <div class="rn-filters" aria-label="事件分类">${rnEventCategories.map(([id,label])=>`<button type="button" data-rn-filter="${id}" aria-pressed="${rnEventFilter===id}">${label}</button>`).join('')}</div>
     <div id="rn-event-list"></div>
@@ -7922,7 +8000,7 @@ function rRelationshipNetwork(){
   filters.forEach(b=>b.onclick=()=>{rnEventFilter=b.dataset.rnFilter;renderEvents()});
   renderEvents();
   rnDetailObserver?.disconnect();
-  rnDetailObserver=rnGraph($('#rn-detail'),group,selected?.id,id=>{rnSelection=id;rRelationshipNetwork()});
+  rnDetailObserver=rnGraph($('#rn-detail'),group,selected?.id,id=>{rnSelection=id;rRelationshipNetwork()},false,rnDetailViewport);
   $('#rn-organize').onclick=e=>rnOrganize(group,e.currentTarget);
   const all=$('#rn-all');if(all)all.onclick=()=>{rnSelection='';rRelationshipNetwork()};
   const edit=$('#rn-edit');if(edit)edit.onclick=()=>rnEdit(group,selected);
