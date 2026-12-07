@@ -1370,6 +1370,8 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .ctc-cardt{flex:1;min-width:0}
 .ctc-cardt b{display:block;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ctc-cardt small{display:block;font-size:16px;color:var(--sub);margin-top:1px}
+.ctc-user-picker{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px}
+.ctc-user-picker select{width:auto;max-width:65%;padding:7px 9px}
 .ctc-sh{margin:0 13px 0 18px;padding:22px 0 8px;font-size:15px;color:var(--sub);border-bottom:1px solid var(--line)}
 .ctc-acts{position:absolute;right:0;top:0;bottom:0;display:flex}
 .ctc-acts button{width:72px;height:100%;padding:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:600;line-height:1;background:#9a9aa1}
@@ -4368,7 +4370,7 @@ async function fixMsgFmt(i){
  const t=d.transfer&&Number(d.transfer.amount)>0?Math.round(Number(d.transfer.amount)*100)/100:0;
  const items=[];
  for(let k=0;k<arr.length;k++){const x=arr[k],vm=x.match(/^\u0001V(\d+)\u0001$/);
-  if(vm){const tx=voices[+vm[1]];let au='simulated-voice';try{au=await makeVoice(tx)}catch(e){au='simulated-voice'}items.push({content:tx,audio:au})}else items.push({content:x})}
+  if(vm){const tx=voices[+vm[1]];let au='simulated-voice';try{au=await makeVoice(tx,m.role==='assistant'?pid:undefined)}catch(e){au='simulated-voice'}items.push({content:tx,audio:au})}else items.push({content:x})}
  const news=items.map((x,k)=>k?Object.assign({role:'assistant',t:m.t||Date.now()},x):Object.assign({},m,x));
  let pos=news.length;{const ti=c.search(/[\[［【]\s*(?:你向用户转账|用户向你转账|你给用户转账|你转账给用户)/);if(ti>=0&&!isJ)pos=Math.min(news.length,c.slice(0,ti).split(/\n+/).map(y=>y.trim()).filter(Boolean).length)}
  const j=h.indexOf(m);
@@ -7244,10 +7246,10 @@ function rProf(){
 }
 
 
-async function makeVoice(text){
+async function makeVoice(text,pid){
  const c=S.cfg||{};if(!c.voiceEnabled)return 'simulated-voice';if(!c.voiceKey)throw new Error('请先到设置 → 语音接入（MiniMax）填写 API Key');
  let base=(c.voiceBase||'https://api.minimax.io/v1').replace(/\/+$/,'');let url=base+'/t2a_v2';if(c.voiceGroupId)url+='?GroupId='+encodeURIComponent(c.voiceGroupId);
- const body={model:c.voiceModel||'speech-02-turbo',text:String(text).slice(0,10000),stream:false,voice_setting:{voice_id:c.voiceId||'female-shaonv',speed:Number(c.voiceSpeed)||1,vol:c.voiceVol==null?1:Number(c.voiceVol),pitch:Number(c.voicePitch)||0},audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1}};
+ const body={model:c.voiceModel||'speech-02-turbo',text:String(text).slice(0,10000),stream:false,voice_setting:{voice_id:(pid?String(P(pid)?.voiceId||'').trim():'')||c.voiceId||'female-shaonv',speed:Number(c.voiceSpeed)||1,vol:c.voiceVol==null?1:Number(c.voiceVol),pitch:Number(c.voicePitch)||0},audio_setting:{sample_rate:32000,bitrate:128000,format:'mp3',channel:1}};
  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+c.voiceKey},body:JSON.stringify(body)});if(!res.ok)throw new Error('HTTP '+res.status+'；请检查 API 地址、Key、Group ID 和 CORS');const j=await res.json();if(j.base_resp&&j.base_resp.status_code&&j.base_resp.status_code!==0)throw new Error(j.base_resp.status_msg||('MiniMax 错误 '+j.base_resp.status_code));let hex=j.data&&j.data.audio;if(!hex)throw new Error('接口没有返回 data.audio 音频数据');const bytes=new Uint8Array(hex.length/2);for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(hex.substr(i*2,2),16);const blob=new Blob([bytes],{type:'audio/mpeg'});return await new Promise((resolve,reject)=>{const rd=new FileReader();rd.onload=()=>resolve(rd.result);rd.onerror=()=>reject(new Error('音频读取失败'));rd.readAsDataURL(blob)});
 }
 function playVoice(src,transcript=''){if(src==='simulated-voice'){if('speechSynthesis' in window){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(transcript||'这是一条模拟语音消息');u.lang='zh-CN';speechSynthesis.speak(u)}catch(e){toast('当前浏览器无法播放模拟语音')}}else toast('这是一条模拟语音消息：'+(transcript||''));return}try{const a=new Audio(src);a.play().catch(()=>toast('浏览器未允许自动播放，请再点一次语音按钮'))}catch(e){toast('无法播放这条语音')}}
@@ -7421,10 +7423,20 @@ function showMsgMenu(groups){
  if(y+h>vh-12)y=Math.max(12,p.y-h-14);
  menu.style.left=x+'px';menu.style.top=y+'px';menu.style.setProperty('--ox',(p.x-x)+'px');menu.style.setProperty('--oy',(y>p.y?0:h)+'px');
 }
+async function messageToVoice(message){
+ const pid=cur,account=S.activeUserProfile,history=S.chats[pid],content=message.content;
+ if(!history?.includes(message)||message.audio||!content?.trim()||npcOf(pid))return;
+ try{
+  const audio=await makeVoice(content,pid);
+  if(S.activeUserProfile!==account||S.chats[pid]!==history||!history.includes(message)||message.content!==content||message.audio)return;
+  message.audio=audio;save();if(cur===pid)draw();
+ }catch(e){toast('语音合成失败：'+e.message)}
+}
 function messageMenu(i){const h=S.chats[cur],m=h[i];if(!m)return;const ast=m.role==='assistant';showMsgMenu([
  [{label:'多选消息',icon:'list',run:()=>{multiSelectMode=true;selectedMsgIndices.add(i);draw()}}],
  [{label:'复制消息',icon:'copy',run:()=>{const t=String(m.content||'').trim();if(!t)return toast('这条消息没有可复制的文字');ofCopy(t)}},
   {label:'编辑消息',icon:'edit',run:()=>modal(m.content||'',v=>{m.content=v;delete m.recalled;save();draw()})},
+  ...(ast&&!npcOf(cur)&&m.content?.trim()&&!m.audio&&!m.narr&&!m.stk&&!m.recalled?[{label:'转语音',icon:'edit',run:()=>messageToVoice(m)}]:[]),
   ...(ast?[{label:'修复格式',icon:'redo',run:()=>fixMsgFmt(i)}]:[]),
   ...(i>0?[{label:'上移一条',icon:'list',run:()=>moveMsg(i,-1)}]:[]),
   {label:'引用回复',icon:'quote',run:()=>setQuote(m)},
@@ -8807,7 +8819,23 @@ function ctcInit(name){const c=String(name||'').trim()[0]||'';if(!c)return'#';if
 function npcCtx(p){const ns=(S.npcs||[]).filter(n=>n.bind===p.id&&(n.name||n.prompt));if(!ns.length)return'';return'\n\n【NPC（该角色世界里的其他人物；可在合适时自然提及或出场，但不要抢戏，也不要替用户说话）】\n'+ns.map(n=>'- '+(n.name||'未命名')+(n.bio?'（'+n.bio+'）':'')+(n.prompt?'：'+n.prompt:'')).join('\n')}
 const ctcFind=(k,id)=>k==='p'?P(id):k==='n'?(S.npcs||[]).find(x=>x.id===id):S.userProfiles.find(x=>x.id===id);
 const ctcActive=()=>S.userProfiles.find(x=>x.id===S.activeUserProfile)||S.userProfiles[0];
-function ctcItems(){const out=[];S.personas.forEach(p=>out.push({k:'p',id:p.id,o:p,name:p.name||'未命名联系人',tag:p.blocked?'已拉黑':''}));(S.npcs||[]).forEach(n=>{const b=P(n.bind);out.push({k:'n',id:n.id,o:n,name:n.name||'未命名NPC',tag:'NPC'+(b?' · '+(b.name||''):'')})});return out}
+function ctcUserContacts(){
+ return S.personas.filter(p=>p.boundUser===ctcActive()?.id);
+}
+function ctcItems(){
+ const people=ctcUserContacts(),byId=new Map(people.map(p=>[p.id,p]));
+ return [
+  ...people.map(p=>({k:'p',id:p.id,o:p,name:p.name||'未命名联系人',tag:p.blocked?'已拉黑':''})),
+  ...(S.npcs||[]).filter(n=>byId.has(n.bind)).map(n=>({k:'n',id:n.id,o:n,name:n.name||'未命名NPC',tag:'NPC · '+(byId.get(n.bind).name||'未命名联系人')}))
+ ];
+}
+function ctcSwitchUser(id){
+ const user=S.userProfiles.find(u=>u.id===id);
+ if(!user||id===S.activeUserProfile)return;
+ switchUser(id);
+ S.me={name:user.name||'',handle:user.handle||'',bio:user.bio||'',avatar:user.avatar||''};
+ saveNow();rPersonas();toast('已切换到 '+(user.name||'未命名用户'));
+}
 function ctcSections(items){const gs=S.ctcGroups||[],secs=[];
  gs.forEach(g=>{const l=items.filter(i=>i.o.group===g);if(l.length)secs.push({label:g,idx:[...g][0],items:l})});
  const m={};items.filter(i=>!i.o.group||!gs.includes(i.o.group)).forEach(i=>{const k=ctcInit(i.name);(m[k]=m[k]||[]).push(i)});
@@ -8818,20 +8846,20 @@ function ctcClose(){if(CTC.open){CTC.open.style.transform='';CTC.open=null}}
 function ctcList(){
  const box=$('#plist');if(!box)return;ctcClose();
  const q=CTC.q.trim().toLowerCase(),items=ctcItems();
- S.ctcGroups=(S.ctcGroups||[]).filter(g=>items.some(i=>i.o.group===g));
  const act=ctcActive(),uA='<button data-a="edit" class="ctc-bl">编辑</button><button data-a="del" class="ctc-rd">删除</button>',pA='<button data-a="grp">分组</button>'+uA;
  const uRow=(u,t)=>ctcRow('u',u.id,u,u.name||'未命名用户',t,uA);
  let h='',idx=[];
  if(q){
-  const us=S.userProfiles.filter(u=>(u.name||'').toLowerCase().includes(q)||(u.handle||'').toLowerCase().includes(q)),
+  const us=[act].filter(u=>u&&((u.name||'').toLowerCase().includes(q)||(u.handle||'').toLowerCase().includes(q))),
    its=items.filter(i=>i.name.toLowerCase().includes(q)||(i.o.handle||'').toLowerCase().includes(q)||(i.o.group||'').toLowerCase().includes(q));
   h=(us.length+its.length)?`<div class="ctc-sec"><div class="ctc-sh">搜索结果</div>${us.map(u=>uRow(u,u.id===act.id?'本人':'用户')).join('')}${its.map(i=>ctcRow(i.k,i.id,i.o,i.name,i.tag,pA)).join('')}</div>`:'<div class="ctc-empty">没有找到相关联系人</div>';
  }else{
-  h=`<div class="ctc-me">${ctcRow('u',act.id,act,act.name||'未命名用户','',uA,true)}</div><div class="ctc-sec"><div class="ctc-sh">用户</div>${S.userProfiles.map(u=>uRow(u,u.id===act.id?'本人':'')).join('')}</div>`;
+  h=`<div class="ctc-me">${ctcRow('u',act.id,act,act.name||'未命名用户','',uA,true)}</div><div class="ctc-sec"><div class="ctc-sh ctc-user-picker"><label for="ctc-active-user">用户</label><select id="ctc-active-user">${S.userProfiles.map(u=>`<option value="${esc(u.id)}"${u.id===act.id?' selected':''}>${esc(u.name||'未命名用户')}</option>`).join('')}</select></div></div>`;
   ctcSections(items).forEach((sc,i)=>{h+=`<div class="ctc-sec" id="ctc-s-${i}"><div class="ctc-sh">${esc(sc.label)}</div>${sc.items.map(it=>ctcRow(it.k,it.id,it.o,it.name,it.tag,pA)).join('')}</div>`;idx.push({id:'ctc-s-'+i,label:sc.idx})});
   if(!items.length)h+='<div class="ctc-empty">还没有联系人，点右下角 + 添加</div>';
  }
  box.innerHTML=h;
+ const selector=box.querySelector('#ctc-active-user');if(selector)selector.onchange=()=>ctcSwitchUser(selector.value);
  const ix=$('#ctc-index');ix.className='ctc-index'+(idx.length>12?' dense':'');ix.style.display=idx.length>=2?'':'none';
  ix.innerHTML=idx.map((x,i)=>`<b data-t="${x.id}">${esc(x.label)}</b>${i<idx.length-1?'<i></i>':''}`).join('');
  ctcBindRows(box);
@@ -8863,7 +8891,7 @@ function ctcDel(k,o){
   const n=ctcActive();S.me={name:n.name||'',handle:n.handle||'',bio:n.bio||'',avatar:n.avatar||''}}
  saveNow();ctcList();toast('已删除')}
 function ctcGenerateNpcs(){
- const chars=S.personas.filter(p=>!p.blocked&&(p.prompt?.trim()||p.bio?.trim()));
+ const chars=ctcUserContacts().filter(p=>!p.blocked&&(p.prompt?.trim()||p.bio?.trim()));
  if(!chars.length)return report('请先给联系人填写角色人设或简介');
  const mask=document.createElement('div');
  mask.className='ctc-mask';
@@ -8938,7 +8966,7 @@ function ctcEdit(kind,o,isNew){
  let f=`<div class="ctc-edav"><button class="ctc-av e-av" type="button">${av(d)}</button><span class="note">点击头像更换</span></div><label>名字</label><input class="e-name" value="${esc(d.name||'')}" placeholder="名字">`;
  if(kind!=='n')f+=`<label>账号（@）</label><input class="e-handle" value="${esc(d.handle||'')}" placeholder="账号">`;
  if(kind==='u')f+=`<label>个人简介（显示在聊天 app 个人主页）</label><textarea class="e-sign" rows="3" placeholder="随便写一段文案，比如一句话、签名…">${esc(d.sign||'')}</textarea><label>用户人设（只告诉 AI，不会显示在主页）</label><textarea class="e-bio" rows="8" placeholder="写下你的身份、性格、和角色的关系…">${esc(d.bio||'')}</textarea><button class="btn e-import" type="button" style="margin-top:10px">从文件导入</button><button class="btn e-export" type="button" style="margin-top:10px">导出此人设</button>`;
- if(kind==='p')f+=`<label>简介</label><input class="e-bio" value="${esc(d.bio||'')}" placeholder="简介"><label>绑定用户</label><select class="e-bind"><option value="">不绑定</option>${S.userProfiles.map(u=>`<option value="${esc(u.id)}"${d.boundUser===u.id?' selected':''}>${esc(u.name||'未命名')}</option>`).join('')}</select><label>开场白</label><textarea class="e-greet" rows="2">${esc(d.greet||'')}</textarea><label>角色人设</label><textarea class="e-prompt" rows="7" placeholder="填写角色设定与说话方式">${esc(d.prompt||'')}</textarea><button class="btn e-import" type="button" style="margin-top:10px">从文件导入人设</button><button class="btn e-export" type="button" style="margin-top:10px">导出此人设</button><label>生图锁脸</label><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="e-face-pv" style="width:64px;height:64px;border-radius:14px;background:rgba(128,128,128,.14) center/cover no-repeat;display:grid;place-items:center;font-size:12px;color:var(--sub)"></div><button class="btn e-face" type="button" style="margin:0;width:auto;padding:8px 14px">上传参照脸</button><button class="btn e-face-clr" type="button" style="margin:0;width:auto;padding:8px 14px">清除</button></div><div class="ctc-hint">设置后，这个角色生图时会以这张脸作为参照图。GPT 走 /images/edits；NovelAI 4.5 走角色参考，NovelAI 4 走氛围迁移（需要中转站支持）。</div>`+grp;
+ if(kind==='p')f+=`<label>简介</label><input class="e-bio" value="${esc(d.bio||'')}" placeholder="简介"><label>绑定用户</label><select class="e-bind"><option value="">不绑定</option>${S.userProfiles.map(u=>`<option value="${esc(u.id)}"${d.boundUser===u.id?' selected':''}>${esc(u.name||'未命名')}</option>`).join('')}</select><label>开场白</label><textarea class="e-greet" rows="2">${esc(d.greet||'')}</textarea><label>角色人设</label><textarea class="e-prompt" rows="7" placeholder="填写角色设定与说话方式">${esc(d.prompt||'')}</textarea><button class="btn e-import" type="button" style="margin-top:10px">从文件导入人设</button><button class="btn e-export" type="button" style="margin-top:10px">导出此人设</button><label>生图锁脸</label><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="e-face-pv" style="width:64px;height:64px;border-radius:14px;background:rgba(128,128,128,.14) center/cover no-repeat;display:grid;place-items:center;font-size:12px;color:var(--sub)"></div><button class="btn e-face" type="button" style="margin:0;width:auto;padding:8px 14px">上传参照脸</button><button class="btn e-face-clr" type="button" style="margin:0;width:auto;padding:8px 14px">清除</button></div><div class="ctc-hint">设置后，这个角色生图时会以这张脸作为参照图。GPT 走 /images/edits；NovelAI 4.5 走角色参考，NovelAI 4 走氛围迁移（需要中转站支持）。</div><label>MiniMax 音色 ID</label><input class="e-voice-id" value="${esc(d.voiceId||'')}" placeholder="留空使用全局音色" autocomplete="off">`+grp;
  if(kind==='n')f+=`<label>身份简介</label><input class="e-bio" value="${esc(d.bio||'')}" placeholder="如：咖啡店老板、他的同事"><label>NPC 设定</label><textarea class="e-prompt" rows="6" placeholder="外貌、性格、说话方式、与角色或用户的关系…">${esc(d.prompt||'')}</textarea><label>绑定联系人</label><select class="e-bind"><option value="">不绑定</option>${S.personas.map(p=>`<option value="${esc(p.id)}"${d.bind===p.id?' selected':''}>${esc(p.name||'未命名联系人')}</option>`).join('')}</select><div class="ctc-hint">绑定后，与该联系人聊天时 AI 会知道这位 NPC 的存在。</div>`+grp;
  const canDel=!isNew&&!(kind==='u'&&S.userProfiles.length<2);
  mask.innerHTML=`<div class="ctc-sheet"><div class="ctc-sh-h"><button class="e-cancel" type="button">取消</button><h3>${isNew?'新增':'编辑'}${T}</h3><button class="e-ok" type="button" style="color:var(--ink);font-weight:700">保存</button></div>${f}${canDel?`<div class="ctc-foot"><button class="btn del e-del" type="button">删除${T}</button></div>`:''}</div>`;
@@ -8948,9 +8976,9 @@ function ctcEdit(kind,o,isNew){
  const gs=q('.e-grp');if(gs)gs.onchange=async()=>{if(gs.value!=='__new')return;const v=((await sgPrompt('新建分组','','分组名称'))||'').trim();if(!v){gs.value=d.group||'';return}const op=document.createElement('option');op.value=v;op.textContent=v;gs.insertBefore(op,gs.lastElementChild);gs.value=v};
  const im=q('.e-import');if(im)im.onclick=()=>importTextFile((t,n)=>{let j;try{j=JSON.parse(t)}catch(_){}
   if(kind==='u'){if(j&&typeof j==='object'){if(j.name)q('.e-name').value=j.name;if(j.handle)q('.e-handle').value=j.handle;q('.e-bio').value=j.bio||j.description||q('.e-bio').value;if(j.avatar){d.avatar=j.avatar;q('.e-av').innerHTML=av(d)}}else q('.e-bio').value=t}
-  else{let v=t;if(j&&typeof j==='object'){v=j.prompt||j.persona||j.character_prompt||j.description||j.content||j.text||t;if(j.name)q('.e-name').value=j.name;if(j.handle)q('.e-handle').value=j.handle;if(j.bio)q('.e-bio').value=j.bio;if(j.greet)q('.e-greet').value=j.greet}q('.e-prompt').value=typeof v==='string'?v:JSON.stringify(v,null,2)}
+  else{let v=t;if(j&&typeof j==='object'){v=j.prompt||j.persona||j.character_prompt||j.description||j.content||j.text||t;if(j.name)q('.e-name').value=j.name;if(j.handle)q('.e-handle').value=j.handle;if(j.bio)q('.e-bio').value=j.bio;if(j.greet)q('.e-greet').value=j.greet;if(typeof j.voiceId==='string')q('.e-voice-id').value=j.voiceId}q('.e-prompt').value=typeof v==='string'?v:JSON.stringify(v,null,2)}
   toast('已导入：'+n)},{noJson:true});
-  {const ex=q('.e-export');if(ex)ex.onclick=()=>{const v=x=>{const e=q(x);return e?e.value:''};const it=kind==='u'?{type:'u',name:v('.e-name').trim()||d.name||'',handle:v('.e-handle').trim(),bio:v('.e-bio'),sign:v('.e-sign'),avatar:d.avatar||''}:{type:'p',name:v('.e-name').trim()||d.name||'',handle:v('.e-handle').trim(),bio:v('.e-bio').trim(),prompt:v('.e-prompt'),greet:v('.e-greet'),group:v('.e-grp')==='__new'?'':v('.e-grp'),avatar:d.avatar||''};if(!it.name&&!(it.prompt||it.bio))return toast('先填写内容再导出');xrDownloadPersonas([it])}}
+  {const ex=q('.e-export');if(ex)ex.onclick=()=>{const v=x=>{const e=q(x);return e?e.value:''};const it=kind==='u'?{type:'u',name:v('.e-name').trim()||d.name||'',handle:v('.e-handle').trim(),bio:v('.e-bio'),sign:v('.e-sign'),avatar:d.avatar||''}:{type:'p',name:v('.e-name').trim()||d.name||'',handle:v('.e-handle').trim(),bio:v('.e-bio').trim(),prompt:v('.e-prompt'),greet:v('.e-greet'),voiceId:v('.e-voice-id').trim(),group:v('.e-grp')==='__new'?'':v('.e-grp'),avatar:d.avatar||''};if(!it.name&&!(it.prompt||it.bio))return toast('先填写内容再导出');xrDownloadPersonas([it])}}
   {const fl=q('.e-face');if(fl){const pv=q('.e-face-pv'),cl=q('.e-face-clr'),sync=()=>{pv.style.backgroundImage=d.faceLock?'url("'+d.faceLock+'")':'';pv.textContent=d.faceLock?'':'未设置';cl.style.display=d.faceLock?'':'none'};sync();
    fl.onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=async()=>{const f=i.files&&i.files[0];if(!f)return;try{d.faceLock=await faceCompress(f);sync()}catch(e){toast('图片读取失败')}};i.click()};
    cl.onclick=()=>{d.faceLock='';sync()}}}
@@ -8958,7 +8986,7 @@ function ctcEdit(kind,o,isNew){
  q('.e-ok').onclick=()=>{
   const nm=q('.e-name').value.trim(),v=x=>{const e=q(x);return e?e.value:''};
   if(kind==='u')Object.assign(o,{name:nm||'未命名用户',handle:v('.e-handle').trim(),bio:v('.e-bio'),sign:v('.e-sign'),avatar:d.avatar||''});
-  else if(kind==='p')Object.assign(o,{name:nm||'未命名联系人',handle:v('.e-handle').trim(),bio:v('.e-bio').trim(),greet:v('.e-greet'),prompt:v('.e-prompt'),boundUser:v('.e-bind'),avatar:d.avatar||'',faceLock:d.faceLock||''});
+  else if(kind==='p')Object.assign(o,{name:nm||'未命名联系人',handle:v('.e-handle').trim(),bio:v('.e-bio').trim(),greet:v('.e-greet'),prompt:v('.e-prompt'),boundUser:v('.e-bind'),avatar:d.avatar||'',faceLock:d.faceLock||'',voiceId:v('.e-voice-id').trim()});
   else Object.assign(o,{name:nm||'未命名NPC',bio:v('.e-bio').trim(),prompt:v('.e-prompt'),bind:v('.e-bind'),avatar:d.avatar||''});
   if(kind!=='u'){const g=v('.e-grp');o.group=g==='__new'?'':g;if(o.group&&!S.ctcGroups.includes(o.group))S.ctcGroups.push(o.group)}
   if(isNew){(kind==='u'?S.userProfiles:kind==='p'?S.personas:S.npcs).push(o)}
@@ -8976,7 +9004,7 @@ function ctcEdit(kind,o,isNew){
   if(CTC.open){ctcClose();return}
   if(!o)return;
   if(k==='n'){if(!P(id))return toast('请先绑定当前用户的联系人');cur=id;go('chat');return}
-  if(k==='u'&&id!==S.activeUserProfile){switchUser(id);S.me={name:o.name||'',handle:o.handle||'',bio:o.bio||'',avatar:o.avatar||''};saveNow();ctcList();toast('已切换到 '+(o.name||'未命名用户'))}
+  if(k==='u')ctcSwitchUser(id)
  });
  const qi=$('#ctc-q');qi.oninput=()=>{CTC.q=qi.value;ctcList()};
  const ix=$('#ctc-index'),jump=e=>{const el=document.elementFromPoint(e.clientX,e.clientY),b=el&&el.closest&&el.closest('#ctc-index [data-t]');if(!b)return;const t=document.getElementById(b.dataset.t);if(t)box.scrollTop=t.offsetTop-4};
@@ -8986,8 +9014,9 @@ function ctcEdit(kind,o,isNew){
  $('#addp').onclick=()=>iosSheet({items:[
   {label:'添加联系人',run:()=>ctcEdit('p',{id:uid(),name:'',handle:'',bio:'',prompt:'',greet:'',avatar:'',boundUser:S.activeUserProfile,group:''},1)},
   {label:'新增用户',run:()=>ctcEdit('u',{id:uid(),name:'',handle:'',bio:'',avatar:'',background:''},1)},
-  {label:'新增NPC',run:()=>ctcEdit('n',{id:uid(),name:'',bio:'',prompt:'',avatar:'',bind:(S.personas.find(p=>!p.blocked)||{}).id||'',group:''},1)},
+  {label:'新增NPC',run:()=>ctcEdit('n',{id:uid(),name:'',bio:'',prompt:'',avatar:'',bind:(ctcUserContacts().find(p=>!p.blocked)||{}).id||'',group:''},1)},
   {label:'批量生成 NPC',run:ctcGenerateNpcs},
+  ...(S.personas.some(p=>!S.userProfiles.some(u=>u.id===p.boundUser))?[{label:'分配未绑定角色',run:()=>iosSheet({title:'选择未绑定角色',items:S.personas.filter(p=>!S.userProfiles.some(u=>u.id===p.boundUser)).map(p=>({label:p.name||'未命名联系人',run:()=>ctcEdit('p',p)}))})}]:[]),
    {label:'导入人设包',run:()=>xrImportFiles('persona')},
    {label:'导出人设包',run:()=>xrExportPick('persona','选择要导出的人设')},
   ]});
@@ -9691,7 +9720,7 @@ async function speak(C,raw,tok,gap){
  const [text,tr]=splitTr(raw);if(!text)return;
  let src=null;
  if(gap){C.typing=true;logPaint()}
- if(vOn()){try{src=await makeVoice(text)}catch(e){if(!C.vWarn){C.vWarn=1;toast('语音合成失败，已改为文字：'+(e&&e.message||e))}}}
+ if(vOn()){try{src=await makeVoice(text,C.pid)}catch(e){if(!C.vWarn){C.vWarn=1;toast('语音合成失败，已改为文字：'+(e&&e.message||e))}}}
  if(CALL!==C||tok!==C.token)return;
  C.typing=false;addLine(C,'a',text,tr);
  if(src&&src!=='simulated-voice')await play(C,src,tok);
@@ -13309,7 +13338,7 @@ function xrDownloadPersonas(list){const nm=list.length===1?list[0].name:'人设�
 XR.persona={
  items(){return [...(S.personas||[]).map(p=>({id:'p:'+p.id,name:p.name||'未命名联系人',sub:'角色人设'})),...(S.userProfiles||[]).map(u=>({id:'u:'+u.id,name:u.name||'未命名用户',sub:'用户人设'}))]},
  list(ids){const set=new Set(ids),L=[];
-  (S.personas||[]).forEach(p=>{if(set.has('p:'+p.id))L.push({type:'p',name:p.name||'',handle:p.handle||'',bio:p.bio||'',prompt:p.prompt||'',greet:p.greet||'',group:p.group||'',avatar:p.avatar||''})});
+  (S.personas||[]).forEach(p=>{if(set.has('p:'+p.id))L.push({type:'p',name:p.name||'',handle:p.handle||'',bio:p.bio||'',prompt:p.prompt||'',greet:p.greet||'',voiceId:p.voiceId||'',group:p.group||'',avatar:p.avatar||''})});
   (S.userProfiles||[]).forEach(u=>{if(set.has('u:'+u.id))L.push({type:'u',name:u.name||'',handle:u.handle||'',bio:u.bio||'',sign:u.sign||'',avatar:u.avatar||''})});return L},
  pack(ids,title){const L=this.list(ids);return [xrFileOf(xrSafe(title||(L.length===1?L[0].name:'人设包'))+'.json','application/json',xrPersonaJson(L))]},
  async unpack(t,base){const j=xrParse(t);let arr=null;
@@ -13319,7 +13348,7 @@ XR.persona={
   S.ctcGroups=S.ctcGroups||[];let n=0,skip=0;
   arr.forEach(x=>{if(!x||typeof x!=='object')return;const u=x.type==='u',name=String(x.name||base||'未命名').slice(0,40);
    if(u){const bio=String(x.bio||x.description||'');if(S.userProfiles.some(y=>y.name===name&&(y.bio||'')===bio)){skip++;return}S.userProfiles.push({id:uid(),name,handle:String(x.handle||''),bio,sign:String(x.sign||''),avatar:String(x.avatar||''),background:''});n++}
-   else{const prompt=String(x.prompt||x.persona||x.description||x.content||'');if(!prompt.trim()&&!String(x.bio||'').trim())return;if((S.personas||[]).some(y=>y.name===name&&(y.prompt||'')===prompt)){skip++;return}const g=String(x.group||'');if(g&&!S.ctcGroups.includes(g))S.ctcGroups.push(g);S.personas.push({id:uid(),name,handle:String(x.handle||''),bio:String(x.bio||''),prompt,greet:String(x.greet||''),avatar:String(x.avatar||''),boundUser:S.activeUserProfile,group:g,faceLock:''});n++}});
+   else{const prompt=String(x.prompt||x.persona||x.description||x.content||'');if(!prompt.trim()&&!String(x.bio||'').trim())return;if((S.personas||[]).some(y=>y.name===name&&(y.prompt||'')===prompt)){skip++;return}const g=String(x.group||'');if(g&&!S.ctcGroups.includes(g))S.ctcGroups.push(g);S.personas.push({id:uid(),name,handle:String(x.handle||''),bio:String(x.bio||''),prompt,greet:String(x.greet||''),voiceId:typeof x.voiceId==='string'?x.voiceId.trim():'',avatar:String(x.avatar||''),boundUser:S.activeUserProfile,group:g,faceLock:''});n++}});
   if(!n&&!skip)return{n:0,bad:'没有可导入的人设'};
   save();try{ctcList()}catch(e){}return{n,skip}}
 };
