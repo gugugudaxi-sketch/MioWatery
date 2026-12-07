@@ -1092,17 +1092,18 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-cset,#v-cset .body{background:#f2f2f7}
 [data-theme=dark] #v-cset,[data-theme=dark] #v-cset .body{background:#000}
 .is-wrap{padding:6px 16px 48px}
+#v-cset .rn-preview{margin-bottom:14px}
 #v-cset .rn-open{width:100%;text-align:left;background:none}
-#v-cset .rn-graph{position:relative;margin:0 8px 8px;border-radius:9px;background:#f8f8fa;height:190px;overflow:auto}
-#v-cset .rn-graph.rn-full{height:clamp(285px,53vh,445px)}
+#v-cset .rn-graph{position:relative;margin:0 8px 8px;border-radius:9px;background:#f8f8fa;height:174px;overflow:auto}
+#v-cset .rn-graph.rn-full{height:clamp(265px,43vh,375px)}
 [data-theme=dark] #v-cset .rn-graph{background:#262629}
-.rn-map{position:relative;min-width:100%;height:100%;min-height:180px}
+.rn-map{position:relative;min-width:100%;height:100%;min-height:174px}
 .rn-map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .rn-node{position:absolute;display:grid;justify-items:center;gap:2px;transform:translate(-50%,-15px);padding:0 2px;white-space:nowrap;font-size:12px}
 .rn-node .av{width:30px;height:30px;border:2px solid var(--bg);font-size:13px}
 .rn-full .rn-node{transform:translate(-50%,-19px)}
 .rn-full .rn-node .av{width:38px;height:38px;font-size:15px}
-.rn-node span:last-child{background:var(--bg);border-radius:4px;padding:1px 4px}
+.rn-node span:last-child{background:var(--bg);border-radius:4px;padding:1px 4px;max-width:112px;overflow:hidden;text-overflow:ellipsis}
 .rn-node[aria-pressed=true] .av{outline:1px solid currentColor;outline-offset:2px}
 .rn-node.rn-dim{opacity:.42}
 .rn-event{padding:12px 16px}
@@ -7665,19 +7666,29 @@ function rnEdges(group){
   const saved=(group.owner.relationships||[]).filter(r=>ids.has(r.from)&&ids.has(r.to)&&r.from!==r.to);
   return [...group.people.slice(1).filter(p=>!saved.some(r=>(r.from===group.owner.id&&r.to===p.id)||(r.to===group.owner.id&&r.from===p.id))).map(p=>({from:group.owner.id,to:p.id,label:'绑定 NPC'})),...saved];
 }
+function rnPositions(count){
+  const center=[.49,.47];
+  const npcCount=count-1;
+  if(npcCount<=4){
+    const layout=[[.24,.24],[.76,.30],[.19,.69],[.73,.76]];
+    return [center,...layout.slice(0,npcCount)];
+  }
+  return [center,...Array.from({length:npcCount},(_,i)=>{
+    const angle=2*Math.PI*i/npcCount-.98;
+    const radius=i%2?.88:1;
+    return [.5+.32*radius*Math.cos(angle),.46+.32*radius*Math.sin(angle)];
+  })];
+}
 function rnGraph(box,group,selected,onSelect,compact=false){
   const {people}=group,edges=rnEdges(group),count=people.length;
   const map=document.createElement('div');map.className='rn-map';
   map.style.width=Math.max(0,(count-1)*53+48)+'px';
   const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');map.append(canvas);
-  const positions=[[.5,.46],...people.slice(1).map((_,i)=>{
-    const angle=2*Math.PI*i/Math.max(1,count-1)-Math.PI/2;
-    return [.5+.36*Math.cos(angle),.46+.32*Math.sin(angle)];
-  })];
+  const positions=rnPositions(count);
   const connected=new Set(edges.filter(r=>r.from===selected||r.to===selected).flatMap(r=>[r.from,r.to]));
   people.forEach((person,i)=>{
     const button=document.createElement('button');
-    button.type='button';button.className='rn-node'+(selected&&selected!==person.id&&!connected.has(person.id)?' rn-dim':'');
+    button.type='button';button.title=person.name||'未命名';button.className='rn-node'+(selected&&selected!==person.id&&!connected.has(person.id)?' rn-dim':'');
     button.style.left=100*positions[i][0]+'%';button.style.top=100*positions[i][1]+'%';
     if(!compact)button.setAttribute('aria-pressed',String(selected===person.id));
     button.innerHTML='<span class="av">'+av(person)+'</span><span>'+esc(person.name||'未命名')+'</span>';
@@ -7696,9 +7707,12 @@ function rnGraph(box,group,selected,onSelect,compact=false){
       const [x,y]=pts.get(from),[u,v]=pts.get(to);
       const direct=from===group.owner.id||to===group.owner.id;
       const active=!selected||from===selected||to===selected;
-      ctx.globalAlpha=active?.54:.18;ctx.strokeStyle=ink;ctx.lineWidth=active?1.3:1;
-      ctx.setLineDash(direct?[]:[3,3]);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke();
-      if(!compact&&active&&(selected||edges.length<=10))labels.push([label,(x+u)/2,(y+v)/2]);
+      const dx=u-x,dy=v-y,length=Math.hypot(dx,dy)||1;
+      const bend=Math.min(22,length*.20)*(direct?.82:1.15);
+      const cx=(x+u)/2-dy/length*bend,cy=(y+v)/2+dx/length*bend;
+      ctx.globalAlpha=active?(direct?.34:.56):.13;ctx.strokeStyle=ink;ctx.lineWidth=active?1.25:1;
+      ctx.setLineDash(direct?[]:[3,3]);ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(cx,cy,u,v);ctx.stroke();
+      if(!compact&&active&&label!=='绑定 NPC'&&(selected||edges.length<=10))labels.push([label,(x+2*cx+u)/4,(y+2*cy+v)/4]);
     });
     ctx.globalAlpha=1;ctx.font='12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
     labels.forEach(([label,x,y])=>{
@@ -7765,7 +7779,7 @@ function rCset(){
   {const ttl=document.querySelector('#v-cset .bar h2');if(ttl)ttl.textContent='聊天设置'}
   const p=P(cur),cc=CC(cur),npc=!!npcOf(cur),group=rnGroup(cur);
   $('#cbody').innerHTML=`<div class="is-wrap">
-${group?`<div class="is-g"><button type="button" class="is-c is-tap rn-open" id="rn-open"><span class="is-t"><b>关系网</b><small>${esc(group.owner.name||'未命名')} · ${group.people.length} 人</small></span><span class="is-chev">${rpSvg('chr')}</span></button><div class="rn-graph" id="rn-mini"></div></div>`:''}
+${group?`<div class="is-g rn-preview"><button type="button" class="is-c is-tap rn-open" id="rn-open"><span class="is-t"><b>关系网</b><small>${esc(group.owner.name||'未命名')} · ${group.people.length} 人</small></span><span class="is-chev">${rpSvg('chr')}</span></button><div class="rn-graph" id="rn-mini"></div></div>`:''}
 ${npc?'':`  <div class="is-g"><div class="is-c is-tap is-prof" data-go="personas"><div class="av">${av(p)}</div><div class="is-t"><b>${esc(p.name)}</b><small>编辑名字、简介、开场白、人设提示词</small></div><span class="is-chev">${rpSvg('chr')}</span></div></div>
 `}  <div class="is-h">翻译</div>
   <div class="is-g">
