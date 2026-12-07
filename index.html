@@ -952,10 +952,12 @@ button.mu-av{border:0;cursor:pointer}
 .nt-det .nt-c{background:#f2f2f7}
 [data-theme=dark] .nt-det .nt-c{background:#1c1c1e}
 .voice-msg.voice-msg{padding:5px 12px;gap:9px}
-.voice-msg .voice-controls{display:grid;grid-template-columns:30px minmax(48px,1fr) 30px;align-items:center;width:100%}
+.voice-msg .voice-controls{display:grid;grid-template-columns:30px minmax(48px,1fr) max-content;column-gap:7px;align-items:center;width:100%}
 .voice-msg.voice-msg .voice-play{min-height:30px;width:30px;justify-content:center;margin:0}
 .voice-msg .voice-toggle{display:grid;place-items:center;min-height:30px;padding:0;border:0;background:transparent;color:inherit;cursor:pointer}
-.voice-msg .voice-toggle .voice-wave{margin:0;justify-content:center}
+.voice-msg .voice-toggle .voice-wave{margin:0;width:100%;justify-content:space-between}
+.voice-msg.show-text .voice-toggle{padding-inline:3px}
+.voice-duration{min-width:22px;text-align:right;font-size:.75em;font-variant-numeric:tabular-nums;opacity:.72;white-space:nowrap}
 .voice-msg.voice-msg .voice-arrow{width:24px;height:24px}
 .voice-msg.voice-msg .voice-arrow:before{border-top-width:4px;border-bottom-width:4px;border-left-width:6px}
 .voice-msg.voice-msg .voice-wave{height:22px;min-width:48px}
@@ -7334,7 +7336,7 @@ function bub(m,i,first,last){
   r.innerHTML=`<div class="av" ${!me&&i>=0?'data-thought-i="'+i+'" title="查看角色内心想法"':''}>${av(u)}</div><div class="col">${first&&!me?`<div class="nm">${esc((CC(cur).roleNote||'').trim()||u.name)}</div>`:''}${quoteHTML(m,me)}<div class="bw"><div class="m"></div>${last&&m.t&&CC(cur).tsMode!=='wx'?`<span class="tm">${hm(m.t)}</span>`:''}</div></div>`;
   if(!me&&m.reasoning&&S.cfg.showRsn!==false){const w=document.createElement('div');w.className='rsn';w.innerHTML='<button type="button" class="rsn-h">思维链<i>›</i></button><div class="rsn-b">'+esc(m.reasoning)+'</div>';w.querySelector('.rsn-h').onclick=ev=>{ev.stopPropagation();w.classList.toggle('on')};const bw=r.querySelector('.bw');bw.parentNode.insertBefore(w,bw)}
   const el=r.querySelector('.m'),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);
-  if(m.clip){clipRender(el,m)}else if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.photoText){el.classList.add('photo-text-msg');el.innerHTML='<div class="pt-card">'+esc(m.photoText)+'</div>'}else if(m.image){el.classList.add('image-msg');el.innerHTML=`${m.content?`<div>${esc(m.content)}</div>`:''}<img src="${m.image}" alt="聊天图片" style="display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px;margin-top:${m.content?'6px':'0'}">`}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio||m.voiceMessage){el.classList.add('voice-msg');el.innerHTML=`<div class="voice-controls"><button type="button" class="voice-play" data-play-audio="${i}" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span></button><button type="button" class="voice-toggle" aria-label="展开或收起语音文字" aria-expanded="false"><span class="voice-wave" aria-hidden="true">${'<i></i>'.repeat(9)}</span></button></div><span class="voice-transcript">${esc(m.content||'语音消息')}${CC(cur).trOn&&m.tr?'<span class="voice-translation">'+esc(m.tr)+'</span>':''}</span>`;el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();const button=ev.target.closest('.voice-play');if(button){playChatVoice(m,button);return}const toggle=ev.target.closest('.voice-toggle');if(toggle)toggle.setAttribute('aria-expanded',String(el.classList.toggle('show-text')))})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(CC(cur).trOn&&m.trOpen&&m.role==='assistant'&&!m.image&&!m.audio&&!m.voiceMessage&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
+  if(m.clip){clipRender(el,m)}else if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.photoText){el.classList.add('photo-text-msg');el.innerHTML='<div class="pt-card">'+esc(m.photoText)+'</div>'}else if(m.image){el.classList.add('image-msg');el.innerHTML=`${m.content?`<div>${esc(m.content)}</div>`:''}<img src="${m.image}" alt="聊天图片" style="display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px;margin-top:${m.content?'6px':'0'}">`}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio||m.voiceMessage){el.classList.add('voice-msg');el.innerHTML=`<div class="voice-controls"><button type="button" class="voice-play" data-play-audio="${i}" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span></button><button type="button" class="voice-toggle" aria-label="展开或收起语音文字" aria-expanded="false"><span class="voice-wave" aria-hidden="true">${'<i></i>'.repeat(9)}</span></button><span class="voice-duration"></span></div><span class="voice-transcript">${esc(m.content||'语音消息')}${CC(cur).trOn&&m.tr?'<span class="voice-translation">'+esc(m.tr)+'</span>':''}</span>`;showVoiceDuration(m,el.querySelector('.voice-duration'));el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();const button=ev.target.closest('.voice-play');if(button){playChatVoice(m,button);return}const toggle=ev.target.closest('.voice-toggle');if(toggle)toggle.setAttribute('aria-expanded',String(el.classList.toggle('show-text')))})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(CC(cur).trOn&&m.trOpen&&m.role==='assistant'&&!m.image&&!m.audio&&!m.voiceMessage&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
 }
 function applyChatWall(){const v=$('#v-chat');if(!v)return;const u=(CC(cur).wall||S.chatWall||'');v.style.backgroundImage=u?`url("${String(u).replace(/"/g,'%22')}")`:'';v.style.backgroundSize='cover';v.style.backgroundPosition='center';v.classList.toggle('has-wall',!!u)}
 function pickWall(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.82))};im.src=URL.createObjectURL(f)};i.click()}
@@ -7464,6 +7466,27 @@ function showMsgMenu(groups){
  if(y+h>vh-12)y=Math.max(12,p.y-h-14);
  menu.style.left=x+'px';menu.style.top=y+'px';menu.style.setProperty('--ox',(p.x-x)+'px');menu.style.setProperty('--oy',(y>p.y?0:h)+'px');
 }
+const voiceDurationCache=new WeakMap();
+function showVoiceDuration(message,label){
+ if(!label)return;
+ const src=message.audio;
+ label.textContent='—';
+ if(!src||src==='simulated-voice')return;
+ let entry=voiceDurationCache.get(message);
+ if(entry?.src!==src){
+  entry={src,duration:new Promise(resolve=>{
+   const audio=new Audio();
+   audio.preload='metadata';
+   audio.onloadedmetadata=()=>resolve(audio.duration);
+   audio.onerror=()=>resolve(NaN);
+   audio.src=src;
+  })};
+  voiceDurationCache.set(message,entry);
+ }
+ entry.duration.then(seconds=>{
+  if(message.audio===src&&Number.isFinite(seconds)&&seconds>0)label.textContent=Math.max(1,Math.round(seconds))+'″';
+ });
+}
 const voiceMessagePending=new WeakSet();
 async function playChatVoice(message,button){
  if(message.audio)return playVoice(message.audio,message.content);
@@ -7478,6 +7501,7 @@ async function playChatVoice(message,button){
   const audio=await makeVoice(content,pid);
   if(!valid())return;
   message.audio=audio;
+  showVoiceDuration(message,button.closest('.voice-controls')?.querySelector('.voice-duration'));
   const saved=save();
   if(cur===pid&&button.isConnected)playVoice(audio,content);
   if(!await saved&&cur===pid&&valid())toast('音频未能保存，本次打开期间仍可播放');
