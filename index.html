@@ -1527,6 +1527,8 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 [data-theme=dark] .of-pill{background:#48484a;box-shadow:none}
 .of-body{flex:1;min-height:0;display:flex;flex-direction:column}
 .of-list{flex:1;min-height:0;overflow:auto;padding:6px 20px 12px;-webkit-overflow-scrolling:touch}
+#of-list{overflow-anchor:none}
+#of-list::after{content:"";display:block;height:var(--of-read-tail,0px)}
 .of-m{margin:14px 0}.of-m.me{text-align:right}
 .of-n{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-bottom:5px}.of-m.me .of-n{justify-content:flex-end}
 .of-na{width:20px;height:20px;border-radius:50%;overflow:hidden;background:var(--av);color:var(--ink);display:grid;place-items:center;font-size:11px;flex:none;font-style:normal}.of-na img{width:100%;height:100%;object-fit:cover}
@@ -3620,11 +3622,66 @@ function ofNpcAvatars(message,p){
   return `<i class="of-na" role="img" aria-label="${label}" title="${label}">${n.avatar?`<img src="${esc(n.avatar)}" alt="">`:esc([...name][0])}</i>`;
  }).join('')}</span>`;
 }
-function ofMsgHtml(m,i){const me=m.role==='user',p=P(ofS().char)||{};return `<div class="of-m ${me?'me':'ta'}" data-i="${i}"><div class="of-n">${ofNameHtml(me,p)}${me?'':ofNpcAvatars(m,p)}</div><div class="of-b">${me?ofFmt(m.content||'').replace(/\n/g,'<br>'):ofRich(m.content,p.id||'')}</div></div>`}
+const ofReadingPositions=new Map(),ofReadingPending=new Set();
+let ofReadingTimer;
+function ofReadingKey(d){
+ return 'mio-offline-read:'+JSON.stringify([S.activeUserProfile||'',ofS().char||'',d.sceneNo||0]);
+}
+function ofReadingGet(key){
+ if(ofReadingPositions.has(key))return ofReadingPositions.get(key);
+ try{return JSON.parse(localStorage.getItem(key)||'null')}catch(_){return null}
+}
+function ofReadingFlush(){
+ clearTimeout(ofReadingTimer);
+ for(const key of ofReadingPending)try{localStorage.setItem(key,JSON.stringify(ofReadingPositions.get(key)))}catch(_){}
+ ofReadingPending.clear();
+}
+function ofReadingSet(key,value){
+ ofReadingPositions.set(key,value);ofReadingPending.add(key);
+ clearTimeout(ofReadingTimer);ofReadingTimer=setTimeout(ofReadingFlush,200);
+}
+function ofReadingOffset(list,node){
+ return list.scrollTop+node.getBoundingClientRect().top-list.getBoundingClientRect().top;
+}
+function ofReadingRestore(list,key){
+ const saved=ofReadingGet(key);
+ if(!saved){list.scrollTop=list.scrollHeight;return}
+ const row=Array.from(list.querySelectorAll('.of-m[data-i]')).find(el=>+el.dataset.i===saved.index&&el.dataset.ofTime===String(saved.time??''));
+ const node=saved.continued?row?.querySelector('[data-of-cont-start]')||row:row;
+ list.scrollTop=node?Math.max(0,ofReadingOffset(list,node)+(saved.delta||0)):saved.top||0;
+}
+function ofReadingBind(list,key){
+ list.dataset.ofReadingKey=key;
+ const last=list.querySelector('.of-m.ta:last-child');
+ const start=last?.querySelector('[data-of-cont-start]')||last;
+ if(start){
+  const remaining=list.scrollHeight-ofReadingOffset(list,start);
+  list.style.setProperty('--of-read-tail',Math.max(0,list.clientHeight-remaining)+'px');
+ }
+ ofReadingRestore(list,key);
+ list.addEventListener('scroll',()=>{
+  if(!list.isConnected||list.querySelector('[data-of-stream]'))return;
+  const top=list.getBoundingClientRect().top;
+  const row=Array.from(list.querySelectorAll('.of-m[data-i]')).find(el=>el.getBoundingClientRect().bottom>top);
+  const marker=row?.querySelector('[data-of-cont-start]');
+  const continued=!!marker&&marker.getBoundingClientRect().top<=top;
+  const node=continued?marker:row;
+  ofReadingSet(key,{top:list.scrollTop,index:row?+row.dataset.i:-1,time:row?.dataset.ofTime,continued,delta:node?top-node.getBoundingClientRect().top:0});
+ },{passive:true});
+}
+window.addEventListener('pagehide',ofReadingFlush);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ofReadingFlush()});
+function ofMsgHtml(m,i){
+ const me=m.role==='user',p=P(ofS().char)||{},text=m.content||'';
+ const split=Number(m.readFrom)||0;
+ const body=me?ofFmt(text).replace(/\n/g,'<br>'):
+  split>0&&split<text.length?ofRich(text.slice(0,split),p.id||'')+'<div data-of-cont-start>'+ofRich(text.slice(split),p.id||'')+'</div>':ofRich(text,p.id||'');
+ return `<div class="of-m ${me?'me':'ta'}" data-i="${i}" data-of-time="${esc(String(m.t??''))}"><div class="of-n">${ofNameHtml(me,p)}${me?'':ofNpcAvatars(m,p)}</div><div class="of-b">${body}</div></div>`;
+}
 function ofMainView(){
   const d=ofD(),box=$('#of-body');
   box.innerHTML=`<div class="of-list" id="of-list">${d.msgs.length?d.msgs.map(ofMsgHtml).join(''):'<p class="of-empty">线下场景还没开始。<br>写下你的动作或第一句话，或直接点发送，让 TA 先开场。</p>'}</div><div class="of-bar"><button id="of-re" type="button">重回</button><button id="of-cont" type="button">继续</button><button id="of-memb" type="button">记忆 ${d.mem.length}</button><button id="of-scn" type="button">第${d.sceneNo+1}幕</button><button id="of-set" type="button">设置</button></div><div class="of-in"><textarea id="of-ta" rows="1" placeholder="写下你的动作或对白…"></textarea><button id="of-send" type="button">${OF.busy&&OF.kind==='main'?'终止':'发送'}</button></div>`;
-  const l=$('#of-list');l.scrollTop=l.scrollHeight;
+  const l=$('#of-list');ofReadingBind(l,ofReadingKey(d));
   if(OF.busy&&OF.kind==='main'&&OF.draw&&OF.dch===ofS().char){OF.draw(OF.lt);['#of-re','#of-cont'].forEach(q=>{const b=$(q);if(b)b.disabled=true})}
   const ta=$('#of-ta');ta.oninput=()=>{ta.style.height='auto';ta.style.height=Math.min(120,ta.scrollHeight)+'px'};
   $('#of-send').onclick=ofSend;$('#of-re').onclick=()=>ofRedoDlg();$('#of-cont').onclick=()=>ofGen('cont');$('#of-memb').onclick=ofMemMenu;$('#of-scn').onclick=ofSceneMenu;$('#of-set').onclick=ofSettings;
@@ -3690,14 +3747,26 @@ function ofSys(p){
 async function ofGen(mode,note,idx){
   if(OF.busy)return toast('正在生成中，请稍等');
   const p=P(ofS().char),d=ofD();if(!p||!d)return;if(!S.cfg.key)return toast('请先在设置里填写 API Key');
-  const profile=S.activeUserProfile;
+  const profile=S.activeUserProfile,readKey=ofReadingKey(d);
   const removed=[],sep='\n\n';let base='';
   if(mode==='redo'){if(typeof idx==='number'&&idx>=0&&idx<d.msgs.length){d.msgs.splice(idx).reverse().forEach(m=>removed.push(m))}while(d.msgs.length&&d.msgs[d.msgs.length-1].role==='assistant')removed.push(d.msgs.pop())}
   if(mode==='cont'){const l=d.msgs[d.msgs.length-1];if(l&&l.role==='assistant')base=l.content;else mode='reply'}
   const turn=ofNpcTurn(p,d),invite=d.npcInvite;
   OF.busy=1;OF.kind='main';OF.stopped=0;OF.ctl=new AbortController();
   ['#of-re','#of-cont'].forEach(q=>{const b=$(q);if(b)b.disabled=true});const sb=$('#of-send');if(sb)sb.textContent='终止';
-  const shown=base?d.msgs.slice(0,-1):d.msgs,draw=t=>{const l=$('#of-list');if(!l)return;l.innerHTML=shown.map(ofMsgHtml).join('')+`<div class="of-m ta"><div class="of-n">${ofNameHtml(0,p)}</div><div class="of-b">${t?ofRich(t):'<span style="color:var(--sub)">…</span>'}</div></div>`;l.scrollTop=l.scrollHeight};
+  const shown=base?d.msgs.slice(0,-1):d.msgs;
+  const draw=t=>{
+    const list=$('#of-list');
+    if(!list||list.dataset.ofReadingKey!==readKey)return;
+    let draft=list.querySelector('[data-of-stream]');
+    if(!draft){
+      list.innerHTML=shown.map(ofMsgHtml).join('')+`<div class="of-m ta" data-of-stream><div class="of-n">${ofNameHtml(0,p)}</div><div class="of-b">${base?ofRich(base):''}<div data-of-stream-text></div></div></div>`;
+      draft=list.querySelector('[data-of-stream]');
+      list.scrollTop=ofReadingOffset(list,base?draft.querySelector('[data-of-stream-text]'):draft);
+    }
+    const chunk=base&&t.startsWith(base)?t.slice(base.length).trimStart():t;
+    draft.querySelector('[data-of-stream-text]').innerHTML=chunk?ofRich(chunk):'<span style="color:var(--sub)">…</span>';
+  };
   OF.draw=draw;OF.lt=base;OF.dch=p.id;draw(base);
   try{
     const hist=[];d.msgs.slice(-40).forEach(m=>{const l=hist[hist.length-1];const content=m.role==='assistant'?storyOriginal(m.content):m.content;if(l&&l.role===m.role)l.content+='\n'+content;else hist.push({role:m.role,content})});
@@ -3715,17 +3784,21 @@ async function ofGen(mode,note,idx){
     const out=ofScrub(parsed.body);
     if(!out)throw new Error('模型没有返回内容');
     const last=d.msgs.at(-1);
-    if(base&&!last.npcActors?.length&&!present.length){
-      last.content=base+sep+out;last.npcNext=next;
+    const joined=!!base&&!last.npcActors?.length&&!present.length;
+    if(joined){
+      last.content=base+sep+out;last.npcNext=next;last.readFrom=base.length+sep.length;
     }else{
       // Keep separate evidence and timestamps when a continuation changes the cast.
       d.msgs.push({role:'assistant',content:out,t:Date.now(),npcActors:present,npcLeft:left,npcNext:next,npcKey:uid(),npcBadges:true});
     }
+    const reply=d.msgs.at(-1);
+    ofReadingSet(readKey,{index:d.msgs.length-1,time:reply.t,continued:joined,delta:0,top:0});
+    ofReadingFlush();
     if(d.npcInvite===invite)delete d.npcInvite;
     if(await save()){try{notifyMsg(p.id,{content:ofZh(out)},{view:'offline',profile})}catch(e){console.warn('线下通知失败',e)}}
   }catch(e){removed.reverse().forEach(m=>d.msgs.push(m));save();toast(OF.stopped||(e&&e.name==='AbortError')?'已终止':'线下回复失败：'+e.message)}
-  finally{OF.busy=0;OF.ctl=null;OF.stopped=0;OF.draw=null;OF.lt='';ofRender()}
-  ofAutoSum();
+  finally{OF.busy=0;OF.ctl=null;OF.stopped=0;OF.draw=null;OF.lt='';if(stack[stack.length-1]==='offline')ofRender()}
+  if(stack[stack.length-1]==='offline'&&S.activeUserProfile===profile&&ofD()===d)ofAutoSum();
 }
 function ofRedoDlg(idx){
   if(OF.busy)return toast('正在生成中，请稍等');
