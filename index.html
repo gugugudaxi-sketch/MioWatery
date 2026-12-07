@@ -7951,18 +7951,7 @@ async function rnOrganize(group,button){
   finally{button.disabled=false;button.textContent='整理关系网'}
 }
 function rnEvents(group,selected){
-  const ids=new Set(group.people.map(p=>p.id)),owner=group.owner;
   const events=[];
-  for(const post of S.posts){
-    if(!momentVisible(post)||(post.pid==='me'?post.audience!==owner.id:post.pid!==owner.id))continue;
-    for(const reply of (S.postReplies?.[post.id]||[])){
-      if(!ids.has(reply.pid)||reply.name||!momentCanInteract(post,reply.pid))continue;
-      events.push({category:"moments",who:reply.pid,title:who(reply.pid).name+' · 朋友圈评论',text:reply.text,time:reply.time});
-    }
-    for(const id of new Set(post.reactorIds||[])){
-      if(ids.has(id)&&momentCanInteract(post,id))events.push({category:'moments',who:id,title:who(id).name+' · 朋友圈点赞',text:'',time:post.time});
-    }
-  }
   const statuses={queued:'待发送',cancelled:'已取消',waiting:'等待回复',sent:'已发送',reported:'已回传',synced:'已同步',private:'保密事件'};
   for(const e of rnStory(group)){
     events.push({category:e.status,who:e.npc,peer:e.from,id:e.id,queued:e.status==='queued',
@@ -7970,8 +7959,14 @@ function rnEvents(group,selected){
   }
   return events.filter(e=>!selected||e.who===selected||e.peer===selected).sort((a,b)=>(b.time||0)-(a.time||0));
 }
-const rnEventCategories=[['all','全部'],['queued','待发送'],['waiting','等待回复'],['private','保密'],['synced','已同步'],['reported','已回传'],['sent','已发送'],['cancelled','已取消'],['moments','朋友圈']];
-function rnFilterEvents(events,category){return events.filter(e=>category==='all'||e.category===category).slice(0,40)}
+const rnEventCategories=[['all','全部'],['active','进行中'],['private','保密'],['reported','已回传']];
+function rnFilterEvents(events,category){
+  return events.filter(e=>{
+    if(category==='all')return true;
+    if(category==='active')return e.category==='queued'||e.category==='waiting';
+    return e.category===category;
+  }).slice(0,40);
+}
 function rRelationshipNetwork(){
   const group=rnGroup(cur);
   if(!group){csetPage='main';rCset();return}
