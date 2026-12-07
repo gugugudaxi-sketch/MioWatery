@@ -15,7 +15,7 @@ self.addEventListener('notificationclick', e => {
     if (self.clients.openWindow) {
       const params = new URLSearchParams();
       if (pid) params.set(offline ? 'openOffline' : 'openChat', pid);
-      if (offline && profile) params.set('profile', profile);
+      if (profile) params.set('profile', profile);
       await self.clients.openWindow('./' + (params.size ? '?' + params : ''));
     }
   })());
