@@ -1094,10 +1094,11 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .is-wrap{padding:6px 16px 48px}
 #v-cset .rn-preview{margin-bottom:14px}
 #v-cset .rn-open{width:100%;text-align:left;background:none}
-#v-cset .rn-graph{position:relative;margin:0 8px 8px;border-radius:9px;background:#f8f8fa;height:174px;overflow:auto}
-#v-cset .rn-graph.rn-full{height:clamp(265px,43vh,375px)}
+#v-cset .rn-graph{position:relative;margin:0 8px 8px;border-radius:9px;background:#f8f8fa;aspect-ratio:1.55;min-height:174px;overflow:auto}
+#v-cset .rn-graph.rn-full{aspect-ratio:1.15;min-height:240px}
 [data-theme=dark] #v-cset .rn-graph{background:#262629}
 .rn-map{position:relative;min-width:100%;height:100%;min-height:174px}
+.rn-graph{display:grid}
 .rn-map canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .rn-node{position:absolute;display:grid;justify-items:center;gap:2px;transform:translate(-50%,-15px);padding:0 2px;white-space:nowrap;font-size:12px}
 .rn-node .av{width:30px;height:30px;border:2px solid var(--bg);font-size:13px}
@@ -7667,10 +7668,11 @@ function rnEdges(group){
   return [...group.people.slice(1).filter(p=>!saved.some(r=>(r.from===group.owner.id&&r.to===p.id)||(r.to===group.owner.id&&r.from===p.id))).map(p=>({from:group.owner.id,to:p.id,label:'绑定 NPC'})),...saved];
 }
 function rnPositions(count){
-  const center=[.49,.47];
+  const center=[.46,.47];
   const npcCount=count-1;
-  if(npcCount<=4){
-    const layout=[[.24,.24],[.76,.30],[.19,.69],[.73,.76]];
+  if(npcCount<=5){
+    const layout=[[.16,.18],[.80,.17],[.16,.76],[.82,.63],[.53,.86]];
+    if(npcCount===1)return [center,[.80,.25]];
     return [center,...layout.slice(0,npcCount)];
   }
   return [center,...Array.from({length:npcCount},(_,i)=>{
@@ -7682,7 +7684,7 @@ function rnPositions(count){
 function rnGraph(box,group,selected,onSelect,compact=false){
   const {people}=group,edges=rnEdges(group),count=people.length;
   const map=document.createElement('div');map.className='rn-map';
-  map.style.width=Math.max(0,(count-1)*53+48)+'px';
+  map.style.minWidth=Math.max(0,(count-1)*53+48)+'px';
   const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');map.append(canvas);
   const positions=rnPositions(count);
   const connected=new Set(edges.filter(r=>r.from===selected||r.to===selected).flatMap(r=>[r.from,r.to]));
@@ -7708,11 +7710,19 @@ function rnGraph(box,group,selected,onSelect,compact=false){
       const direct=from===group.owner.id||to===group.owner.id;
       const active=!selected||from===selected||to===selected;
       const dx=u-x,dy=v-y,length=Math.hypot(dx,dy)||1;
-      const bend=Math.min(22,length*.20)*(direct?.82:1.15);
-      const cx=(x+u)/2-dy/length*bend,cy=(y+v)/2+dx/length*bend;
-      ctx.globalAlpha=active?(direct?.34:.56):.13;ctx.strokeStyle=ink;ctx.lineWidth=active?1.25:1;
-      ctx.setLineDash(direct?[]:[3,3]);ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(cx,cy,u,v);ctx.stroke();
-      if(!compact&&active&&label!=='绑定 NPC'&&(selected||edges.length<=10))labels.push([label,(x+2*cx+u)/4,(y+2*cy+v)/4]);
+      const inset=compact?15:20;
+      const ux=dx/length,uy=dy/length;
+      ctx.globalAlpha=active?(direct?.61:.42):.14;
+      ctx.strokeStyle=ink;ctx.lineWidth=active?1.25:1;
+      ctx.setLineDash(direct?[]:[3,3]);
+      ctx.beginPath();
+      ctx.moveTo(x+ux*inset,y+uy*inset);
+      ctx.lineTo(u-ux*inset,v-uy*inset);
+      ctx.stroke();
+      if(!compact&&active&&label!=='绑定 NPC'&&(selected||edges.length<=10)){
+        const offset=direct?-10:11;
+        labels.push([label,(x+u)/2-uy*offset,(y+v)/2+ux*offset]);
+      }
     });
     ctx.globalAlpha=1;ctx.font='12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
     labels.forEach(([label,x,y])=>{
