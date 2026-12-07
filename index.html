@@ -9889,9 +9889,9 @@ function modelPicker(o){
   if(ids.includes(inp.value))sel.value=inp.value;
   out.textContent=note;
  };
- if(o.fallback)fill(o.fallback,'这是常用模型列表，选中后会填到上面的 Model 里。');
+ if(o.fallback)fill(o.fallback,o.fallbackNote||'这是常用模型列表，选中后会填到上面的 Model 里。');
  sel.onchange=()=>{if(!sel.value)return;inp.value=sel.value;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));out.textContent='已选择模型：'+sel.value+(o.needSave?'（记得点保存）':'')};
- if(o.noFetch){btn.style.display='none';return}
+ if(o.noFetch){btn.remove();if(o.catalogLabel)box.querySelector('label').textContent=o.catalogLabel;return}
  btn.onclick=async()=>{
   const g=ids=>{for(const i of ids){const e=Q('#'+i);if(e&&e.value.trim())return e.value.trim()}return''};
   const base=(g(o.base)||(o.cfgBase&&S.cfg[o.cfgBase])||o.defBase||'').replace(/\/+$/,''),key=g(o.key)||(o.cfgKey&&S.cfg[o.cfgKey])||'';
@@ -9910,7 +9910,7 @@ function modelPicker(o){
 }
 modelPicker({input:'c-image-model',base:['c-image-base','c-base'],key:['c-image-key','c-key'],defBase:'https://api.openai.com/v1',re:/image|dall|flux|diffusion|sdxl|stable|imagen|midjourney|seedream|banana|nano/i,hitLabel:'疑似生图模型'});
 modelPicker({input:'c-ear-model',base:['c-ear-base'],key:['c-ear-key'],cfgBase:'base',cfgKey:'key',defBase:'',re:/gemini|audio|omni|flash|gpt-4o/i,hitLabel:'疑似支持音频的模型',needSave:1,fallback:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash']});
-modelPicker({input:'c-voice-model',base:['c-voice-base'],key:['c-voice-key'],defBase:'https://api.minimax.io/v1',re:/speech|tts|voice|audio|cosy|fish/i,hitLabel:'疑似语音模型',needSave:1,fallback:['speech-2.8-hd','speech-2.8-turbo','speech-2.6-hd','speech-2.6-turbo','speech-02-hd','speech-02-turbo','speech-01-hd','speech-01-turbo']});
+modelPicker({input:'c-voice-model',noFetch:1,needSave:1,catalogLabel:'常用 MiniMax 语音模型',fallbackNote:'可直接点选，或在上方填写你的套餐支持的语音模型 ID。实际权限请用「测试语音」确认。',fallback:['speech-2.8-hd','speech-2.8-turbo','speech-2.6-hd','speech-2.6-turbo','speech-02-hd','speech-02-turbo','speech-01-hd','speech-01-turbo']});
 
 
 mount();
