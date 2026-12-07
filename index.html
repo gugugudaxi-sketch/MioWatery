@@ -1530,6 +1530,10 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .of-m{margin:14px 0}.of-m.me{text-align:right}
 .of-n{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-bottom:5px}.of-m.me .of-n{justify-content:flex-end}
 .of-na{width:20px;height:20px;border-radius:50%;overflow:hidden;background:var(--av);color:var(--ink);display:grid;place-items:center;font-size:11px;flex:none;font-style:normal}.of-na img{width:100%;height:100%;object-fit:cover}
+/* NPC 出场头像只占用线下回复标题行的右侧。 */
+.of-npc-cast{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;row-gap:3px;margin-inline-start:auto;max-width:55%;padding-inline-start:8px}
+.of-npc-cast .of-na{width:24px;height:24px;box-shadow:0 0 0 1.5px var(--bg)}
+.of-npc-cast .of-na+.of-na{margin-inline-start:-6px}
 .of-q{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
 .of-zh{margin-top:6px}.of-zh:first-child{margin-top:0}.of-or{font-size:12.5px;line-height:1.6;color:var(--sub);margin-top:2px}
 .of-wb{display:flex;align-items:center;gap:10px;padding:12px 14px}.of-wb small{margin-left:auto}.of-sub .of-mini{margin-left:auto}
@@ -3605,7 +3609,18 @@ function ofRender(){
 }
 function ofBody(){const o=ofS(),p=P(o.char);if(!p||!ofD()){$('#of-body').innerHTML='<p class="of-empty">先点右上角的头像，选择一个角色</p>';return}o.tab==='fan'?ofFanView():ofMainView()}
 function ofNameHtml(me,p){const nm=esc(me?(S.me.name||'我'):(p.name||''));return me?`<span>${nm}</span><i class="of-na">${av(S.me)}</i>`:`<i class="of-na">${av(p)}</i><span>${nm}</span>`}
-function ofMsgHtml(m,i){const me=m.role==='user',p=P(ofS().char)||{};return `<div class="of-m ${me?'me':'ta'}" data-i="${i}"><div class="of-n">${ofNameHtml(me,p)}</div><div class="of-b">${me?ofFmt(m.content||'').replace(/\n/g,'<br>'):ofRich(m.content,p.id||'')}</div></div>`}
+function ofNpcAvatars(message,p){
+ if(!message.npcBadges||!Array.isArray(message.npcActors)||!message.npcActors.length)return '';
+ const bound=new Map(ofNpcRoster(p).map(n=>[n.id,n]));
+ const left=new Set(message.npcLeft||[]);
+ const actors=[...new Set(message.npcActors)].map(id=>bound.get(id)).filter(Boolean);
+ if(!actors.length)return '';
+ return `<span class="of-npc-cast" aria-label="本轮出场 NPC">${actors.map(n=>{
+  const name=n.name||'未命名 NPC',label=esc(name+(left.has(n.id)?' · 本轮退场':''));
+  return `<i class="of-na" role="img" aria-label="${label}" title="${label}">${n.avatar?`<img src="${esc(n.avatar)}" alt="">`:esc([...name][0])}</i>`;
+ }).join('')}</span>`;
+}
+function ofMsgHtml(m,i){const me=m.role==='user',p=P(ofS().char)||{};return `<div class="of-m ${me?'me':'ta'}" data-i="${i}"><div class="of-n">${ofNameHtml(me,p)}${me?'':ofNpcAvatars(m,p)}</div><div class="of-b">${me?ofFmt(m.content||'').replace(/\n/g,'<br>'):ofRich(m.content,p.id||'')}</div></div>`}
 function ofMainView(){
   const d=ofD(),box=$('#of-body');
   box.innerHTML=`<div class="of-list" id="of-list">${d.msgs.length?d.msgs.map(ofMsgHtml).join(''):'<p class="of-empty">线下场景还没开始。<br>写下你的动作或第一句话，或直接点发送，让 TA 先开场。</p>'}</div><div class="of-bar"><button id="of-re" type="button">重回</button><button id="of-cont" type="button">继续</button><button id="of-memb" type="button">记忆 ${d.mem.length}</button><button id="of-scn" type="button">第${d.sceneNo+1}幕</button><button id="of-set" type="button">设置</button></div><div class="of-in"><textarea id="of-ta" rows="1" placeholder="写下你的动作或对白…"></textarea><button id="of-send" type="button">${OF.busy&&OF.kind==='main'?'终止':'发送'}</button></div>`;
@@ -3624,7 +3639,7 @@ function ofNpcTurn(p,d){
  const allowed=ofNpcRoster(p).filter(n=>(d.npcAllowed||[]).includes(n.id));
  const last=d.msgs.slice().reverse().find(m=>m.role==='assistant');
  const recent=d.msgs.at(-1)?.role==='user'?String(d.msgs.at(-1).content||''):'';
- const chosen=new Set([d.npcInvite,...allowed.filter(n=>n.name&&recent.includes(n.name)).map(n=>n.id),...(last?.npcNext||[]),...(last?.npcActors||[])]);
+ const chosen=new Set([d.npcInvite,...allowed.filter(n=>n.name&&recent.includes(n.name)).map(n=>n.id),...(last?.npcNext||[]),...(last?.npcActors||[]).filter(id=>!(last?.npcLeft||[]).includes(id))]);
  return {allowed,loaded:allowed.filter(n=>chosen.has(n.id)),invite:allowed.find(n=>n.id===d.npcInvite)?.id};
 }
 function ofNpcPrompt(turn){
@@ -3637,18 +3652,20 @@ function ofNpcPrompt(turn){
     .map(m=>'['+(m.t?tsAI(m.t):'时间未记录')+'] '+(m.role==='user'?(S.me.name||'用户'):n.name)+'：'+String(m.content).slice(0,220)).join('\n');
   return {id:n.id,name:n.name,bio:n.bio,persona:String(n.prompt||'').slice(0,2400),memories,history};
  };
- return '\n\n【线下 NPC】按剧情决定是否出场，可一位也不出场。若明确点名邀请，优先安排该人出场。没有载入资料的人只可提到或安排下轮出场；已经载入的人也只有在实际在场、参与或亲历时才算出场。线上时间戳供角色接续已有约定，不等于本幕剧情时间。每份线上私聊和记忆只属于对应 NPC，不得让 Char 或其他人凭空知道。换场或离场要随场景调整，结束时只给当事人记录亲历和明确获知的事。正文保持原格式。末尾另起一行输出 <npc-scene>{"present":["实际在场且亲历这一段的NPC ID"],"next":["下轮实际可能出场的NPC ID"]}</npc-scene>。数组可以留空。正文里用完整名字明确标识每个 present 的 NPC。\n可出场名单：'+JSON.stringify(turn.allowed.map(n=>({id:n.id,name:n.name,bio:n.bio})))+'\n本轮已经载入：'+JSON.stringify(turn.loaded.map(describe))+(turn.invite?'\n用户手动邀请这位 NPC 下轮出场：'+JSON.stringify(turn.invite):'');
+ return '\n\n【线下 NPC】按剧情决定是否出场，可一位也不出场。若明确点名邀请，优先安排该人出场。没有载入资料的人只可提到或安排下轮出场；已经载入的人也只有在实际在场、参与或亲历时才算出场。线上时间戳供角色接续已有约定，不等于本幕剧情时间。每份线上私聊和记忆只属于对应 NPC，不得让 Char 或其他人凭空知道。换场或离场要随场景调整，结束时只给当事人记录亲历和明确获知的事。正文保持原格式。末尾另起一行输出 <npc-scene>{"present":["本轮实际在场或亲历的NPC ID，包括本轮中途离开的人"],"left":["本轮退场且结束时已离开的NPC ID"],"next":["下轮实际可能出场的NPC ID"]}</npc-scene>。数组可以留空。已经退场且这轮没再次入场的人不要写进 present 或 next。正文里用完整名字明确标识每个 present 的 NPC。\n可出场名单：'+JSON.stringify(turn.allowed.map(n=>({id:n.id,name:n.name,bio:n.bio})))+'\n本轮已经载入：'+JSON.stringify(turn.loaded.map(describe))+(turn.invite?'\n用户手动邀请这位 NPC 下轮出场：'+JSON.stringify(turn.invite):'');
 }
 function ofNpcSplit(raw,turn){
  const text=String(raw||'');
  const body=text.split(/<npc-scene(?:>|$)|<npc-scen?e?$/i)[0].trim();
  const match=text.match(/<npc-scene>\s*([\s\S]*?)\s*<\/npc-scene>/i);
- if(!match)return {body,present:[],next:[]};
+ if(!match)return {body,present:[],left:[],next:[]};
  try{
   const data=JSON.parse(match[1]),ids=(list,roster,requireName=false)=>Array.isArray(list)?
      roster.filter(n=>list.includes(n.id)&&(!requireName||n.name&&body.includes(n.name))).map(n=>n.id):[];
-  return {body,present:ids(data.present,turn.loaded,true),next:ids(data.next,turn.allowed)};
- }catch(_){return {body,present:[],next:[]}}
+  const present=ids(data.present,turn.loaded,true);
+  const left=ids(data.left,turn.loaded).filter(id=>present.includes(id));
+  return {body,present,left,next:ids(data.next,turn.allowed).filter(id=>!left.includes(id))};
+ }catch(_){return {body,present:[],left:[],next:[]}}
 }
 function ofNpcSummaryRows(raw,source,roster){
  const valid=new Set(roster.map(n=>n.id));
@@ -3694,14 +3711,16 @@ async function ofGen(mode,note,idx){
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     const valid=new Set(ofNpcRoster(p).map(n=>n.id));
     const parsed=ofNpcSplit(raw,turn),present=parsed.present.filter(id=>valid.has(id)),next=parsed.next.filter(id=>valid.has(id));
+    const left=parsed.left.filter(id=>valid.has(id));
     const out=ofScrub(parsed.body);
     if(!out)throw new Error('模型没有返回内容');
     const last=d.msgs.at(-1);
-    if(base&&last.npcActors?.length){
+    if(base&&!last.npcActors?.length&&!present.length){
+      last.content=base+sep+out;last.npcNext=next;
+    }else{
       // Keep separate evidence and timestamps when a continuation changes the cast.
-      d.msgs.push({role:'assistant',content:out,t:Date.now(),npcActors:present,npcNext:next,npcKey:uid()});
-    }else if(base&&!present.length){last.content=base+sep+out;last.npcNext=next}
-    else d.msgs.push({role:'assistant',content:out,t:Date.now(),npcActors:present,npcNext:next,npcKey:uid()});
+      d.msgs.push({role:'assistant',content:out,t:Date.now(),npcActors:present,npcLeft:left,npcNext:next,npcKey:uid(),npcBadges:true});
+    }
     if(d.npcInvite===invite)delete d.npcInvite;
     if(await save()){try{notifyMsg(p.id,{content:ofZh(out)},{view:'offline',profile})}catch(e){console.warn('线下通知失败',e)}}
   }catch(e){removed.reverse().forEach(m=>d.msgs.push(m));save();toast(OF.stopped||(e&&e.name==='AbortError')?'已终止':'线下回复失败：'+e.message)}
