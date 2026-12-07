@@ -7533,7 +7533,7 @@ async function gen(){
   try{
     try{await linksPrefetch(h)}catch(_){}const basePrompt=build(p,h,true,{pre:1});if((S.cfg.memoryMode||'traditional')==='vector'){try{const vm=await vectorMemoryPrompt(p,h);if(vm)basePrompt.push({role:'system',content:vm})}catch(memErr){toast('向量记忆检索失败，本次继续普通聊天：'+memErr.message)}}if(npc&&S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');const prompt=basePrompt.concat([{role:'system',content:'在保持角色人设和自然对话的前提下，请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"thought":"角色此刻未说出口的内心想法（必填，不能为空）","messages":["第一条独立聊天消息","第二条独立聊天消息"],"reply":"兼容字段","image_prompt":""}。messages 是角色按真实聊天节奏连续发送的消息数组：结合语境，适合分开发的内容就拆成 2-5 条短消息，每条只放一个自然聊天气泡；不要把几句话用换行或一大段塞进同一个气泡。只有确实一句就能说清时才只输出一条。不要机械地每次都拆成多条。reply 可作为 messages 的兼容备用字段。thought 是必填字段：每一次回复都必须写，不能省略、不能留空，不要因为对话简短、气氛平淡或只回一两个字就跳过；写一两句简短的内心活动，要和这次的回复对得上。'+imgPromptRule(!npc)+'如果某条回复是针对对话里某一条具体消息的回应（用户说的或你自己之前说的都可以），可以偶尔（不要每条都用）把这一条写成对象 {"text":"回复内容","quote":"被引用消息的原文片段，原样摘抄，不超过30字"}，其余条目仍写成普通字符串。'},{role:'system',content:TRF_PROMPT()},{role:'system',content:npc?'只回复私聊内容，不调用其他应用，不发起通话。':LIFE_PROMPT()}].concat(npc?[]:mcxPrompt()).concat(npc?[]:[{role:'system',content:vcSystemPrompt()}]).concat(npc?[]:avPrompt(cur)).concat(npc?[]:profPrompt(cur)).concat((!npc&&window.__callPrompt&&window.__callPrompt(cur))?[{role:'system',content:window.__callPrompt(cur)}]:[]).concat(CC(cur).narrOn?[{role:'system',content:narrPrompt(S.chats[cur])}]:[]).concat(CC(cur).trOn?[{role:'system',content:trMsgPrompt(CC(cur).trTo||'简体中文')}]:[]).concat([{role:'system',content:thkReminder(cur)}]));
     {const _t=prTip(p);if(_t)prompt.push({role:'system',content:_t})}{let _n=0;for(let i=h.length-1;i>=0&&h[i].role==='user';i--)_n++;if(_n>1)prompt.push({role:'system',content:'【本轮用户连发了'+_n+'条消息】上面最后一个用户回合里，每一行（或每个「[用户引用了…]」块）都是用户单独发的一条。请逐条回应，每条都要有对应的反应，不要只回最后一句；带「引用」的那条是在回复被引用的旧消息，要针对被引用的内容回应。'})}{const _sl=(typeof stkListAI==='function'?stkListAI():[]).filter(x=>x&&x.src&&(x.description||x.name)).slice(0,80);window.__stkMap={};_sl.forEach((x,i)=>{window.__stkMap['s'+(i+1)]=x.id});prompt.push({role:'system',content:_sl.length?'【表情包】你只能发下面这个列表里真实存在的表情包。想发时，在 messages 里单独加一条对象 {"sticker":"编号"}，编号只能取下表里的 s1、s2 这类值；不要自己编表情包，不要在文字里写「[表情包：…]」「［表情］」这类占位或画面描述。没有合适的就不发，可以用文字或颜文字带过。\n'+_sl.map((x,i)=>'s'+(i+1)+'：'+String(x.description||x.name).slice(0,40)).join('\n'):'【表情包】你现在没有任何可发的表情包。不要在文字里写「[表情包：…]」「［表情］」之类的占位或画面描述；用户要表情包时，如实说这边没有，或用文字、颜文字回应。'})}prompt.push({role:'system',content:ANTI_ECHO});prompt.push({role:'system',content:FMT_RULE+RECALL_RULE});if(!npc)prompt.push({role:'system',content:blkRule(p)});if(redoNote)prompt.push({role:'system',content:redoNote});if(h.length&&h[h.length-1].role==='assistant')prompt.push({role:'user',content:proNudge(p,0,'cont')});{const lm=h[h.length-1];if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>=3600000)prompt.push({role:'system',content:gapNote(lm.t)});else{const _g=gapOpenNote(h);if(_g)prompt.push({role:'system',content:_g})}}const story=rnStoryPrompt(gid);if(story)prompt.push({role:'system',content:story});window.__lastPrompt={t:Date.now(),id:p.id,msgs:prompt};let raw=await askClean(prompt,chatCfg(p.id));const _rsn=takeRsn();let _rsnU=0;let data=banFilter(parseAI(raw));if(!npc){const _x=await mcxLoop(prompt,raw,data,p.id);raw=_x.raw;data=_x.data}
-    let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('')}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=!npc&&vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}h.push({role:'assistant',content:_tx,...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);if(!npc){try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{profApplyAI(h,data,gid)}catch(_){}try{blkApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}}if(!npc&&S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,imgFail:{prompt:String(data.image_prompt).trim()},t:Date.now()})}}if(npc||!S.cfg.imageEnabled){const _pt=String(data.photo_text||'').trim().slice(0,300);if(_pt){h.push({role:'assistant',content:'',photoText:_pt,t:Date.now()});if(cur===gid)draw()}}if(S.activeUserProfile===account&&_lastA)await rnCommitAction(gid,data.world,_lastA);save();try{if(!npc||S.activeUserProfile===account)await maybeAutoSummarize(gid)}catch(_){}
+    let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('')}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=!npc&&vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}h.push({role:'assistant',content:_tx,...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);if(!npc){try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{profApplyAI(h,data,gid)}catch(_){}try{blkApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}}if(!npc&&S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,imgFail:{prompt:String(data.image_prompt).trim()},t:Date.now()})}}if(npc||!S.cfg.imageEnabled){const _pt=String(data.photo_text||'').trim().slice(0,300);if(_pt){h.push({role:'assistant',content:'',photoText:_pt,t:Date.now()});if(cur===gid)draw()}}if(S.activeUserProfile===account&&_lastA)rnCommitAction(gid,data.world,_lastA);save();try{if(!npc||S.activeUserProfile===account)await maybeAutoSummarize(gid)}catch(_){}
   }catch(e){{const _e=(THK&&THK.cid===gid&&THK.el&&THK.el.parentNode)?THK.el:el;_e.textContent='请求失败：'+e.message;_e.classList.add('err')}setBusy(0);return}
   setBusy(0);if(cur===gid)draw();
 }
@@ -7856,7 +7856,7 @@ function rnStoryPrompt(id){
     ?'只有明确发生需要单独联系用户的剧情时，才可以请绑定的 NPC 发信：{"type":"send","npc":"NPC ID","text":"交代给NPC的事，只写可共享内容","draft":"NPC用自己的口吻实际发给用户的话","expectReply":true,"delay":90}。转告且无需答复时 expectReply 为 false。可以只向NPC同步事实 {"type":"sync","npc":"NPC ID","text":"只同步给这位NPC的事实"}。可以取消未发出的委托 {"type":"cancel","id":"事件ID"}。'
     :'可以私下把自己想告诉 Char 的事发给他 {"type":"tell","text":"实际发给Char的消息"}。只有用户已答复、结果明确且允许转达时，才生成 {"type":"report","id":"事件ID","text":"仅汇报可转达的结果，不要逐字抄私聊"}。明确要求保密的事、无关私聊内容一律不能同步。';
   const roster=(isChar?people.slice(1):[group.owner]).map(p=>({id:p.id,name:p.name,bio:p.bio}));
-  return '【关系网】'+rules+' 将一个动作放到回复 JSON 的 world 字段；通常省略此字段，正常闲聊不创建事件。不要声称未来的消息已经发出。人物：'+JSON.stringify(roster)+'。关系：'+JSON.stringify(ties)+'。你已知道的事件：'+JSON.stringify(context);
+  return '【关系网】'+rules+' 有还在等你回应的保密事件时，可以用 {"type":"reply","id":"事件ID","text":"只发给对方的回复","done":true} 在本轮顺手回复。检查已知的时间、承诺和最新结果；若未确认或有冲突，只追问、明确更正或暂缓，不把猜测写成既定事实。请一次就把可发给用户的私聊草稿写完整；只有确实需要到时根据新消息决定措辞才留空。将一个动作放进本次聊天回复的 world 字段，通常省略；不要声称未来的消息已经发出。人物：'+JSON.stringify(roster)+'。关系：'+JSON.stringify(ties)+'。已知事件：'+JSON.stringify(context);
 }
 function rnApplyStory(id,action,source){
   if(!action||typeof action!=='object'||!source)return;
@@ -7865,6 +7865,14 @@ function rnApplyStory(id,action,source){
   const current=rnStory(group),now=Date.now();
   const text=typeof action.text==='string'?action.text.trim().slice(0,600):'';
   const known=current.find(e=>e.id===action.id);
+  if(action.type==='reply'&&text&&known?.status==='private'&&!known.privateDone&&(isChar||known.npc===id)){
+    const history=known.dialogue||[{from:known.npc,text:known.toChar||known.text}];
+    if(history.at(-1)?.from===id||history.length>=4)return;
+    known.dialogue=[...history,{from:id,text}];
+    known.privateDone=action.done===true||known.dialogue.length>=4;
+    known.updatedAt=now;
+    return;
+  }
   if(isChar&&action.type==='cancel'&&known?.status==='queued'){known.status='cancelled';return}
   if(!isChar&&action.type==='report'&&text&&known?.npc===id&&known.status==='waiting'){
     const replied=(S.chats[id]||[]).some(m=>m.role==='user'&&!m.recalled&&m.t>known.sentAt);
@@ -7875,7 +7883,7 @@ function rnApplyStory(id,action,source){
   if(!npc||!text)return;
   const draft=typeof action.draft==='string'?action.draft.trim().slice(0,600):'';
   const type=action.type;
-  if(!(isChar&&type==='sync'||isChar&&type==='send'&&draft||!isChar&&type==='tell'))return;
+  if(!(isChar&&type==='sync'||isChar&&type==='send'||!isChar&&type==='tell'))return;
   if(current.some(e=>e.from===id&&e.npc===npc.id&&e.text===text&&e.status!=='cancelled'&&now-e.time<600000))return;
   const event={id:uid(),account,from:id,npc:npc.id,time:now,text,status:type==='send'?'queued':type==='tell'?'private':'synced'};
   if(type==='send'){
@@ -7884,7 +7892,7 @@ function rnApplyStory(id,action,source){
     event.chatTime=(S.chats[npc.id]||[]).at(-1)?.t||0;
     source.rnEvent=event.id;
   }
-  if(type==='tell'){event.toChar=text;event.dialogue=[{from:id,text}];event.nextTurn=now+20000}
+  if(type==='tell'){event.toChar=text;event.dialogue=[{from:id,text}]}
   (owner.worldEvents=owner.worldEvents||[]).push(event);
 }
 function rnSecondary(){
@@ -7902,6 +7910,7 @@ function rnKnown(group,actor){
   return rnStory(group).filter(e=>e.status!=='cancelled'&&e.status!=='conflict'&&(isChar?(e.from===actor||e.report||e.toChar):e.npc===actor)).slice(-12).map(e=>({
     id:e.id,status:e.status,text:isChar&&e.from!==actor?(e.report||e.toChar):e.text,
     report:e.report,dialogue:e.dialogue?.slice(-4),
+    ...(e.status==='private'?{canReply:!e.privateDone&&(e.dialogue?.at(-1)?.from||e.npc)!==actor}:{}),
   }));
 }
 function rnActor(p){return {name:p.name,bio:p.bio,prompt:p.prompt}}
@@ -7911,32 +7920,10 @@ function rnGroupCurrent(group,account,npc){
 }
 function rnClip(value,limit=600){return typeof value==='string'?value.trim().slice(0,limit):''}
 const RN_ENGINE={busy:false,attempts:new Map()};
-async function rnReviewAction(group,id,action){
-  if(action.type==='cancel')return {ok:true};
-  const cfg=rnSecondary();
-  if(!cfg)return {ok:true};
-  const known=rnKnown(group,id);
-  const event=action.type==='report'?rnStory(group).find(e=>e.id===action.id&&e.npc===id):null;
-  const replies=event?(S.chats[id]||[]).filter(m=>m.role==='user'&&!m.recalled&&m.t>event.sentAt).slice(-3).map(m=>rnClip(m.content)):[];
-  return rnAsk(cfg,'核查拟议的剧情动作。只在和当事人已知且仍有效的明确事实相矛盾，或汇报超出用户明确允许转达的范围时拒绝。合理改期、新情况、不同立场不是矛盾。用户允许回答委托问题时可转达答案，私人原因和无关话题不可转达。返回 {"ok":true} 或 {"ok":false,"reason":"简短说明"}。', {known,action,replies});
-}
-async function rnCommitAction(id,action,source){
-  if(!action||!['send','sync','tell','report','cancel'].includes(action.type))return;
-  const group=rnGroup(id),account=S.activeUserProfile;if(!group||!source)return;
-  const isChar=id===group.owner.id;
-  if(isChar?!['send','sync','cancel'].includes(action.type):!['tell','report'].includes(action.type))return;
-  const npc=isChar?group.people.slice(1).find(p=>p.id===action.npc):npcOf(id);
-  if(!npc&&action.type!=='cancel')return;
-  if(action.type==='report'&&!rnStory(group).some(e=>e.id===action.id&&e.npc===id&&e.status==='waiting'))return;
-  const limited={type:action.type,npc:npc?.id,id:rnClip(action.id,80),text:rnClip(action.text),draft:rnClip(action.draft),expectReply:action.expectReply===true,delay:Number(action.delay)};
-  if(action.type!=='cancel'&&!limited.text)return;
-  let review;
-  try{review=await rnReviewAction(group,id,limited)}catch(e){review={ok:false,reason:'副 API 复核失败：'+rnClip(e.message,140)}}
-  if(!rnGroupCurrent(group,account,npc)||!S.chats[id]?.includes(source)||source.recalled)return;
-  if(review.ok!==true){
-    if(npc)(group.owner.worldEvents=group.owner.worldEvents||[]).push({id:uid(),account,from:id,npc:npc.id,time:Date.now(),status:'conflict',text:limited.text,reason:rnClip(review.reason,180)||'该动作需要核查'});
-  }else rnApplyStory(id,limited,source);
-  saveNow();
+function rnCommitAction(id,action,source){
+  if(!action||!['send','sync','tell','report','cancel','reply'].includes(action.type))return;
+  if(!S.chats[id]?.includes(source)||source.recalled)return;
+  rnApplyStory(id,action,source);
 }
 async function rnDeliver(group,event,cfg,account){
   const owner=group.owner,npc=group.people.find(p=>p.id===event.npc);
@@ -7945,8 +7932,10 @@ async function rnDeliver(group,event,cfg,account){
   const thread=S.chats[npc.id]||[];
   const latest=thread.filter(m=>m.role==='user'&&!m.recalled&&m.t>event.chatTime).slice(-4);
   const last=thread.at(-1),snapshot=thread.length,priorDraft=event.draft;
-  let draft=priorDraft,tr='';
-  if(cfg){
+  let draft=rnClip(priorDraft),tr='';
+  const changed=thread.some(m=>(m.t||0)>event.chatTime&&!m.recalled);
+  const superseded=rnStory(group).some(e=>e.npc===npc.id&&e.from===owner.id&&e.time>event.time&&(e.status==='synced'||e.status==='queued'||e.status==='sent'||e.status==='waiting'));
+  if(cfg&&(!draft||changed||superseded)){
     const result=await rnAsk(cfg,'你是这个虚构 NPC。核对待发消息与最新对话、已知事件及人设。如已解决、不适合发或冲突，返回 {"action":"cancel","reason":"简短原因"}；暂时不合适可返回 {"action":"wait","reason":"原因"}；否则返回 {"action":"send","text":"可保留原草稿或改写后的私聊","translation":"按语言设置填写，已有目标语言则留空"}。不可提到你无权知道的事。',{
       npc:rnActor(npc),task:event.text,draft,known:rnKnown(group,npc.id).filter(e=>e.id!==event.id),
       latest:latest.map(m=>rnClip(m.content)),languages:CC(npc.id).trOn?{out:CC(npc.id).trOut,to:CC(npc.id).trTo||'简体中文'}:null,
@@ -7956,8 +7945,10 @@ async function rnDeliver(group,event,cfg,account){
     if(result.action==='wait'){event.checks=(event.checks||0)+1;event.status=event.checks>=3?'cancelled':'queued';event.due=Date.now()+120000;event.reason=rnClip(result.reason,180);return true}
     draft=rnClip(result.text);tr=rnClip(result.translation);
     if(result.action!=='send'||!draft)throw new Error('副 API 未返回可发送的消息');
-  }else if(thread.some(m=>(m.t||0)>event.chatTime&&!m.recalled)){
-    event.status='cancelled';event.reason='NPC 已有新对话，草稿需要复核';return true;
+  }else if(!cfg&&(!draft||changed||superseded)){
+    event.status='cancelled';
+    event.reason=(!draft?'草稿不完整':'已有新的对话或安排')+'，当前没有可用于复核的副 API';
+    return true;
   }
   if(!rnGroupCurrent(group,account,npc)||event.status!=='queued'||!source())return false;
   const now=Date.now(),message={role:'assistant',content:draft,t:now,...(tr&&tr!==draft?{tr,trLang:CC(npc.id).trTo||'简体中文'}:{})};
@@ -7966,37 +7957,6 @@ async function rnDeliver(group,event,cfg,account){
   saveNow();
   if(stack[stack.length-1]==='chat'&&cur===npc.id)draw();
   try{notifyMsg(npc.id,message)}catch(_){}
-  return true;
-}
-async function rnPrivateTurn(group,event,cfg,account){
-  const char=group.owner,npc=group.people.find(p=>p.id===event.npc),history=event.dialogue||[{from:npc.id,text:event.toChar||event.text}];
-  const actor=history.at(-1).from===npc.id?char:npc,other=actor===char?npc:char;
-  const result=await rnAsk(cfg,'这是两个虚构角色的私下交流。以当前说话者的口吻回复共同话题。只知道提供给你的内容，发现事实冲突就说明还需确认，不要擅自改写过去。合适时结束对话，绝不向用户发送私聊。返回 {"text":"一句到两句私下回复","done":true}，无回应可将 text 留空。',{
-    actor:rnActor(actor),other:{name:other.name},dialogue:history,known:rnKnown(group,actor.id).filter(e=>e.id!==event.id),
-  });
-  if(!rnGroupCurrent(group,account,npc)||event.status!=='private'||event.privateDone)return false;
-  const text=rnClip(result.text);
-  if(text)event.dialogue=[...history,{from:actor.id,text}];
-  event.privateDone=result.done===true||!text||(event.dialogue||history).length>=4;
-  event.nextTurn=Date.now()+30000;event.updatedAt=Date.now();
-  return true;
-}
-async function rnInitiative(group,cfg,account){
-  const owner=group.owner,people=group.people.slice(1);
-  if(!people.length)return false;
-  const index=(owner.worldTurn||0)%people.length,npc=people[index];
-  owner.worldTurn=index+1;owner.worldNext=Date.now()+45*60000;saveNow();
-  const result=await rnAsk(cfg,'这是虚构关系网。只有当 NPC 的人设、现有关注点或已知事件提供了具体自然的理由，才主动给 Char 发一条私下消息。可以询问、提醒、分享新情况或表达分歧。避免无事硬找话、复述和编造已发生的事实。不得给用户发消息。返回 {"text":"给Char的消息"}；没有理由时 text 留空。',{
-    npc:rnActor(npc),char:{name:owner.name},ties:rnEdges(group).filter(r=>r.from===npc.id||r.to===npc.id),known:rnKnown(group,npc.id),
-  });
-  if(!rnGroupCurrent(group,account,npc)||!owner.worldAutonomous)return false;
-  const text=rnClip(result.text);
-  if(text){
-    const review=await rnReviewAction(group,npc.id,{type:'tell',text});
-    if(!rnGroupCurrent(group,account,npc)||!owner.worldAutonomous)return false;
-    if(review.ok===true)rnApplyStory(npc.id,{type:'tell',text},{});
-    else (owner.worldEvents=owner.worldEvents||[]).push({id:uid(),account,from:npc.id,npc:npc.id,time:Date.now(),status:'conflict',text,reason:rnClip(review.reason,180)});
-  }
   return true;
 }
 async function rnTick(){
@@ -8009,10 +7969,7 @@ async function rnTick(){
     const available=e=>!(RN_ENGINE.attempts.get(e.id)>now);
     const due=events.find(e=>e.status==='queued'&&e.due<=now&&available(e));
     if(due){job={key:due.id,run:()=>rnDeliver(group,due,cfg,account),event:due};break}
-    if(!cfg)continue;
-    const exchange=events.find(e=>e.status==='private'&&!e.privateDone&&(e.nextTurn||e.time+20000)<=now&&available(e));
-    if(exchange){job={key:exchange.id,run:()=>rnPrivateTurn(group,exchange,cfg,account),event:exchange};break}
-    if(owner.worldAutonomous&&owner.worldNext<=now&&!job)job={key:owner.id,run:()=>rnInitiative(group,cfg,account)};
+
   }
   if(!job)return;
   RN_ENGINE.busy=true;
@@ -8098,7 +8055,6 @@ function rRelationshipNetwork(){
    <div class="is-c"><span class="is-t"><b>${esc(group.owner.name||'未命名')}的关系网</b><small>${group.people.length} 人 · ${rnEdges(group).length} 条关系</small></span><button type="button" id="rn-organize" class="is-v">整理关系网</button></div>
    <div class="rn-graph rn-full" id="rn-detail"></div>
    <div class="is-c"><label class="is-t" for="rn-person"><b>定位人物</b></label><select id="rn-person" class="is-sel"><option value="">全部人物</option>${group.people.map(p=>`<option value="${esc(p.id)}"${selected===p?' selected':''}>${esc(p.name||'未命名')}</option>`).join('')}</select></div>
-   <div class="is-c"><span class="is-t"><b>NPC 自主推进剧情</b><small>页面打开时使用副 API，约每 45 分钟检查一次</small></span><span class="is-sw"><input id="rn-autonomous" type="checkbox" aria-label="NPC 自主推进剧情"${group.owner.worldAutonomous?' checked':''}><i></i></span></div>
    ${selected?`<button type="button" id="rn-all" class="is-c rn-actions is-tap">显示全部人物</button><button type="button" id="rn-edit" class="is-c rn-actions is-tap"><span class="is-t"><b>${esc(selected.name||'未命名')}</b><small>${esc(rnEdges(group).filter(r=>r.from===selected.id||r.to===selected.id).map(r=>(group.people.find(p=>p.id===(r.from===selected.id?r.to:r.from))?.name||'未命名')+' · '+r.label).join('、')||selected.bio||'暂无关系')}</small></span><span class="is-v">编辑关系</span></button>`:''}
    </div><div class="is-f">单指拖动，双指缩放。点头像查看相关事件。</div>
    <div class="is-h">事件记录</div><div class="is-g">
@@ -8125,12 +8081,6 @@ function rRelationshipNetwork(){
     if(rnSelection)rnDetailViewport.focus=rnSelection;
     else rnDetailViewport={};
     rRelationshipNetwork();
-  };
-  $('#rn-autonomous').onchange=e=>{
-    if(e.target.checked&&!rnSecondary()){e.target.checked=false;toast('请先配置副 API');return}
-    group.owner.worldAutonomous=e.target.checked;
-    if(e.target.checked)group.owner.worldNext=Date.now()+60000;
-    saveNow();
   };
   const all=$('#rn-all');if(all)all.onclick=()=>{rnSelection='';rRelationshipNetwork()};
   const edit=$('#rn-edit');if(edit)edit.onclick=()=>rnEdit(group,selected);
