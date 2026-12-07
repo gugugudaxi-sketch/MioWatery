@@ -95,9 +95,14 @@ repo.example.com {
 
 光遇陪玩依赖运行在你自己电脑上的 [sky-pc-mcp-companion](https://github.com/Aevella/sky-pc-mcp-companion)，再通过隧道或反向代理暴露给小手机。在「MCP」应用的「光遇」页填写服务地址和访问令牌。令牌等同于控制你电脑的权限，不要给别人。
 
-## 致谢
+## 二改版致谢
 
-- **water649**：感谢开发并开源 [MioWatery 原版](https://github.com/water649/MioWatery)，为这个二改分支提供小手机的界面、聊天系统和应用基础。
+- 感谢 **water649** 开发并开源 [MioWatery 原版](https://github.com/water649/MioWatery)。本仓库在原版基础上继续开发。
+- 感谢 [GD 音乐台](https://music.gdstudio.xyz/) 为二改版的内置音乐搜索和播放提供音源。
+
+## 原版致谢
+
+以下内容沿用原作者在上游仓库中的致谢。
 
 - **薯条**：QQ 音乐后端的整体思路参考了她提供的 QQ 音乐部署文件。
 - **luren-dc**：QQ 音乐后端基于开源库 [qqmusic-api-python](https://github.com/luren-dc/QQMusicApi)。
