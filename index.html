@@ -1092,7 +1092,7 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-cset,#v-cset .body{background:#f2f2f7}
 [data-theme=dark] #v-cset,[data-theme=dark] #v-cset .body{background:#000}
 .is-wrap{padding:6px 16px 48px}
-#v-cset .rn-preview{margin-bottom:14px}
+#v-cset .rn-preview{margin-top:16px}
 #v-cset .rn-open{width:100%;text-align:left;background:none}
 #v-cset .rn-graph{position:relative;margin:0 8px 8px;border-radius:9px;background:#f8f8fa;height:128px;overflow:auto}
 #v-cset .rn-graph.rn-full{height:150px}
@@ -7934,7 +7934,6 @@ function rCset(){
   {const ttl=document.querySelector('#v-cset .bar h2');if(ttl)ttl.textContent='聊天设置'}
   const p=P(cur),cc=CC(cur),npc=!!npcOf(cur),group=rnGroup(cur);
   $('#cbody').innerHTML=`<div class="is-wrap">
-${group?`<div class="is-g rn-preview"><button type="button" class="is-c is-tap rn-open" id="rn-open"><span class="is-t"><b>关系网</b><small>${esc(group.owner.name||'未命名')} · ${group.people.length} 人</small></span><span class="is-chev">${rpSvg('chr')}</span></button><div class="rn-graph" id="rn-mini"></div></div>`:''}
 ${npc?'':`  <div class="is-g"><div class="is-c is-tap is-prof" data-go="personas"><div class="av">${av(p)}</div><div class="is-t"><b>${esc(p.name)}</b><small>编辑名字、简介、开场白、人设提示词</small></div><span class="is-chev">${rpSvg('chr')}</span></div></div>
 `}  <div class="is-h">翻译</div>
   <div class="is-g">
@@ -7943,6 +7942,7 @@ ${npc?'':`  <div class="is-g"><div class="is-c is-tap is-prof" data-go="personas
     <div class="is-c is-tap${cc.trOn?'':' is-dim'}" id="cs-tr-to"><span class="is-i" style="background:#ff9500">${rpSvg('gl')}</span><span class="is-t"><b>翻译成</b></span><span class="is-v">${esc(cc.trTo||'简体中文')}</span><span class="is-chev">${rpSvg('chr')}</span></div>
   </div>
   <div class="is-f">开启后，点一下角色的消息气泡，会在下方展开译文。「角色输出语种」可以多选，角色会按所选语种回复，也可以在一条消息里混用多种语言；「翻译成」是译文使用的语言。</div>
+${group?`<div class="is-g rn-preview"><button type="button" class="is-c is-tap rn-open" id="rn-open"><span class="is-t"><b>关系网</b><small>${esc(group.owner.name||'未命名')} · ${group.people.length} 人</small></span><span class="is-chev">${rpSvg('chr')}</span></button><div class="rn-graph" id="rn-mini"></div></div>`:''}
   <div class="is-h">聊天壁纸</div>
   <div class="is-g"><div class="is-c is-tap" id="cs-wall"><span class="is-i" style="background:#5ac8fa">${rpSvg('gl')}</span><span class="is-t"><b>更换聊天壁纸</b></span><span class="is-v">${cc.wall?'已设置':(S.chatWall?'使用全局壁纸':'默认')}</span><span class="is-chev">${rpSvg('chr')}</span></div>${cc.wall?`<div class="is-c is-tap" id="cs-wall-all"><span class="is-i" style="background:#34c759">${rpSvg('gl')}</span><span class="is-t"><b>应用到所有聊天</b></span><span class="is-chev">${rpSvg('chr')}</span></div>`:''}${(cc.wall||S.chatWall)?`<div class="is-c is-tap" id="cs-wall-clear"><span class="is-i" style="background:#8e8e93">${rpSvg('gl')}</span><span class="is-t"><b>恢复默认壁纸</b></span><span class="is-chev">${rpSvg('chr')}</span></div>`:''}</div>
   <div class="is-f">壁纸从手机相册选择，默认只用于当前聊天；也可以一键应用到所有聊天，单独设置过壁纸的聊天不受影响。「恢复默认」会清除当前聊天的壁纸，如果设置过全局壁纸，也会一起清除。</div>
