@@ -1107,6 +1107,20 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .rn-node span:last-child{background:var(--bg);border-radius:4px;padding:1px 4px;max-width:112px;overflow:hidden;text-overflow:ellipsis}
 .rn-node[aria-pressed=true] .av{outline:1px solid currentColor;outline-offset:2px}
 .rn-node.rn-dim{opacity:.42}
+.rn-event-bar{display:flex;align-items:center;gap:4px;border-bottom:1px solid rgba(128,128,128,.18)}
+.rn-event-bar .rn-filters{flex:1;min-width:0;border-bottom:0}
+.rn-help-btn{flex:none;width:40px;height:40px;display:grid;place-items:center;margin-right:5px;color:var(--sub)}
+.rn-help-btn span{display:grid;place-items:center;width:19px;height:19px;border:1px solid currentColor;border-radius:50%;font-size:13px;line-height:1}
+.rn-help-dialog{position:fixed;inset:0;margin:auto;width:min(92vw,430px);max-height:min(78dvh,660px);border:0;border-radius:18px;padding:0;background:var(--card,#fff);color:var(--ink);box-shadow:0 12px 44px #0003}
+.rn-help-dialog::backdrop{background:rgba(0,0,0,.42)}
+.rn-help-head{position:sticky;top:0;background:inherit;border-bottom:1px solid rgba(128,128,128,.18);padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+.rn-help-head h3{font-size:17px;margin:0}
+.rn-help-head button{padding:6px;color:var(--sub)}
+.rn-help-body{padding:14px 16px 20px;font-size:14px;line-height:1.6}
+.rn-help-body h4{font-size:15px;margin:15px 0 4px}
+.rn-help-body p,.rn-help-body ul{margin:0}
+.rn-help-body ul{padding-left:1.2em}
+.rn-help-body li+li{margin-top:5px}
 .rn-filters{display:flex;gap:5px;overflow-x:auto;padding:8px 10px;border-bottom:1px solid rgba(128,128,128,.18);scrollbar-width:thin}
 .rn-filters button{flex:none;padding:6px 9px;border-radius:16px;font-size:13px;color:var(--ink)}
 .rn-filters button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -8045,6 +8059,35 @@ function rnFilterEvents(events,category){
     return e.category===category;
   }).slice(0,40);
 }
+function rnShowHelp(){
+  const existing=document.querySelector('.rn-help-dialog');
+  if(existing?.open)return;
+  const dialog=document.createElement('dialog');
+  dialog.className='rn-help-dialog';
+  dialog.setAttribute('aria-labelledby','rn-help-title');
+  dialog.innerHTML=`<div class="rn-help-head"><h3 id="rn-help-title">关系网说明</h3><button type="button" data-rn-close autofocus>关闭</button></div>
+  <div class="rn-help-body">
+    <p>一张关系网属于一位角色和他绑定的 NPC。单指拖图、双指缩放。点头像或用「定位人物」，可以看这个人的关系和相关事件。</p>
+    <h4>事件是怎么来的？</h4>
+    <p>你和角色或 NPC 聊天时，这一轮回复可以顺手安排一件事。比如角色请助理问你几点方便，系统会记下这件事。助理发出消息后，记录会变成「等待回复」；你回了，助理可以把该转达的结果汇报给角色。</p>
+    <h4>四个分类怎么看？</h4>
+    <ul>
+      <li><b>全部</b>：看所有事件。角色单独告诉 NPC 的事会标为「已同步」。</li>
+      <li><b>进行中</b>：消息还没发，或者已经发了、正在等你回答。待发消息可以取消。</li>
+      <li><b>保密</b>：角色和 NPC 的私下交流。默认折叠，你可以点开检查内容。</li>
+      <li><b>已回传</b>：NPC 已把结果告诉角色。例：你说「八点可以」，角色收到的是时间。</li>
+    </ul>
+    <h4>谁会知道？会记住吗？</h4>
+    <p>角色只会读到自己参与、收到同步或收到汇报的事件。两段私聊刚好提到同一件事，系统不会自动合并。聊天会参考当事人最近知道的事件，旧事件仍可在这里查看；事件不会自动变成长久记忆。NPC 之间的连线目前用来记录关系。</p>
+    <h4>什么时候额外用副 API？</h4>
+    <p>剧情安排随正常聊天一起生成。草稿写完整、期间情况没变，到点就发。缺草稿或有了新情况才用副 API 复核。「整理关系网」也会调用副 API，生成建议后由你确认。延迟发送由网页运行时检查。</p>
+  </div>`;
+  dialog.querySelector('[data-rn-close]').onclick=()=>dialog.close();
+  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+}
 function rRelationshipNetwork(){
   const group=rnGroup(cur);
   if(!group){csetPage='main';rCset();return}
@@ -8058,9 +8101,10 @@ function rRelationshipNetwork(){
    ${selected?`<button type="button" id="rn-all" class="is-c rn-actions is-tap">显示全部人物</button><button type="button" id="rn-edit" class="is-c rn-actions is-tap"><span class="is-t"><b>${esc(selected.name||'未命名')}</b><small>${esc(rnEdges(group).filter(r=>r.from===selected.id||r.to===selected.id).map(r=>(group.people.find(p=>p.id===(r.from===selected.id?r.to:r.from))?.name||'未命名')+' · '+r.label).join('、')||selected.bio||'暂无关系')}</small></span><span class="is-v">编辑关系</span></button>`:''}
    </div><div class="is-f">单指拖动，双指缩放。点头像查看相关事件。</div>
    <div class="is-h">事件记录</div><div class="is-g">
-    <div class="rn-filters" aria-label="事件分类">${rnEventCategories.map(([id,label])=>`<button type="button" data-rn-filter="${id}" aria-pressed="${rnEventFilter===id}">${label}</button>`).join('')}</div>
+    <div class="rn-event-bar"><div class="rn-filters" aria-label="事件分类">${rnEventCategories.map(([id,label])=>`<button type="button" data-rn-filter="${id}" aria-pressed="${rnEventFilter===id}">${label}</button>`).join('')}</div><button type="button" class="rn-help-btn" id="rn-help" aria-label="打开关系网说明"><span aria-hidden="true">?</span></button></div>
     <div id="rn-event-list"></div>
    </div></div>`;
+  $('#rn-help').onclick=rnShowHelp;
   const filters=$$('#cbody [data-rn-filter]');
   const renderEvents=()=>{
     const visible=rnFilterEvents(events,rnEventFilter);
