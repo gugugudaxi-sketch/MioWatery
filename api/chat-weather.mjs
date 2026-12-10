@@ -1,6 +1,6 @@
 import cities from '../server/weather-cities.mjs';
 
-const normalize = value => value.replace(/省|壮族自治区|维吾尔自治区|回族自治区|自治区|市|区|县|\s/g, '');
+const normalize = value => value.replace(/省|壮族自治区|维吾尔自治区|回族自治区|自治区|自治區|市|区|區|县|縣|\s/g, '');
 export function resolveWeatherCity(city) {
   if (/^\d{9}$/.test(city)) return [city];
   const name = normalize(city);
