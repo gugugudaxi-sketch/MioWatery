@@ -10616,10 +10616,19 @@ async function msKuwoFind(query,signal){
   album:String(song.album||''),art:msGdUrl(song.pic||song.cover||song.albumpic),duration:Number(song.duration)||0
  }));
 }
+function msKuwoMediaUrl(value){
+ if(typeof value!=='string'||!value.trim())return '';
+ try{
+  const url=new URL(value.trim(),MS_KUWO_API);
+  if(!/^(?:https?:)?\/\//i.test(value.trim())||url.username||url.password)return '';
+  if(url.protocol==='http:'&&(url.hostname==='kuwo.cn'||url.hostname.endsWith('.kuwo.cn')))url.protocol='https:';
+  return url.protocol==='https:'?url.href:'';
+ }catch(_){return ''}
+}
 async function msKuwoUrl(track){
  const data=await msKuwoRequest({action:'play',rid:track.rid,br:'p'});
- const url=msGdUrl(data?.url);
- if(!url)throw new Error('酷我没有返回可播放的音源');
+ const url=msKuwoMediaUrl(data?.url);
+ if(!url)throw new Error('酷我没有返回可播放的 HTTPS 音源');
  return url;
 }
 const msChartName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}\s]/gu,'');
@@ -10886,8 +10895,9 @@ async function msPlay(list,i,options={}){
     if(!url)throw new Error('GD 暂无可播音源');
    }catch(error){
     if(request!==MS.playRequest)return;
-    for(const query of new Set([[t.title,t.artist].filter(Boolean).join(' '),t.title])){
+    for(const query of new Set([t.title,[t.title,t.artist].filter(Boolean).join(' ')])){
      const matches=(await msKuwoFind(query).catch(()=>[])).filter(track=>msChartMatch(track,t));
+     matches.sort((a,b)=>Number(msChartName(b.artist)===msChartName(t.artist))-Number(msChartName(a.artist)===msChartName(t.artist)));
      for(const match of matches.slice(0,3)){
       if(request!==MS.playRequest)return;
       url=await msKuwoUrl(match).catch(()=>null);
