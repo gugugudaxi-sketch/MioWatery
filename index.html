@@ -1769,10 +1769,10 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-music .ms-chart-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 14px;padding:0 0 12px;border-bottom:1px solid var(--line)}
 #v-music .ms-chart-heading h2{margin:0;font-size:21px;line-height:1.25}
 #v-music .ms-chart-heading span{font-size:12px;color:var(--sub)}
-#v-music .ms-chart-row{display:grid;grid-template-columns:minmax(0,1fr) 30px;align-items:stretch;column-gap:3px;min-height:57px}
+#v-music .ms-chart-row{display:grid;grid-template-columns:minmax(0,1fr);min-height:57px}
 #v-music .ms-chart-song{display:grid;grid-template-columns:44px 24px minmax(0,1fr) 15px;column-gap:8px;align-items:center;min-width:0;background:none;border:0;color:inherit;text-align:left;padding:5px 0;position:relative;cursor:pointer}
-#v-music .ms-chart-song::after,#v-music .ms-chart-link::after{content:"";position:absolute;bottom:0;right:0;left:0;border-bottom:1px solid var(--line)}
-#v-music .ms-chart-song::after{left:52px;right:-3px}
+#v-music .ms-chart-song::after{content:"";position:absolute;bottom:0;right:0;left:0;border-bottom:1px solid var(--line)}
+#v-music .ms-chart-song::after{left:52px}
 #v-music .ms-chart-cover{display:grid;place-items:center;width:44px;height:44px;overflow:hidden;border-radius:6px;background:var(--line);color:var(--sub)}
 #v-music .ms-chart-cover img{display:block;width:100%;height:100%;object-fit:cover;grid-area:1/1}
 #v-music .ms-chart-cover svg{grid-area:1/1}
@@ -1783,7 +1783,6 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-music .ms-chart-info small{font-size:12px;margin-top:2px;color:var(--sub)}
 #v-music .ms-chart-song>svg,#v-music .ms-chart-cover svg{width:15px;height:15px}
 #v-music .ms-chart-song:disabled{opacity:.55}
-#v-music .ms-chart-link{position:relative;display:grid;place-items:center;color:var(--sub);text-decoration:none;font-size:15px}
 </style>
 <style id="ucss"></style>
 
@@ -10595,7 +10594,6 @@ function msChartHTML(){
    <span class="ms-chart-rank">${song.rank}</span>
    <span class="ms-chart-info"><b>${esc(song.title)}</b><small>${esc(song.artist)}</small></span>${rpSvg('pp',1)}
   </button>
-  ${song.url?`<a class="ms-chart-link" href="${esc(song.url)}" target="_blank" rel="noopener noreferrer" aria-label="在 Apple Music 打开 ${esc(song.title)}">↗</a>`:'<span class="ms-chart-link"></span>'}
  </div>`).join('');
  return `<section class="ms-chart"><div class="ms-row ms-hs ms-chart-regions" aria-label="榜单地区">${tabs}</div><div class="ms-chart-heading"><h2>${name}热播榜</h2><span>Apple Music${songs.length?' · '+songs.length+' 首':''}</span></div>${entry?.error?'<div class="ms-e">榜单暂时加载失败<br><button class="ms-retry" type="button" data-ms-chart-retry>重试</button></div>':rows||'<p class="ms-note" role="status">正在加载榜单…</p>'}</section>`;
 }
@@ -10624,7 +10622,7 @@ async function msChartPlay(id,button){
   }
   if(!current())return;
   if(match)msPlay([match],0);
-  else toast('没找到匹配的版本，可以点右侧箭头打开 Apple Music');
+  else toast('小手机的音源里暂时没找到这首歌的匹配版本');
  }finally{button.disabled=false}
 }
 function msBrowse(){
