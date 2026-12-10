@@ -1762,27 +1762,6 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .of-voice.playing svg{animation:of-voice-wave .65s ease-in-out infinite alternate}
 @keyframes of-voice-wave{from{transform:scaleY(.84)}to{transform:scaleY(1.07)}}
 @media(prefers-reduced-motion:reduce){.of-voice.playing svg{animation:none}.of-voice.playing{opacity:.65}}
-#v-music .ms-chart{margin:0 18px 24px}
-#v-music .ms-chart-regions{display:flex;gap:8px;margin:4px 0 18px;padding:2px 0;overflow-x:auto;scrollbar-width:none}
-#v-music .ms-chart-region{flex:none;border:1px solid var(--line);border-radius:18px;background:transparent;color:var(--ink);padding:7px 12px;font-size:13px;white-space:nowrap;cursor:pointer}
-#v-music .ms-chart-region[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
-#v-music .ms-chart-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 14px;padding:0 0 12px;border-bottom:1px solid var(--line)}
-#v-music .ms-chart-heading h2{margin:0;font-size:21px;line-height:1.25}
-#v-music .ms-chart-heading span{font-size:12px;color:var(--sub)}
-#v-music .ms-chart-row{display:grid;grid-template-columns:minmax(0,1fr);min-height:57px}
-#v-music .ms-chart-song{display:grid;grid-template-columns:44px 24px minmax(0,1fr) 15px;column-gap:8px;align-items:center;min-width:0;background:none;border:0;color:inherit;text-align:left;padding:5px 10px 5px 0;position:relative;cursor:pointer}
-#v-music .ms-chart-song::after{content:"";position:absolute;bottom:0;right:0;left:0;border-bottom:1px solid var(--line)}
-#v-music .ms-chart-song::after{left:52px}
-#v-music .ms-chart-cover{display:grid;place-items:center;width:44px;height:44px;overflow:hidden;border-radius:6px;background:var(--line);color:var(--sub)}
-#v-music .ms-chart-cover img{display:block;width:100%;height:100%;object-fit:cover;grid-area:1/1}
-#v-music .ms-chart-cover svg{grid-area:1/1}
-#v-music .ms-chart-rank{font-variant-numeric:tabular-nums;font-weight:650;text-align:center;font-size:14px}
-#v-music .ms-chart-info{min-width:0}
-#v-music .ms-chart-info b,#v-music .ms-chart-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#v-music .ms-chart-info b{font-size:15px;line-height:1.3;font-weight:650}
-#v-music .ms-chart-info small{font-size:12px;margin-top:2px;color:var(--sub)}
-#v-music .ms-chart-song>svg,#v-music .ms-chart-cover svg{width:15px;height:15px}
-#v-music .ms-chart-song:disabled{opacity:.55}
 </style>
 <style id="ucss"></style>
 
@@ -10566,86 +10545,12 @@ async function msLoadDisc(force){
  MS.discLoading=0;msRender()
 }
 function msDiscEnsure(){const d=msM().disc;if(!qqOn()||MS.discLoading||MS.discErr)return;if(d&&d.pls&&Date.now()-d.ts<216e5)return;msLoadDisc()}
-const MS_CHART_REGIONS=[['cn','中国大陆'],['hk','中国香港'],['jp','日本'],['kr','韩国']];
-const msCharts={region:'cn',byRegion:new Map(),play:0};
-async function msLoadChart(region=msCharts.region){
- if(msCharts.byRegion.get(region)?.loading)return;
- const entry={loading:true};
- msCharts.byRegion.set(region,entry);
- try{
-  const res=await fetch('/api/music-charts?region='+encodeURIComponent(region),{signal:AbortSignal.timeout(12000)});
-  const data=await res.json();
-  if(!res.ok||!Array.isArray(data.songs)||!data.songs.length)throw new Error();
-  entry.songs=data.songs;
- }catch(_){entry.error=true}
- finally{
-  entry.loading=false;
-  if(msCharts.region===region&&MS.tab===1&&!MS.searching)msRender();
- }
-}
-function msChartHTML(){
- const {region}=msCharts,entry=msCharts.byRegion.get(region);
- const name=MS_CHART_REGIONS.find(([id])=>id===region)[1];
- const tabs=MS_CHART_REGIONS.map(([id,label])=>`<button type="button" class="ms-chart-region" data-ms-chart-region="${id}" aria-pressed="${region===id}">${label}</button>`).join('');
- const songs=(entry?.songs||[]).slice(0,50);
- const rows=songs.map(song=>`<div class="ms-chart-row">
-  <button type="button" class="ms-chart-song" data-ms-chart-play="${esc(song.id)}" aria-label="播放 ${esc(song.title)}">
-   <span class="ms-chart-cover">${rpSvg('nn')}${song.art?`<img src="${esc(song.art)}" width="44" height="44" alt="" loading="lazy" onerror="this.remove()">`:''}</span>
-   <span class="ms-chart-rank">${song.rank}</span>
-   <span class="ms-chart-info"><b>${esc(song.title)}</b><small>${esc(song.artist)}</small></span>${rpSvg('pp',1)}
-  </button>
- </div>`).join('');
- return `<section class="ms-chart"><div class="ms-row ms-hs ms-chart-regions" aria-label="榜单地区">${tabs}</div><div class="ms-chart-heading"><h2>${name}热播榜</h2><span>Apple Music${songs.length?' · '+songs.length+' 首':''}</span></div>${entry?.error?'<div class="ms-e">榜单暂时加载失败<br><button class="ms-retry" type="button" data-ms-chart-retry>重试</button></div>':rows||'<p class="ms-note" role="status">正在加载榜单…</p>'}</section>`;
-}
-const msChartName=value=>String(value||'').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}\s]/gu,'');
-function msChartMatch(track,song){
- if(msChartName(track.title)!==msChartName(song.title))return false;
- const names=value=>String(value||'').split(/\s+(?:&|and|feat\.?)\s+|[/、,，]/i).map(msChartName).filter(Boolean);
- const artists=names(track.artist);
- return names(song.artist).some(name=>artists.includes(name));
-}
-async function msChartPlay(id,button){
- const song=msCharts.byRegion.get(msCharts.region)?.songs?.find(track=>track.id===id);
- if(!song)return;
- const token=++msCharts.play,region=msCharts.region;
- let request=MS.playRequest,sourceError=false;
- const current=()=>token===msCharts.play&&request===MS.playRequest&&msCharts.region===region&&MS.tab===1&&!MS.searching;
- const query=[song.title,song.artist].filter(Boolean).join(' ');
- const play=async tracks=>{
-  if(!current())return false;
-  const match=tracks.find(track=>msChartMatch(track,song));
-  if(!match)return false;
-  const result=msPlay([match],0,{detail:true,quiet:true});
-  request=MS.playRequest;
-  const started=await result;
-  if(started===false)sourceError=true;
-  return started===true;
- };
- button.disabled=true;
- try{
-  if(qqOn()){
-   try{
-    const data=await qqApi('search?q='+encodeURIComponent(query)+'&num=25');
-    if(await play((data.songs||[]).map(msQQ)))return;
-   }catch(_){sourceError=true}
-  }
-  if(!current())return;
-  for(const phrase of new Set([query,song.title])){
-   try{if(await play(await msGdFind(phrase)))return}
-   catch(_){sourceError=true;break}
-   if(!current())return;
-  }
-  if(current())toast(sourceError?'小手机的音源暂时无法连接或播放，请稍后重试':'小手机的音源里暂时没找到这首歌的匹配版本');
- }finally{button.disabled=false}
-}
 function msBrowse(){
- const chart=msChartHTML();
- if(!qqOn())return chart;
  const d=msM().disc,chr=rpSvg('chr');
-
+ if(!qqOn())return`<div class="ms-e">搜索歌曲并在线播放<br><button class="ms-retry" data-ms-tab="1" data-ms-focus>搜索歌曲</button> <button class="ms-retry alt" data-ms-qqset>连接 QQ 音乐</button></div>`;
  if(!d||!d.pls||!d.pls.length){
-  if(MS.discErr)return chart+`<div class="ms-e">${esc(MS.discErr)}<br><button class="ms-retry" data-ms-retry>重试</button> <button class="ms-retry alt" data-ms-qqset>连接设置</button></div>`;
-  return chart+msSkel()
+  if(MS.discErr)return`<div class="ms-e">${esc(MS.discErr)}<br><button class="ms-retry" data-ms-retry>重试</button> <button class="ms-retry alt" data-ms-qqset>连接设置</button></div>`;
+  return msSkel()
  }
  const STY=['dots','photo','sun','dots','photo','sun'];
  const feats=d.pls.filter(p=>p.songs.length).slice(0,5).map((p,i)=>{
@@ -10656,7 +10561,7 @@ function msBrowse(){
  const nrow=(t,i)=>`<div class="ms-nr" data-ms-play="n:${i}">${msArt(t,'r')}<div class="mi"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></div><button class="ms-dots" data-ms-menu="n:${i}" aria-label="更多">${rpSvg('dots')}</button></div>`;
  const plArt=p=>{const x=d.pls.find(y=>y.id===p.id);return(x&&x.songs[0]&&x.songs[0].art)||p.cover||''};
  const tiles=(d.allPls||[]).map(p=>msTile(msArt({title:p.title,art:plArt(p)},'tile'),esc(p.title),fcxN(p.songnum)+' 首',`data-ms-pl="${esc(p.id)}"`)).join('');
- return chart+`<div class="ms-row ms-hs ms-snap ms-feats">${feats}</div>`
+ return`<div class="ms-row ms-hs ms-snap ms-feats">${feats}</div>`
   +(cols.length?`<div class="ms-h">${esc(d.pls[0].title)}${chr}</div><div class="ms-row ms-hs ms-snap">${cols.map((c,ci)=>`<div class="ms-col">${c.map((t,j)=>nrow(t,ci*4+j)).join('')}</div>`).join('')}</div>`:'')
   +(tiles?`<div class="ms-h">你的歌单${chr}</div><div class="ms-row ms-hs">${tiles}</div>`:'')
   +`<p class="ms-note">歌曲来自你的 QQ 音乐账号${d.ts?' · 更新于 '+fcxAgo(d.ts)+'前':''}</p>`
@@ -10821,15 +10726,12 @@ function msRender(){
  const sc=root.querySelector('.ms-sc');if(sc)sc.scrollTop=y;
  if(keepHs)root.querySelectorAll('.ms-hs').forEach((e,i)=>{if(hs[i])e.scrollLeft=hs[i]});
  msProgress();
- if(MS.tab===1&&!srch){
-  if(!msCharts.byRegion.has(msCharts.region))msLoadChart();
-  msDiscEnsure();
- }
+ if(MS.tab===1&&!srch)msDiscEnsure();
 }
 function msProgress(){const d=MSA.duration||0,c=MSA.currentTime||0,s=$('#ms-seek'),a=$('#ms-t1'),b=$('#ms-t2');if(s&&!MS.seeking&&d)s.value=Math.round(c/d*1000);if(a)a.textContent=msFmt(c);if(b)b.textContent=msFmt(d)}
 function msMedia(t){try{if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album||'',artwork:t.art?[{src:t.art,sizes:'400x400'}]:[]});navigator.mediaSession.setActionHandler('nexttrack',()=>msNext(1));navigator.mediaSession.setActionHandler('previoustrack',()=>msNext(-1))}catch(e){}}
 const MS_SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
-async function msPlay(list,i,options={}){
+async function msPlay(list,i){
  const t=list[i];if(!t)return;
  const request=++MS.playRequest;
  let url=t.url,alt=null;
@@ -10851,7 +10753,7 @@ async function msPlay(list,i,options={}){
   }
   if(request!==MS.playRequest)return;
   if(!url)throw new Error('这首歌没有可播放的音源');
- }catch(e){if(request===MS.playRequest){MS.unlocking=false;if(!options.quiet)toast(e.message)}return false}
+ }catch(e){if(request===MS.playRequest){MS.unlocking=false;toast(e.message)}return}
  MS.unlocking=false;MS.radio=0;MS.queue=list.slice();MS.qi=i;MS.cur=t;MS.lyr=null;MS.lyk='';MS.alt=alt;
  MSA.src=url;
  if(msHasLyrics(t))msLoadLyric(t,request);
@@ -10860,8 +10762,7 @@ async function msPlay(list,i,options={}){
  if(request!==MS.playRequest)return;
  const m=msM();m.recent=[t,...m.recent.filter(x=>x.id!==t.id)].slice(0,20);
  if(m.together)Object.assign(m.together,{title:t.title,artist:t.artist});
- if(options.detail)MS.detail=true;
- save();msRender();msMedia(t);return true;
+ save();msRender();msMedia(t);
 }
 /* ---- 歌词 ---- */
 function msParseLrc(t){
@@ -11026,9 +10927,6 @@ $('#v-music').addEventListener('click',e=>{
   if(q('[data-ms-station]')){msRadio();return}
  if(q('[data-ms-favs]')){MS.tab=3;MS.searching=false;MS.sub={type:'fav',title:'已收藏',key:null};MS.reset=1;msRender();return}
  if(x=q('[data-ms-album]')){msPlayAlbum(x.dataset.msAlbum);return}
- if(x=q('[data-ms-chart-region]')){msCharts.region=x.dataset.msChartRegion;msRender();return}
- if(q('[data-ms-chart-retry]')){msLoadChart();msRender();return}
- if(x=q('[data-ms-chart-play]')){msChartPlay(x.dataset.msChartPlay,x);return}
  if(q('[data-ms-retry]')){MS.discErr='';msLoadDisc(true);msRender();return}
  if(q('[data-ms-submit]')){clearTimeout(MS.dt);msSearch($('#ms-q').value);return}
  if(x=q('[data-ms-source]')){clearTimeout(MS.dt);MS.gdSearch=x.dataset.msSource==='gd';msRender();msSearch(MS.q);return}
