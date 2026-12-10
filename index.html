@@ -1757,6 +1757,11 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 /* Gacha machine casing: neutral cool gray; keep the red header lettering unchanged */
 .gc-cap{background:#FEFFF7!important;border-color:#FEFFF7!important}
 .gc-body{background:#FEFFF7!important;border-color:#FEFFF7!important}
+.of-voice{display:inline-flex;align-items:center;justify-content:center;width:32px;height:30px;padding:0;margin-inline-start:5px;vertical-align:middle;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.of-voice[aria-busy=true]{opacity:.35;cursor:progress}
+.of-voice.playing svg{animation:of-voice-wave .65s ease-in-out infinite alternate}
+@keyframes of-voice-wave{from{transform:scaleY(.84)}to{transform:scaleY(1.07)}}
+@media(prefers-reduced-motion:reduce){.of-voice.playing svg{animation:none}.of-voice.playing{opacity:.65}}
 </style>
 <style id="ucss"></style>
 
@@ -3528,12 +3533,12 @@ function usableTranslation(source,translation,target='简体中文'){
 }
 const ofZh=t=>String(t||'').split('\n').map(l=>{const k=l.indexOf('|||');return k<0?l:(l.slice(k+3).trim()||l.slice(0,k).trim())}).join('\n');
 function ofFmt(t){t=String(t||'');let r='',i=0,m;const re=/「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"/g;while((m=re.exec(t))){r+=esc(t.slice(i,m.index))+'<u class="of-q">'+esc(m[0])+'</u>';i=m.index+m[0].length}return r+esc(t.slice(i))}
-function ofRich(text,pid){
+function ofRich(text,pid,voice=false){
  const t=String(text||''),show=ofD()?.showTr!==false;
  const plan=storyTranslationPlan(t,pid);
- if(!t.includes('|||')&&!plan.rows.some(row=>row.source))return ofFmt(t).replace(/\n/g,'<br>');
+ if(!voice&&!t.includes('|||')&&!plan.rows.some(row=>row.source))return ofFmt(t).replace(/\n/g,'<br>');
  const rows=plan.rows.map(row=>row.original
-  ?'<div class="of-zh">'+ofFmt(row.original)+'</div>'+(show?storyTranslationSlot(row,plan.lang,ofFmt,'div'):'')
+  ?'<div class="of-zh">'+ofFmt(row.original)+(voice?ofVoiceButton(row.original,voice):'')+'</div>'+(show?storyTranslationSlot(row,plan.lang,ofFmt,'div'):'')
   :'<br>');
  return rows.join('')+(show?storyRepairButton(plan):'');
 }
@@ -3619,12 +3624,13 @@ function storyOriginal(text){
 }
 function ofApplyCss(){let e=document.getElementById('ofcss');if(!e){e=document.createElement('style');e.id='ofcss';document.head.appendChild(e)}e.textContent=(S.off&&S.off.css)||''}
 function ofRender(){
+  ofStopVoice();
   const root=$('#v-offline');if(!root)return;const o=ofS();
   if(!P(o.char)){const b=momentBound();o.char=b.length?b[0].id:''}
   const p=P(o.char),tab=o.tab==='fan'?'fan':'main';
   root.innerHTML=`<div class="of-wrap"><div class="of-top"><h1><button class="of-bk" data-back type="button" aria-label="返回">OFFLINE</button></h1><div class="of-tr"><button class="of-av${p?'':' empty'}" id="of-cav" type="button" aria-label="选择角色">${p?av(p):'+'}</button><button class="of-av" id="of-uav" type="button" aria-label="切换账号">${av(S.me)}</button></div></div><div class="of-seg"><i class="of-pill" id="of-pill" style="${tab==='fan'?'transform:translateX(100%)':''}"></i><button id="of-t1" class="${tab==='main'?'on':''}" type="button">线下</button><button id="of-t2" class="${tab==='fan'?'on':''}" type="button">番外</button></div><div class="of-body" id="of-body"></div></div>`;
   $('#of-cav').onclick=ofPickChar;$('#of-uav').onclick=ofPickUser;
-  const sw=t=>{if(o.tab===t)return;o.tab=t;save();$('#of-pill').style.transform=t==='fan'?'translateX(100%)':'';$('#of-t1').classList.toggle('on',t==='main');$('#of-t2').classList.toggle('on',t==='fan');ofBody()};
+  const sw=t=>{if(o.tab===t)return;ofStopVoice();o.tab=t;save();$('#of-pill').style.transform=t==='fan'?'translateX(100%)':'';$('#of-t1').classList.toggle('on',t==='main');$('#of-t2').classList.toggle('on',t==='fan');ofBody()};
   $('#of-t1').onclick=()=>sw('main');$('#of-t2').onclick=()=>sw('fan');
   ofApplyCss();ofBody();
 }
@@ -3690,17 +3696,90 @@ function ofReadingBind(list,key){
 }
 window.addEventListener('pagehide',ofReadingFlush);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ofReadingFlush()});
+function ofVoiceLine(line){
+ const original=String(line||'').split('|||')[0].trim();
+ const match=original.match(/^(?:“([^”]+)”|「([^」]+)」|『([^』]+)』|"([^"]+)")$/);
+ return match?(match[1]||match[2]||match[3]||match[4]).trim():'';
+}
+function ofMarkedVoice(text){
+ const lines=[];
+ const body=String(text||'').split('\n').map(line=>line.replace(/^\s*\[CHAR\][ \t]*/,(prefix)=>{
+  const spoken=ofVoiceLine(line.slice(prefix.length));
+  if(spoken)lines.push(spoken);
+  return '';
+ })).join('\n');
+ return {body,lines};
+}
+const OF_VOICE_ICON='<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="currentColor"><path d="M12 3.25C12.4142 3.25 12.75 3.58579 12.75 4L12.75 20C12.75 20.4142 12.4142 20.75 12 20.75C11.5858 20.75 11.25 20.4142 11.25 20L11.25 4C11.25 3.58579 11.5858 3.25 12 3.25ZM8 6.25C8.41421 6.25 8.75 6.58579 8.75 7V17C8.75 17.4142 8.41421 17.75 8 17.75C7.58579 17.75 7.25 17.4142 7.25 17V7C7.25 6.58579 7.58579 6.25 8 6.25ZM16 6.25C16.4142 6.25 16.75 6.58579 16.75 7V17C16.75 17.4142 16.4142 17.75 16 17.75C15.5858 17.75 15.25 17.4142 15.25 17V7C15.25 6.58579 15.5858 6.25 16 6.25ZM4 10.25C4.41421 10.25 4.75 10.5858 4.75 11L4.75 13C4.75 13.4142 4.41421 13.75 4 13.75C3.58579 13.75 3.25 13.4142 3.25 13L3.25 11C3.25 10.5858 3.58579 10.25 4 10.25ZM20 10.25C20.4142 10.25 20.75 10.5858 20.75 11V13C20.75 13.4142 20.4142 13.75 20 13.75C19.5858 13.75 19.25 13.4142 19.25 13V11C19.25 10.5858 19.5858 10.25 20 10.25Z"/></svg>';
+function ofVoiceButton(original,voice){
+ const line=ofVoiceLine(original);
+ if(!line||(voice!==true&&!voice.includes(line)))return '';
+ return `<button class="of-voice" type="button" data-of-voice="${esc(line)}" aria-label="播放角色对白">${OF_VOICE_ICON}</button>`;
+}
+const ofVoicePending=new WeakMap();
+let ofVoicePlaying;
+function ofStopVoice(){
+ if(ofVoicePlaying)ofVoicePlaying.pause();
+}
+function ofBindVoice(list,messages,d,p){
+ const profile=S.activeUserProfile;
+ list.addEventListener('click',async e=>{
+  const button=e.target.closest('[data-of-voice]');
+  if(!button)return;
+  e.stopImmediatePropagation();
+  const message=messages[Number(button.closest('[data-i]').dataset.i)],line=button.dataset.ofVoice;
+  const valid=()=>d.voiceDialogue&&S.activeUserProfile===profile&&ofD()===d&&
+    (d.msgs.includes(message)||d.scenes.some(scene=>scene.msgs.includes(message)))&&
+    (message.voiceLines?.includes(line)||(!message.voiceLines&&!message.npcActors?.length&&message.content.split('\n').some(row=>ofVoiceLine(row)===line)));
+  if(message?.role!=='assistant'||!valid())return;
+  if(ofVoicePlaying?.button===button){ofStopVoice();return}
+  const pending=ofVoicePending.get(message)||new Set();
+  if(pending.has(line))return;
+  let src=message.voiceClips?.find(clip=>clip.line===line)?.audio;
+  if(!src){
+   if(!vOn())return toast('请先在「语音接入」开启真实语音并填写 API 密钥');
+   pending.add(line);
+   ofVoicePending.set(message,pending);
+   button.setAttribute('aria-busy','true');
+   try{
+    src=await makeVoice(line,p.id);
+    if(!valid())return;
+    (message.voiceClips||=[]).push({line,audio:src});
+    save();
+   }catch(error){if(valid())toast('语音生成失败：'+error.message);return}
+   finally{pending.delete(line);button.removeAttribute('aria-busy')}
+  }
+  if(!button.isConnected||!valid())return;
+  ofStopVoice();
+  const audio=new Audio(src);
+  audio.button=button;
+  ofVoicePlaying=audio;
+  const idle=()=>{
+   button.classList.remove('playing');
+   button.setAttribute('aria-label','播放角色对白');
+   if(ofVoicePlaying===audio)ofVoicePlaying=null;
+  };
+  audio.onplaying=()=>{
+   button.classList.add('playing');
+   button.setAttribute('aria-label','暂停角色对白');
+  };
+  audio.onpause=audio.onended=idle;
+  audio.onerror=idle;
+  try{await audio.play()}catch(_){idle();toast('无法播放语音，请再点一次')}
+ },true);
+}
 function ofMsgHtml(m,i){
  const me=m.role==='user',p=P(ofS().char)||{},text=m.content||'';
  const split=Number(m.readFrom)||0;
+ const voice=!me&&ofD()?.voiceDialogue&&(m.voiceLines||(!m.npcActors?.length));
  const body=me?ofFmt(text).replace(/\n/g,'<br>'):
-  split>0&&split<text.length?ofRich(text.slice(0,split),p.id||'')+'<div data-of-cont-start>'+ofRich(text.slice(split),p.id||'')+'</div>':ofRich(text,p.id||'');
+  split>0&&split<text.length?ofRich(text.slice(0,split),p.id||'',voice)+'<div data-of-cont-start>'+ofRich(text.slice(split),p.id||'',voice)+'</div>':ofRich(text,p.id||'',voice);
  return `<div class="of-m ${me?'me':'ta'}" data-i="${i}" data-of-time="${esc(String(m.t??''))}"><div class="of-n">${ofNameHtml(me,p)}${me?'':ofNpcAvatars(m,p)}</div><div class="of-b">${body}</div></div>`;
 }
 function ofMainView(){
   const d=ofD(),box=$('#of-body');
   box.innerHTML=`<div class="of-list" id="of-list">${d.msgs.length?d.msgs.map(ofMsgHtml).join(''):'<p class="of-empty">线下场景还没开始。<br>写下你的动作或第一句话，或直接点发送，让 TA 先开场。</p>'}</div><div class="of-bar"><button id="of-re" type="button">重回</button><button id="of-cont" type="button">继续</button><button id="of-memb" type="button">记忆 ${d.mem.length}</button><button id="of-scn" type="button">第${d.sceneNo+1}幕</button><button id="of-set" type="button">设置</button></div><div class="of-in"><textarea id="of-ta" rows="1" placeholder="写下你的动作或对白…"></textarea><button id="of-send" type="button">${OF.busy&&OF.kind==='main'?'终止':'发送'}</button></div>`;
-  const l=$('#of-list');ofReadingBind(l,ofReadingKey(d));
+  const l=$('#of-list');ofReadingBind(l,ofReadingKey(d));ofBindVoice(l,d.msgs,d,P(ofS().char));
   if(OF.busy&&OF.kind==='main'&&OF.draw&&OF.dch===ofS().char){OF.draw(OF.lt);['#of-re','#of-cont'].forEach(q=>{const b=$(q);if(b)b.disabled=true})}
   const ta=$('#of-ta');ta.oninput=()=>{ta.style.height='auto';ta.style.height=Math.min(120,ta.scrollHeight)+'px'};
   $('#of-send').onclick=ofSend;$('#of-re').onclick=()=>ofRedoDlg();$('#of-cont').onclick=()=>ofGen('cont');$('#of-memb').onclick=ofMemMenu;$('#of-scn').onclick=ofSceneMenu;$('#of-set').onclick=ofSettings;
@@ -3757,7 +3836,7 @@ function ofNpcSummaryRows(raw,source,roster){
 }
 function ofSys(p){
   const online=(S.chats[p.id]||[]).slice(-14).map(m=>(m.t?'['+tsAI(m.t)+'] ':'')+(m.role==='user'?(S.me.name||'用户'):p.name)+'：'+qc(m)).join('\n');
-  const dd=ofD();let sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...dd.msgs.slice(-6)],false,{noTr:true,wbIds:dd.wb||undefined})[0].content;
+  const dd=ofD();let sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...dd.msgs.slice(-6)],false,{noTr:true,wbIds:dd.wb||undefined,skipVoiceWorld:!dd.voiceDialogue})[0].content;
   sys+='\n\n【线下模式】\n'+prFill('off',p,dd);sys+='\n\n'+OFF_RULE;
   sys+=storyLanguageRule(p,CC(p.id).trTo||'简体中文');
   if(online)sys+='\n\n【最近的线上聊天】线上和线下是同一条时间线，下面是线上刚发生的事，你都记得；线下场景自然承接这些（聊过的话题、约定、情绪），但本次线下剧情往哪走仍以线下对话为准，不要被线上的旧话题拖着走。\n'+online;
@@ -3766,7 +3845,7 @@ function ofSys(p){
 async function ofGen(mode,note,idx){
   if(OF.busy)return toast('正在生成中，请稍等');
   const p=P(ofS().char),d=ofD();if(!p||!d)return;if(!S.cfg.key)return toast('请先在设置里填写 API Key');
-  const profile=S.activeUserProfile,readKey=ofReadingKey(d);
+  const profile=S.activeUserProfile,readKey=ofReadingKey(d),markVoice=!!d.voiceDialogue;
   const removed=[],sep='\n\n';let base='';
   if(mode==='redo'){if(typeof idx==='number'&&idx>=0&&idx<d.msgs.length){d.msgs.splice(idx).reverse().forEach(m=>removed.push(m))}while(d.msgs.length&&d.msgs[d.msgs.length-1].role==='assistant')removed.push(d.msgs.pop())}
   if(mode==='cont'){const l=d.msgs[d.msgs.length-1];if(l&&l.role==='assistant')base=l.content;else mode='reply'}
@@ -3793,22 +3872,24 @@ async function ofGen(mode,note,idx){
     else if(hist[0].role==='assistant')hist.unshift({role:'user',content:'（线下场景开始）'});
     if(hist[hist.length-1].role==='assistant')hist.push({role:'user',content:mode==='cont'?'（请紧接上文继续往下写，不要重复已有内容，不要总结，不要重新开头。）':'（请继续推进这一幕。）'});
     if(note){const tip='（重回要求：上一版回复已丢弃，请重新写这一轮。上一版的问题与改进方向：'+note+'。请保持人设与剧情连贯，不要提及这条说明。）';hist[hist.length-1].content+='\n\n'+tip}
-    const raw=await ask([{role:'system',content:ofSys(p)+ofNpcPrompt(turn)},...hist],t=>{
-      const visible=ofNpcSplit(t,turn).body;OF.lt=base?base+sep+visible:visible;draw(OF.lt);
+    const raw=await ask([{role:'system',content:ofSys(p)+ofNpcPrompt(turn)+(markVoice?'\n\n【线下语音】只在 Char 本人说出口的独立对白行开头加 [CHAR]，例如 [CHAR] “你回来啦。”。若需要译文，照常用 ||| 接在引号后。旁白、用户和 NPC 的对白都不要加 [CHAR]。':'')},...hist],t=>{
+      const visible=ofMarkedVoice(ofNpcSplit(t,turn).body).body;OF.lt=base?base+sep+visible:visible;draw(OF.lt);
     },undefined,undefined,OF.ctl.signal);
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     const valid=new Set(ofNpcRoster(p).map(n=>n.id));
     const parsed=ofNpcSplit(raw,turn),present=parsed.present.filter(id=>valid.has(id)),next=parsed.next.filter(id=>valid.has(id));
     const left=parsed.left.filter(id=>valid.has(id));
-    const out=ofScrub(parsed.body);
+    const marked=ofMarkedVoice(ofScrub(parsed.body)),out=marked.body;
+    const voiceLines=markVoice&&(marked.lines.length||present.length)?marked.lines:undefined;
     if(!out)throw new Error('模型没有返回内容');
     const last=d.msgs.at(-1);
     const joined=!!base&&!last.npcActors?.length&&!present.length;
     if(joined){
+      if(last.voiceLines||voiceLines)last.voiceLines=[...(last.voiceLines||base.split('\n').map(ofVoiceLine).filter(Boolean)),...(voiceLines||out.split('\n').map(ofVoiceLine).filter(Boolean))];
       last.content=base+sep+out;last.npcNext=next;last.readFrom=base.length+sep.length;
     }else{
       // Keep separate evidence and timestamps when a continuation changes the cast.
-      d.msgs.push({role:'assistant',content:out,t:Date.now(),npcActors:present,npcLeft:left,npcNext:next,npcKey:uid(),npcBadges:true});
+      d.msgs.push({role:'assistant',content:out,t:Date.now(),npcActors:present,npcLeft:left,npcNext:next,npcKey:uid(),npcBadges:true,voiceLines});
     }
     const reply=d.msgs.at(-1);
     ofReadingSet(readKey,{index:d.msgs.length-1,time:reply.t,continued:joined,delta:0,top:0});
@@ -3982,7 +4063,8 @@ function ofScenesView(openId){const d=ofD(),w=$('#v-offline .of-wrap');if(!d||!w
   ov.querySelectorAll('[data-sc]').forEach(c=>c.onclick=()=>read(c.dataset.sc))};
  const read=id=>{const s=d.scenes.find(x=>x.id===id);if(!s)return list();
   ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">第${s.no}幕</button></h1></div><div class="of-list">${s.msgs.map(ofMsgHtml).join('')}</div><div class="of-bar"><button id="of-scd" type="button">删除这一幕</button></div>`;
-  ov.querySelector('#of-ovx').onclick=list;
+  ofBindVoice(ov.querySelector('.of-list'),s.msgs,d,P(ofS().char));
+  ov.querySelector('#of-ovx').onclick=()=>{ofStopVoice();list()};
   ov.querySelector('#of-scd').onclick=()=>{if(!confirm('删除第'+s.no+'幕？删除后无法恢复（已生成的记忆会保留）。'))return;d.scenes=d.scenes.filter(x=>x.id!==id);save();list()}};
  w.appendChild(ov);openId?read(openId):list()}
 function ofMemMenu(){
@@ -4034,6 +4116,7 @@ function ofSettings(){
     </div><p class="of-hint">勾选只代表允许出场。实际出场的 NPC 才会写回自己的记忆。</p>
     <div class="of-gh">记忆</div><div class="of-g"><label class="of-r"><span>自动总结记忆</span>${sw('of-sa',d.auto!==false)}</label><div class="of-r"><span>总结间隔（线下消息条数）</span><input class="of-num" id="of-ev" type="number" min="10" max="500" value="${d.every||30}"></div><div class="of-r of-tap" id="of-sumnow"><span>立即总结记忆</span><span class="v" id="of-sumv"></span></div><div class="of-r of-tap" id="of-memv"><span>查看 / 编辑记忆</span><span class="v" id="of-memc"></span></div></div>
     <div class="of-gh">世界书</div><div class="of-g"><div class="of-r of-tap" id="of-wbo"><span>生效的世界书</span><span class="v" id="of-wbv">${wbTxt()}</span></div></div>
+    <div class="of-gh">语音</div><div class="of-g"><label class="of-r"><span>播放角色对白</span>${sw('of-voice-enabled',d.voiceDialogue)}</label></div><p class="of-hint">开启后读入生效的语音世界书。点对白旁的声波才合成。</p>
     <div class="of-gh">翻译</div><div class="of-g"><label class="of-r"><span>显示对白译文</span>${sw('of-st',d.showTr!==false)}</label></div>
     <div class="of-gh">线下专属 CSS（与线上美化互不影响）</div><div class="of-g" style="padding:12px"><div class="of-chips" id="of-chips"></div><textarea class="of-css" id="of-css" spellcheck="false" placeholder="例如：.of-b{font-size:16px}">${esc((S.off&&S.off.css)||'')}</textarea><p class="of-hint">可用类名：.of-list .of-m .of-m.me .of-m.ta .of-n .of-na .of-b .of-q（对白下划线） .of-zh .of-or .of-bar .of-in .of-top .of-seg .of-pill .of-card</p><div class="of-ops"><button class="of-mini" id="of-cssa" type="button">保存并应用</button><button class="of-mini" id="of-cssn" type="button">另存为预设</button><button class="of-mini" id="of-cssd" type="button">删除预设</button><button class="of-mini" id="of-cssc" type="button">清空</button><button class="of-mini" id="of-cssi" type="button">导入</button><button class="of-mini" id="of-csse" type="button">导出</button></div></div></div>`;
   ov.querySelector('#of-ovx').onclick=()=>{ov.remove();ofRender()};
@@ -4047,6 +4130,7 @@ function ofSettings(){
     invite.innerHTML='<option value="">按剧情决定</option>'+ofNpcRoster(p).filter(n=>d.npcAllowed.includes(n.id)).map(n=>`<option value="${esc(n.id)}">${esc(n.name||'未命名 NPC')}</option>`).join('');
     invite.value=d.npcInvite||'';save();
   });
+  ov.querySelector('#of-voice-enabled').onchange=e=>{d.voiceDialogue=e.target.checked;if(!d.voiceDialogue)ofStopVoice();save()};
   ov.querySelector('#of-sa').onchange=e=>{d.auto=e.target.checked;save()};
   ov.querySelector('#of-ev').onchange=e=>{d.every=Math.max(10,Math.min(500,Number(e.target.value)||30));e.target.value=d.every;save()};
   const refMem=()=>{ov.querySelector('#of-sumv').textContent='未总结 '+Math.max(0,d.msgs.length-(d.lastSum||0))+' 条 ›';ov.querySelector('#of-memc').textContent=d.mem.length+' 条 ›'};refMem();
@@ -4401,7 +4485,7 @@ const banFilter=d=>{d=fixFmt(d);if(d&&Array.isArray(d.messages)){const ok=d.mess
 function build(p,h,split,opt){
   const npc=!!npcOf(p.id);
   const recent=h.slice(-6).map(m=>m.content).join('\n');
-  const cc=CC(p.id),wb=S.worlds.filter(w=>w.on!==false&&w.content&&(opt&&opt.wbIds?opt.wbIds.includes(w.id):((w.scope||'global')==='global'||(!npc&&w.scope==='contact'&&(w.contacts||[]).includes(p.id))))&&(!w.keys.trim()||(w.trigger==='keyword'&&w.keys.split(/[,，\s]+/).filter(Boolean).some(k=>recent.includes(k))))).map(w=>({content:w.content,position:w.position||'after'}));
+  const cc=CC(p.id),wb=S.worlds.filter(w=>w.on!==false&&w.content&&!(opt?.skipVoiceWorld&&(w.voiceWorld||w.title==='语音表现设定'||/^\s*【语音表现】/.test(w.content)))&&(opt&&opt.wbIds?opt.wbIds.includes(w.id):((w.scope||'global')==='global'||(!npc&&w.scope==='contact'&&(w.contacts||[]).includes(p.id))))&&(!w.keys.trim()||(w.trigger==='keyword'&&w.keys.split(/[,，\s]+/).filter(Boolean).some(k=>recent.includes(k))))).map(w=>({content:w.content,position:w.position||'after'}));
   const manualMem=(cc.traditionalMemories||[]).filter(m=>m&&String(m.text||'').trim()).map((m,i)=>`${i+1}. ${m.text}`);if(!manualMem.length&&cc.traditionalMemory&&String(cc.traditionalMemory).trim())manualMem.push(cc.traditionalMemory);
   /* L1 固定前缀：几乎不变的放最前 */
   let sys=npc?'你是'+(p.name||'这位 NPC')+'，正在与用户私聊。\n'+[p.bio,p.prompt].filter(Boolean).join('\n'):(p.prompt||'');
@@ -6475,6 +6559,7 @@ function backWithinApp(){
 function back(){
  if(backWithinApp())return true;
  if(stack.length<2)return false;
+ if(stack.at(-1)==='offline')ofStopVoice();
  stack.pop();go(stack.at(-1),false);return true;
 }
 // Android PWA system Back and the in-page edge swipe share the same routing.
@@ -9214,7 +9299,7 @@ function rSettings(){
     }catch(e){voiceTestResult.textContent='语音测试失败 · '+e.message}
     finally{button.disabled=false}
   };
-  $('#add-voice-world').onclick=()=>{const w={id:uid(),title:'语音表现设定',keys:'',content:`【语音表现】
+  $('#add-voice-world').onclick=()=>{const w={id:uid(),title:'语音表现设定',voiceWorld:true,keys:'',content:`【语音表现】
 请保持角色固定的说话习惯、音色氛围与情绪表达。语音内容应像自然聊天，不要朗读系统提示或动作描写；根据情绪使用自然停顿，避免夸张播音腔。`,on:true,scope:'global',trigger:'global',position:'after',contacts:[]};S.worlds.push(w);save();editWorld(w)};
   $('#manage-voice-worlds').onclick=()=>{$('[data-go=worlds]')?.click();};
   FS.forEach(([s,o,k])=>{const e=$(s);e.value=S[o][k]??'';e.oninput=()=>{S[o][k]=k==='key'&&o==='cfg'?vertexCapture(e,S[o][k]):e.type==='number'?Number(e.value):e.value;if(o==='me'&&S.activeUserProfile){const up=S.userProfiles.find(x=>x.id===S.activeUserProfile);if(up)up[k]=S.me[k]}save();if(o==='me'&&k==='name')$('#ios-name').textContent=S.me.name||'我的资料'}});[['c-secondary-base','secondaryBase'],['c-secondary-key','secondaryKey'],['c-secondary-model','secondaryModel']].forEach(([id,k])=>{const e=$('#'+id);if(e){e.value=S.cfg[k]||'';e.oninput=()=>{S.cfg[k]=k==='secondaryKey'?vertexCapture(e,S.cfg[k]):e.value.trim();save()}}});secApiInit();sysInit();fontUi();pzInitAll();
