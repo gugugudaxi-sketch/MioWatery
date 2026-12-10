@@ -3758,7 +3758,7 @@ function ofBindVoice(list,messages,d,p){
   if(pending.has(line))return;
   let src=message.voiceClips?.find(clip=>clip.line===line)?.audio;
   if(!src){
-   if(!vOn())return toast('请先在「语音接入」开启真实语音并填写 API 密钥');
+   if(!S.cfg?.voiceEnabled||!S.cfg?.voiceKey)return toast('请先在「语音接入」开启真实语音并填写 API 密钥');
    pending.add(line);
    ofVoicePending.set(message,pending);
    button.setAttribute('aria-busy','true');
