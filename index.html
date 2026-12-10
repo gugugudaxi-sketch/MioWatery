@@ -1770,7 +1770,7 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-music .ms-chart-heading h2{margin:0;font-size:21px;line-height:1.25}
 #v-music .ms-chart-heading span{font-size:12px;color:var(--sub)}
 #v-music .ms-chart-row{display:grid;grid-template-columns:minmax(0,1fr);min-height:57px}
-#v-music .ms-chart-song{display:grid;grid-template-columns:44px 24px minmax(0,1fr) 15px;column-gap:8px;align-items:center;min-width:0;background:none;border:0;color:inherit;text-align:left;padding:5px 0;position:relative;cursor:pointer}
+#v-music .ms-chart-song{display:grid;grid-template-columns:44px 24px minmax(0,1fr) 15px;column-gap:8px;align-items:center;min-width:0;background:none;border:0;color:inherit;text-align:left;padding:5px 10px 5px 0;position:relative;cursor:pointer}
 #v-music .ms-chart-song::after{content:"";position:absolute;bottom:0;right:0;left:0;border-bottom:1px solid var(--line)}
 #v-music .ms-chart-song::after{left:52px}
 #v-music .ms-chart-cover{display:grid;place-items:center;width:44px;height:44px;overflow:hidden;border-radius:6px;background:var(--line);color:var(--sub)}
@@ -10607,22 +10607,35 @@ function msChartMatch(track,song){
 async function msChartPlay(id,button){
  const song=msCharts.byRegion.get(msCharts.region)?.songs?.find(track=>track.id===id);
  if(!song)return;
- const token=++msCharts.play,request=MS.playRequest,region=msCharts.region;
+ const token=++msCharts.play,region=msCharts.region;
+ let request=MS.playRequest,sourceError=false;
  const current=()=>token===msCharts.play&&request===MS.playRequest&&msCharts.region===region&&MS.tab===1&&!MS.searching;
  const query=[song.title,song.artist].filter(Boolean).join(' ');
+ const play=async tracks=>{
+  if(!current())return false;
+  const match=tracks.find(track=>msChartMatch(track,song));
+  if(!match)return false;
+  const result=msPlay([match],0,{detail:true,quiet:true});
+  request=MS.playRequest;
+  const started=await result;
+  if(started===false)sourceError=true;
+  return started===true;
+ };
  button.disabled=true;
  try{
-  let match;
   if(qqOn()){
-   try{const data=await qqApi('search?q='+encodeURIComponent(query)+'&num=25');match=(data.songs||[]).map(msQQ).find(track=>msChartMatch(track,song))}catch(_){}
+   try{
+    const data=await qqApi('search?q='+encodeURIComponent(query)+'&num=25');
+    if(await play((data.songs||[]).map(msQQ)))return;
+   }catch(_){sourceError=true}
   }
   if(!current())return;
-  if(!match){
-   try{match=(await msGdFind(query)).find(track=>msChartMatch(track,song))}catch(_){}
+  for(const phrase of new Set([query,song.title])){
+   try{if(await play(await msGdFind(phrase)))return}
+   catch(_){sourceError=true;break}
+   if(!current())return;
   }
-  if(!current())return;
-  if(match)msPlay([match],0);
-  else toast('小手机的音源里暂时没找到这首歌的匹配版本');
+  if(current())toast(sourceError?'小手机的音源暂时无法连接或播放，请稍后重试':'小手机的音源里暂时没找到这首歌的匹配版本');
  }finally{button.disabled=false}
 }
 function msBrowse(){
@@ -10816,7 +10829,7 @@ function msRender(){
 function msProgress(){const d=MSA.duration||0,c=MSA.currentTime||0,s=$('#ms-seek'),a=$('#ms-t1'),b=$('#ms-t2');if(s&&!MS.seeking&&d)s.value=Math.round(c/d*1000);if(a)a.textContent=msFmt(c);if(b)b.textContent=msFmt(d)}
 function msMedia(t){try{if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,album:t.album||'',artwork:t.art?[{src:t.art,sizes:'400x400'}]:[]});navigator.mediaSession.setActionHandler('nexttrack',()=>msNext(1));navigator.mediaSession.setActionHandler('previoustrack',()=>msNext(-1))}catch(e){}}
 const MS_SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
-async function msPlay(list,i){
+async function msPlay(list,i,options={}){
  const t=list[i];if(!t)return;
  const request=++MS.playRequest;
  let url=t.url,alt=null;
@@ -10838,7 +10851,7 @@ async function msPlay(list,i){
   }
   if(request!==MS.playRequest)return;
   if(!url)throw new Error('这首歌没有可播放的音源');
- }catch(e){if(request===MS.playRequest){MS.unlocking=false;toast(e.message)}return}
+ }catch(e){if(request===MS.playRequest){MS.unlocking=false;if(!options.quiet)toast(e.message)}return false}
  MS.unlocking=false;MS.radio=0;MS.queue=list.slice();MS.qi=i;MS.cur=t;MS.lyr=null;MS.lyk='';MS.alt=alt;
  MSA.src=url;
  if(msHasLyrics(t))msLoadLyric(t,request);
@@ -10847,7 +10860,8 @@ async function msPlay(list,i){
  if(request!==MS.playRequest)return;
  const m=msM();m.recent=[t,...m.recent.filter(x=>x.id!==t.id)].slice(0,20);
  if(m.together)Object.assign(m.together,{title:t.title,artist:t.artist});
- save();msRender();msMedia(t);
+ if(options.detail)MS.detail=true;
+ save();msRender();msMedia(t);return true;
 }
 /* ---- 歌词 ---- */
 function msParseLrc(t){
