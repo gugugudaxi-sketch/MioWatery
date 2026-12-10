@@ -3893,7 +3893,10 @@ async function ofGen(mode,note,idx){
     else if(hist[0].role==='assistant')hist.unshift({role:'user',content:'（线下场景开始）'});
     if(hist[hist.length-1].role==='assistant')hist.push({role:'user',content:mode==='cont'?'（请紧接上文继续往下写，不要重复已有内容，不要总结，不要重新开头。）':'（请继续推进这一幕。）'});
     if(note){const tip='（重回要求：上一版回复已丢弃，请重新写这一轮。上一版的问题与改进方向：'+note+'。请保持人设与剧情连贯，不要提及这条说明。）';hist[hist.length-1].content+='\n\n'+tip}
-    const raw=await ask([{role:'system',content:ofSys(p)+ofNpcPrompt(turn)+(markVoice?'\n\n【线下语音】只在 Char 本人说出口的独立对白行开头加 [CHAR]，例如 [CHAR] “你回来啦。”。若需要译文，照常用 ||| 接在引号后。旁白、用户和 NPC 的对白都不要加 [CHAR]。':'')},...hist],t=>{
+    const weather=await chatWeatherPrompt(p,profile,true);
+    if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
+    if(OF.ctl.signal.aborted)throw new Error('已终止');
+    const raw=await ask([{role:'system',content:ofSys(p)+weather+ofNpcPrompt(turn)+(markVoice?'\n\n【线下语音】只在 Char 本人说出口的独立对白行开头加 [CHAR]，例如 [CHAR] “你回来啦。”。若需要译文，照常用 ||| 接在引号后。旁白、用户和 NPC 的对白都不要加 [CHAR]。':'')},...hist],t=>{
       const visible=ofMarkedVoice(ofNpcSplit(t,turn).body).body;OF.lt=base?base+sep+visible:visible;draw(OF.lt);
     },undefined,undefined,OF.ctl.signal);
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
@@ -8037,12 +8040,48 @@ function narrPrompt(arr){
   return NARR_PROMPT+'旁白必须前后一致：你此刻在做什么、在哪里、手里拿着什么、看着什么，都要延续此前旁白和聊天里已经交代的状态，不能前一条旁白写他在看房源、后一条又写成别的；状态确实变了，要写出变化的过程（例如「他退出页面，换成了……」）。用户问到你在做什么、看什么时，你说的话和新写的旁白都必须与最近的旁白一致。不要无端编造屏幕内容、手里物品这类容易被追问的具体细节，没把握就写得笼统一些。'+(rec.length?'\n你最近写过的旁白（按时间顺序，状态必须延续）：\n'+rec.map(x=>'· '+x).join('\n'):'')}
 const NARR_PROMPT='【线上旁白已开启】messages 数组里，除普通聊天消息外，可以穿插旁白条目，写成对象 {"narr":"旁白内容"}：用第三人称描写你的动作、神态、语气、心理或周围环境，每条都必须写出主语：用你的名字或「他/她」，提到用户时用用户的名字，不要省略主语，不要写成没有主语的碎句（例如：他低头笑了一下，指尖在屏幕上停了很久），每条 10-40 字，不要加括号，不要写成台词。旁白一律使用简体中文书写，不受「输出语言」设置影响，也不需要翻译。旁白要自然穿插，通常 1-2 条，不要每次都出现。用户发来的以 [旁白] 开头的内容是用户的动作或神态描写，请当作剧情自然地回应。';
 const trMsgPrompt=lang=>'【对白译文】仅当角色说的话不是'+translationLanguageName(lang)+'时，用对象 {"text":"对白原句","tr":"该句译文"}。已是目标语言的消息直接写原句，省略 tr。动作、旁白、内心想法和说明直接写简体中文。'+cantoneseTranslationRule(lang);
+const CHAT_WEATHER_CITY=/^[\p{L}\p{M}\p{N} ·'’.-]{1,40}$/u;
+const chatWeatherCache=new Map();
+async function chatWeatherLookup(city){
+ const previous=chatWeatherCache.get(city);
+ if(previous&&previous.expires>Date.now())return previous.value;
+ const entry={expires:Infinity};
+ entry.value=(async()=>{
+  try{
+   const res=await fetch('/api/chat-weather?'+new URLSearchParams({city}),{signal:AbortSignal.timeout(7500)});
+   if(!res.ok)throw new Error('weather');
+   const data=await res.json();
+   entry.expires=Date.now()+30*60000;
+   return data;
+  }catch(_){entry.expires=Date.now()+60000;return null}
+ })();
+ if(chatWeatherCache.size>=40)chatWeatherCache.delete(chatWeatherCache.keys().next().value);
+ chatWeatherCache.set(city,entry);
+ return entry.value;
+}
+async function chatWeatherPrompt(character,account,offline=false){
+ const user=S.userProfiles.find(profile=>profile.id===account);
+ const configured=[['角色',character.weatherCity],['用户',user?.weatherCity]]
+  .filter(([,city])=>typeof city==='string'&&CHAT_WEATHER_CITY.test(city));
+ if(!configured.length)return '';
+ const lines=await Promise.all(configured.map(async ([who,city])=>{
+  const data=await chatWeatherLookup(city);
+  if(!data)return who+'所在地：'+city+'（天气暂未获取）';
+  const parts=[Number.isFinite(data.temp)?'实况气温 '+data.temp+'℃':'',
+   data.condition?'当日预报 '+[data.condition,data.low,data.high].filter(Boolean).join('、'):'',
+   data.observedAt?'来源更新时间 '+data.observedAt:''].filter(Boolean);
+  return who+'所在地：'+data.city+'，'+parts.join('，');
+ }));
+ return '\n\n【天气感知】以下是分别为角色和用户设定的现实地点及天气，用户地点不代表角色也在那里。只有对当前情境有用时才自然参考。天气未获取时不要猜测。'+
+  (offline?'线下剧情已经设定的地点、时间和天气优先。':'')+'\n'+lines.join('\n');
+}
 async function gen(){
   const redoNote=window.__redoNote||'';window.__redoNote='';
   const p=P(cur),h=S.chats[cur],gid=cur,account=S.activeUserProfile,npc=!!npcOf(gid);setBusy(1);const el=bub({role:'assistant',content:'···'},-1,1,0);THK={cid:gid,el};
   try{
     try{await linksPrefetch(h)}catch(_){}const basePrompt=build(p,h,true,{pre:1});if((S.cfg.memoryMode||'traditional')==='vector'){try{const vm=await vectorMemoryPrompt(p,h);if(vm)basePrompt.push({role:'system',content:vm})}catch(memErr){toast('向量记忆检索失败，本次继续普通聊天：'+memErr.message)}}if(npc&&S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');const prompt=basePrompt.concat([{role:'system',content:'在保持角色人设和自然对话的前提下，请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"thought":"角色此刻未说出口的内心想法（必填，不能为空）","messages":["第一条独立聊天消息","第二条独立聊天消息"],"reply":"兼容字段","image_prompt":""}。messages 是角色按真实聊天节奏连续发送的消息数组：结合语境，适合分开发的内容就拆成 2-5 条短消息，每条只放一个自然聊天气泡；不要把几句话用换行或一大段塞进同一个气泡。只有确实一句就能说清时才只输出一条。不要机械地每次都拆成多条。reply 可作为 messages 的兼容备用字段。thought 是必填字段：每一次回复都必须写，不能省略、不能留空，不要因为对话简短、气氛平淡或只回一两个字就跳过；写一两句简短的内心活动，要和这次的回复对得上。'+imgPromptRule(!npc)+'如果某条回复是针对对话里某一条具体消息的回应（用户说的或你自己之前说的都可以），可以偶尔（不要每条都用）把这一条写成对象 {"text":"回复内容","quote":"被引用消息的原文片段，原样摘抄，不超过30字"}，其余条目仍写成普通字符串。'},{role:'system',content:TRF_PROMPT()},{role:'system',content:npc?'只回复私聊内容，不调用其他应用，不发起通话。':LIFE_PROMPT()}].concat(npc?[]:mcxPrompt()).concat([{role:'system',content:vcSystemPrompt(gid)}]).concat(npc?[]:avPrompt(cur)).concat(npc?[]:profPrompt(cur)).concat((!npc&&window.__callPrompt&&window.__callPrompt(cur))?[{role:'system',content:window.__callPrompt(cur)}]:[]).concat(CC(cur).narrOn?[{role:'system',content:narrPrompt(S.chats[cur])}]:[]).concat(CC(cur).trOn?[{role:'system',content:trMsgPrompt(CC(cur).trTo||'简体中文')}]:[]).concat([{role:'system',content:thkReminder(cur)}]));
     {const _t=prTip(p);if(_t)prompt.push({role:'system',content:_t})}{let _n=0;for(let i=h.length-1;i>=0&&h[i].role==='user';i--)_n++;if(_n>1)prompt.push({role:'system',content:'【本轮用户连发了'+_n+'条消息】上面最后一个用户回合里，每一行（或每个「[用户引用了…]」块）都是用户单独发的一条。请逐条回应，每条都要有对应的反应，不要只回最后一句；带「引用」的那条是在回复被引用的旧消息，要针对被引用的内容回应。'})}{const _sl=(typeof stkListAI==='function'?stkListAI():[]).filter(x=>x&&x.src&&(x.description||x.name)).slice(0,80);window.__stkMap={};_sl.forEach((x,i)=>{window.__stkMap['s'+(i+1)]=x.id});prompt.push({role:'system',content:_sl.length?'【表情包】你只能发下面这个列表里真实存在的表情包。想发时，在 messages 里单独加一条对象 {"sticker":"编号"}，编号只能取下表里的 s1、s2 这类值；不要自己编表情包，不要在文字里写「[表情包：…]」「［表情］」这类占位或画面描述。没有合适的就不发，可以用文字或颜文字带过。\n'+_sl.map((x,i)=>'s'+(i+1)+'：'+String(x.description||x.name).slice(0,40)).join('\n'):'【表情包】你现在没有任何可发的表情包。不要在文字里写「[表情包：…]」「［表情］」之类的占位或画面描述；用户要表情包时，如实说这边没有，或用文字、颜文字回应。'})}prompt.push({role:'system',content:ANTI_ECHO});prompt.push({role:'system',content:FMT_RULE+RECALL_RULE});if(!npc)prompt.push({role:'system',content:blkRule(p)});if(redoNote)prompt.push({role:'system',content:redoNote});if(h.length&&h[h.length-1].role==='assistant')prompt.push({role:'user',content:proNudge(p,0,'cont')});{const lm=h[h.length-1];if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>=3600000)prompt.push({role:'system',content:gapNote(lm.t)});else{const _g=gapOpenNote(h);if(_g)prompt.push({role:'system',content:_g})}}const story=rnStoryPrompt(gid);if(story)prompt.push({role:'system',content:story});if(!npc)prompt.push({role:'system',content:'【语音消息】用户要求发语音或想听你的声音时，必须把一条对白发成语音。自然适合用语音表达时也可以主动发。将该条写成 {"text":"要说的原话","voice":true}，需要译文可加 tr。保留角色原语，勿重复发送同一句文字，勿朗读旁白。每轮最多一条语音。'});
+    if(!npc){const weather=await chatWeatherPrompt(p,account);if(S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');if(weather)prompt.push({role:'system',content:weather})}
     window.__lastPrompt={t:Date.now(),id:p.id,msgs:prompt};let raw=await askClean(prompt,chatCfg(p.id));const _rsn=takeRsn();let _rsnU=0;let data=banFilter(parseAI(raw));if(!npc){const _x=await mcxLoop(prompt,raw,data,p.id);raw=_x.raw;data=_x.data}
     let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],replyVoice=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('');replyVoice[replies.length-1]=isO&&x.voice===true}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i]);replyVoice=_k.flatMap((keep,i)=>keep?[replyVoice[i]]:[])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null,voiceUsed=false;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}
       const voiceMessage=!npc&&!voiceUsed&&!_rc&&!isN&&!replyStk[idx]&&replyVoice[idx]&&!!_tx.trim();
@@ -9160,6 +9199,7 @@ function ctcEdit(kind,o,isNew){
  if(kind==='u')f+=`<label>个人简介（显示在聊天 app 个人主页）</label><textarea class="e-sign" rows="3" placeholder="随便写一段文案，比如一句话、签名…">${esc(d.sign||'')}</textarea><label>用户人设（只告诉 AI，不会显示在主页）</label><textarea class="e-bio" rows="8" placeholder="写下你的身份、性格、和角色的关系…">${esc(d.bio||'')}</textarea><button class="btn e-import" type="button" style="margin-top:10px">从文件导入</button><button class="btn e-export" type="button" style="margin-top:10px">导出此人设</button>`;
  if(kind==='p')f+=`<label>简介</label><input class="e-bio" value="${esc(d.bio||'')}" placeholder="简介"><label>绑定用户</label><select class="e-bind"><option value="">不绑定</option>${S.userProfiles.map(u=>`<option value="${esc(u.id)}"${d.boundUser===u.id?' selected':''}>${esc(u.name||'未命名')}</option>`).join('')}</select><label>开场白</label><textarea class="e-greet" rows="2">${esc(d.greet||'')}</textarea><label>角色人设</label><textarea class="e-prompt" rows="7" placeholder="填写角色设定与说话方式">${esc(d.prompt||'')}</textarea><button class="btn e-import" type="button" style="margin-top:10px">从文件导入人设</button><button class="btn e-export" type="button" style="margin-top:10px">导出此人设</button><label>生图锁脸</label><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="e-face-pv" style="width:64px;height:64px;border-radius:14px;background:rgba(128,128,128,.14) center/cover no-repeat;display:grid;place-items:center;font-size:12px;color:var(--sub)"></div><button class="btn e-face" type="button" style="margin:0;width:auto;padding:8px 14px">上传参照脸</button><button class="btn e-face-clr" type="button" style="margin:0;width:auto;padding:8px 14px">清除</button></div><div class="ctc-hint">设置后，这个角色生图时会以这张脸作为参照图。GPT 走 /images/edits；NovelAI 4.5 走角色参考，NovelAI 4 走氛围迁移（需要中转站支持）。</div><label>MiniMax 音色 ID</label><input class="e-voice-id" value="${esc(d.voiceId||'')}" placeholder="留空使用全局音色" autocomplete="off">`+grp;
  if(kind==='n')f+=`<label>身份简介</label><input class="e-bio" value="${esc(d.bio||'')}" placeholder="如：咖啡店老板、他的同事"><label>NPC 设定</label><textarea class="e-prompt" rows="6" placeholder="外貌、性格、说话方式、与角色或用户的关系…">${esc(d.prompt||'')}</textarea><label>绑定联系人</label><select class="e-bind"><option value="">不绑定</option>${S.personas.map(p=>`<option value="${esc(p.id)}"${d.bind===p.id?' selected':''}>${esc(p.name||'未命名联系人')}</option>`).join('')}</select><div class="ctc-hint">绑定后，与该联系人聊天时 AI 会知道这位 NPC 的存在。</div>`+grp;
+ if(kind!=='n')f+=`<label>天气感知地点</label><input class="e-weather-city" maxlength="40" value="${esc(d.weatherCity||'')}" placeholder="例如：北京"><p class="note">填城市名，留空关闭。使用手动填写的地点。</p>`;
  const canDel=!isNew&&!(kind==='u'&&S.userProfiles.length<2);
  mask.innerHTML=`<div class="ctc-sheet"><div class="ctc-sh-h"><button class="e-cancel" type="button">取消</button><h3>${isNew?'新增':'编辑'}${T}</h3><button class="e-ok" type="button" style="color:var(--ink);font-weight:700">保存</button></div>${f}${canDel?`<div class="ctc-foot"><button class="btn del e-del" type="button">删除${T}</button></div>`:''}</div>`;
  document.body.appendChild(mask);const q=x=>mask.querySelector(x);
@@ -9177,6 +9217,11 @@ function ctcEdit(kind,o,isNew){
  const dl=q('.e-del');if(dl)dl.onclick=()=>{mask.remove();ctcDel(kind,o)};
  q('.e-ok').onclick=()=>{
   const nm=q('.e-name').value.trim(),v=x=>{const e=q(x);return e?e.value:''};
+  if(kind!=='n'){
+   const city=v('.e-weather-city').trim();
+   if(city&&!CHAT_WEATHER_CITY.test(city))return toast('请输入有效的城市名');
+   if(city)o.weatherCity=city;else delete o.weatherCity;
+  }
   if(kind==='u')Object.assign(o,{name:nm||'未命名用户',handle:v('.e-handle').trim(),bio:v('.e-bio'),sign:v('.e-sign'),avatar:d.avatar||''});
   else if(kind==='p')Object.assign(o,{name:nm||'未命名联系人',handle:v('.e-handle').trim(),bio:v('.e-bio').trim(),greet:v('.e-greet'),prompt:v('.e-prompt'),boundUser:v('.e-bind'),avatar:d.avatar||'',faceLock:d.faceLock||'',voiceId:v('.e-voice-id').trim()});
   else Object.assign(o,{name:nm||'未命名NPC',bio:v('.e-bio').trim(),prompt:v('.e-prompt'),bind:v('.e-bind'),avatar:d.avatar||''});
@@ -9698,6 +9743,9 @@ async function proSend(id){
   try{
     const idle=Math.max(1,Math.round((Date.now()-(h[h.length-1].t||Date.now()))/60000));
     const prompt=build(p,h,false,{pre:1}).concat(profPrompt(id)).concat([{role:'system',content:'请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"messages":["第一条消息","第二条消息"],"thought":"此刻未说出口的内心想法"}（如要修改简介或备注，可按【简介与备注】的说明额外加 bio / remark 字段）。messages 是你主动发出的聊天消息，按真实聊天节奏想发几条就发几条，每条一个气泡，不要塞成一大段。'}].concat(prTip(p)?[{role:'system',content:prTip(p)}]:[]).concat([{role:'system',content:FMT_RULE}]).concat(vcOn(p.id)?[{role:'system',content:vcSystemPrompt(p.id)}]:[])).concat(cc.trOn?[{role:'system',content:trMsgPrompt(cc.trTo||'简体中文')}]:[]).concat(cc.narrOn?[{role:'system',content:narrPrompt(h)}]:[]).concat([{role:'user',content:mxNudge(p,idle)}]);
+    const profile=S.activeUserProfile,weather=await chatWeatherPrompt(p,profile);
+    if(S.activeUserProfile!==profile)return;
+    if(weather)prompt.push({role:'system',content:weather});
     window.__lastPrompt={t:Date.now(),id:id,msgs:prompt};const raw=await askClean(prompt,chatCfg(id));const _rsn=takeRsn();let data=banFilter(parseAI(raw));{const _x=await mcxLoop(prompt,raw,data,id);data=_x.data}
     let rs=[];if(Array.isArray(data.messages))data.messages.forEach(x=>{const o=x&&typeof x==='object',nr=o&&x.narr?String(x.narr).trim():'',t=nr||String(o?(x.text||x.content||''):(x||'')).trim();if(t)rs.push({t,narr:!!nr,tr:o&&!nr?String(x.tr||x.translation||'').trim():''})});
     if(!rs.length){const t=String(data.reply||'').trim();if(t)rs=[{t,tr:''}]}
