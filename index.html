@@ -8060,6 +8060,12 @@ async function chatWeatherLookup(city){
  chatWeatherCache.set(city,entry);
  return entry.value;
 }
+function chatWeatherPreview(data){
+ const now=[Number.isFinite(data.temp)?data.temp+'℃':'',data.humidity?'湿度 '+data.humidity:'',data.air?'空气质量 '+data.air:'',
+  Number.isFinite(data.pm25)?'PM2.5 '+data.pm25:'',Number.isFinite(data.pm10)?'PM10 '+data.pm10:'',data.cold?'感冒指数 '+data.cold:''].filter(Boolean);
+ const days=data.forecast?.map(day=>[day.date,day.condition,day.low,day.high,day.wind].filter(Boolean).join('　'))||[];
+ return [data.city+' · '+data.cityId,now.join('　'),data.observedAt?'更新时间 '+data.observedAt:'',...days].filter(Boolean).join('\n');
+}
 async function chatWeatherPrompt(character,account,offline=false){
  const user=S.userProfiles.find(profile=>profile.id===account);
  const configured=[['角色',character.weatherCity],['用户',user?.weatherCity]]
@@ -9207,11 +9213,32 @@ function ctcEdit(kind,o,isNew){
  if(kind==='u')f+=`<label>个人简介（显示在聊天 app 个人主页）</label><textarea class="e-sign" rows="3" placeholder="随便写一段文案，比如一句话、签名…">${esc(d.sign||'')}</textarea><label>用户人设（只告诉 AI，不会显示在主页）</label><textarea class="e-bio" rows="8" placeholder="写下你的身份、性格、和角色的关系…">${esc(d.bio||'')}</textarea><button class="btn e-import" type="button" style="margin-top:10px">从文件导入</button><button class="btn e-export" type="button" style="margin-top:10px">导出此人设</button>`;
  if(kind==='p')f+=`<label>简介</label><input class="e-bio" value="${esc(d.bio||'')}" placeholder="简介"><label>绑定用户</label><select class="e-bind"><option value="">不绑定</option>${S.userProfiles.map(u=>`<option value="${esc(u.id)}"${d.boundUser===u.id?' selected':''}>${esc(u.name||'未命名')}</option>`).join('')}</select><label>开场白</label><textarea class="e-greet" rows="2">${esc(d.greet||'')}</textarea><label>角色人设</label><textarea class="e-prompt" rows="7" placeholder="填写角色设定与说话方式">${esc(d.prompt||'')}</textarea><button class="btn e-import" type="button" style="margin-top:10px">从文件导入人设</button><button class="btn e-export" type="button" style="margin-top:10px">导出此人设</button><label>生图锁脸</label><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="e-face-pv" style="width:64px;height:64px;border-radius:14px;background:rgba(128,128,128,.14) center/cover no-repeat;display:grid;place-items:center;font-size:12px;color:var(--sub)"></div><button class="btn e-face" type="button" style="margin:0;width:auto;padding:8px 14px">上传参照脸</button><button class="btn e-face-clr" type="button" style="margin:0;width:auto;padding:8px 14px">清除</button></div><div class="ctc-hint">设置后，这个角色生图时会以这张脸作为参照图。GPT 走 /images/edits；NovelAI 4.5 走角色参考，NovelAI 4 走氛围迁移（需要中转站支持）。</div><label>MiniMax 音色 ID</label><input class="e-voice-id" value="${esc(d.voiceId||'')}" placeholder="留空使用全局音色" autocomplete="off">`+grp;
  if(kind==='n')f+=`<label>身份简介</label><input class="e-bio" value="${esc(d.bio||'')}" placeholder="如：咖啡店老板、他的同事"><label>NPC 设定</label><textarea class="e-prompt" rows="6" placeholder="外貌、性格、说话方式、与角色或用户的关系…">${esc(d.prompt||'')}</textarea><label>绑定联系人</label><select class="e-bind"><option value="">不绑定</option>${S.personas.map(p=>`<option value="${esc(p.id)}"${d.bind===p.id?' selected':''}>${esc(p.name||'未命名联系人')}</option>`).join('')}</select><div class="ctc-hint">绑定后，与该联系人聊天时 AI 会知道这位 NPC 的存在。</div>`+grp;
- if(kind!=='n')f+=`<label>天气感知地点</label><input class="e-weather-city" maxlength="40" value="${esc(d.weatherCity||'')}" placeholder="例如：北京"><p class="note">填国内城市名，同名地点可加省份。留空关闭。</p>`;
+ if(kind!=='n')f+=`<label>天气感知地点</label><input class="e-weather-city" maxlength="40" value="${esc(d.weatherCity||'')}" placeholder="例如：北京"><button class="btn e-weather-test" type="button" style="margin-top:8px">查询天气</button><p class="note">填国内城市名，同名地点可加省份。留空关闭。</p><p class="note e-weather-result" role="status" style="white-space:pre-line" hidden></p>`;
  const canDel=!isNew&&!(kind==='u'&&S.userProfiles.length<2);
  mask.innerHTML=`<div class="ctc-sheet"><div class="ctc-sh-h"><button class="e-cancel" type="button">取消</button><h3>${isNew?'新增':'编辑'}${T}</h3><button class="e-ok" type="button" style="color:var(--ink);font-weight:700">保存</button></div>${f}${canDel?`<div class="ctc-foot"><button class="btn del e-del" type="button">删除${T}</button></div>`:''}</div>`;
  document.body.appendChild(mask);const q=x=>mask.querySelector(x);
  q('.e-cancel').onclick=()=>mask.remove();mask.onclick=e=>{if(e.target===mask)mask.remove()};
+ const weatherTest=q('.e-weather-test');
+ if(weatherTest){
+  const field=q('.e-weather-city'),result=q('.e-weather-result');
+  field.addEventListener('input',()=>{result.hidden=true});
+  weatherTest.onclick=async()=>{
+   const city=field.value.trim();
+   result.hidden=false;
+   if(!CHAT_WEATHER_CITY.test(city)){result.textContent='请先填写有效的城市名。';return}
+   weatherTest.disabled=true;
+   result.textContent='正在查询天气…';
+   try{
+    const res=await fetch('/api/chat-weather?'+new URLSearchParams({city}),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error||'暂时查不到天气');
+    if(field.value.trim()===city)result.textContent=chatWeatherPreview(data);
+   }catch(e){
+    if(field.value.trim()===city)result.textContent=e.name==='TimeoutError'?'查询超时，请稍后再试。':e.message;
+   }finally{weatherTest.disabled=false}
+  };
+ }
+
  q('.e-av').onclick=()=>pick(u=>{d.avatar=u;q('.e-av').innerHTML=av(d)});
  const gs=q('.e-grp');if(gs)gs.onchange=async()=>{if(gs.value!=='__new')return;const v=((await sgPrompt('新建分组','','分组名称'))||'').trim();if(!v){gs.value=d.group||'';return}const op=document.createElement('option');op.value=v;op.textContent=v;gs.insertBefore(op,gs.lastElementChild);gs.value=v};
  const im=q('.e-import');if(im)im.onclick=()=>importTextFile((t,n)=>{let j;try{j=JSON.parse(t)}catch(_){}
