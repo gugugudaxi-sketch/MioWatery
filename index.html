@@ -8041,10 +8041,29 @@ function narrPrompt(arr){
 const NARR_PROMPT='【线上旁白已开启】messages 数组里，除普通聊天消息外，可以穿插旁白条目，写成对象 {"narr":"旁白内容"}：用第三人称描写你的动作、神态、语气、心理或周围环境，每条都必须写出主语：用你的名字或「他/她」，提到用户时用用户的名字，不要省略主语，不要写成没有主语的碎句（例如：他低头笑了一下，指尖在屏幕上停了很久），每条 10-40 字，不要加括号，不要写成台词。旁白一律使用简体中文书写，不受「输出语言」设置影响，也不需要翻译。旁白要自然穿插，通常 1-2 条，不要每次都出现。用户发来的以 [旁白] 开头的内容是用户的动作或神态描写，请当作剧情自然地回应。';
 const trMsgPrompt=lang=>'【对白译文】仅当角色说的话不是'+translationLanguageName(lang)+'时，用对象 {"text":"对白原句","tr":"该句译文"}。已是目标语言的消息直接写原句，省略 tr。动作、旁白、内心想法和说明直接写简体中文。'+cantoneseTranslationRule(lang);
 const CHAT_WEATHER_CITY=/^[\p{L}\p{M}\p{N} ·'’.-]{1,40}$/u;
+const CHAT_WEATHER_CACHE_KEY='mio-chat-weather-v1-cache';
+const CHAT_WEATHER_TTL=24*60*60*1000;
 const chatWeatherCache=new Map();
+function readChatWeatherCache(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(CHAT_WEATHER_CACHE_KEY)||'[]');
+  return Array.isArray(saved)?saved.filter(row=>Array.isArray(row)&&row[1]?.expires>Date.now()):[];
+ }catch(_){return []}
+}
+function saveChatWeather(city,data){
+ const entry={expires:Date.now()+CHAT_WEATHER_TTL,value:data};
+ chatWeatherCache.set(city,entry);
+ try{
+  const saved=readChatWeatherCache().filter(([key])=>key!==city);
+  saved.push([city,entry]);
+  localStorage.setItem(CHAT_WEATHER_CACHE_KEY,JSON.stringify(saved.slice(-40)));
+ }catch(_){}
+}
 async function chatWeatherLookup(city){
  const previous=chatWeatherCache.get(city);
  if(previous&&previous.expires>Date.now())return previous.value;
+ const saved=readChatWeatherCache().find(([key])=>key===city)?.[1];
+ if(saved){chatWeatherCache.set(city,saved);return saved.value}
  const entry={expires:Infinity};
  entry.value=(async()=>{
   try{
@@ -8052,7 +8071,7 @@ async function chatWeatherLookup(city){
    const data=await res.json();
    if(res.status===400){entry.expires=Date.now()+60000;return {error:data.error}}
    if(!res.ok)throw new Error('weather');
-   entry.expires=Date.now()+30*60000;
+   if(chatWeatherCache.get(city)===entry)saveChatWeather(city,data);
    return data;
   }catch(_){entry.expires=Date.now()+60000;return null}
  })();
@@ -8075,7 +8094,7 @@ async function chatWeatherPrompt(character,account,offline=false){
   const data=await chatWeatherLookup(city);
   if(!data||data.error)return who+'所在地：'+city+'（'+(data?.error||'天气暂未获取')+'）';
   const dayText=day=>[day.date,day.condition,day.low,day.high,day.wind].filter(Boolean).join(' ');
-  const parts=[Number.isFinite(data.temp)?'实况气温 '+data.temp+'℃':'',
+  const parts=[Number.isFinite(data.temp)?'记录气温 '+data.temp+'℃':'',
    data.humidity?'湿度 '+data.humidity:'',
    data.air?'空气质量 '+data.air:'',
    Number.isFinite(data.pm25)?'PM2.5 '+data.pm25:'',
@@ -9232,6 +9251,7 @@ function ctcEdit(kind,o,isNew){
     const res=await fetch('/api/chat-weather?'+new URLSearchParams({city}),{cache:'no-store',signal:AbortSignal.timeout(8000)});
     const data=await res.json();
     if(!res.ok)throw new Error(data.error||'暂时查不到天气');
+    saveChatWeather(city,data);
     if(field.value.trim()===city)result.textContent=chatWeatherPreview(data);
    }catch(e){
     if(field.value.trim()===city)result.textContent=e.name==='TimeoutError'?'查询超时，请稍后再试。':e.message;
