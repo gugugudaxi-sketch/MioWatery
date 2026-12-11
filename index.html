@@ -1421,9 +1421,9 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-app .tabs{flex:1;min-width:0;pointer-events:auto;padding:6px;gap:2px;border:0;border-radius:34px;z-index:20;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);box-shadow:0 8px 28px rgba(0,0,0,.14),inset 0 0 0 1px rgba(255,255,255,.75)}
 [data-theme=dark] #v-app .tabs{background:rgba(40,40,42,.68);box-shadow:0 8px 28px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.09)}
 #v-app .tabs button{padding:7px 0 6px;border-radius:28px;transition:background .2s,color .2s}
-#v-app .chat-app-direct{flex:0 0 56px;box-sizing:border-box}
-#v-app .chat-app-direct button{justify-content:center;padding:0}
-#v-app .chat-app-direct svg{width:25px;height:25px}
+#v-app .chat-app-direct{flex:0 0 clamp(58px,18%,74px);box-sizing:border-box}
+#v-app .tabs button{justify-content:center;min-height:52px;box-sizing:border-box}
+#v-app .chat-app-direct svg{display:block}
 #v-app .message-contact{width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 #v-app .message-contact > span:last-child{min-width:0}
 #v-app .message-contact b{display:block}
@@ -3131,7 +3131,7 @@ setTimeout(function(){finish(false)},7600);
   <div class="body" id="abody"></div>
   <div class="chat-app-dock">
   <nav class="tabs chat-app-direct" aria-label="信息">
-    <button type="button" data-t="4" aria-label="Messages" title="Messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 7.5 0 0 1-8.5 7.5c-1.1 0-2.2-.2-3.2-.5L4 20l1.3-4A7 7 0 0 1 3.5 11.5 8.5 7.5 0 0 1 12 4a8.5 7.5 0 0 1 8.5 7.5Z"/></svg></button>
+    <button type="button" data-t="4" aria-label="Messages" title="Messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 7.5 0 0 1-8.5 7.5c-1.1 0-2.2-.2-3.2-.5L4 20l1.3-4A7 7 0 0 1 3.5 11.5 8.5 7.5 0 0 1 12 4a8.5 7.5 0 0 1 8.5 7.5Z"/></svg>信息</button>
   </nav>
   <nav class="tabs" aria-label="聊天应用功能">
     <button data-t="0"><span data-ic="ct"></span>联系人</button>
@@ -5421,7 +5421,8 @@ function homeDragSetup(home){
 function setupDesktopGestures(){const home=$('#v-home');homeDragSetup(home);home.addEventListener('click',e=>{const el=e.target.closest('.wrap > .w,.wrap > .full,#home-page2 .home-app-grid > *,#desktop-widgets > *,#v-home .dock > .app');if(!desktopEditing||!el)return;if(!desktopSelected){desktopSelected=el;el.classList.add('home-editable');return}if(desktopSelected===el){e.preventDefault();e.stopImmediatePropagation();return}swapDesktopItems(desktopSelected,el);$$('.home-editable').forEach(x=>x.classList.remove('home-editable'));desktopSelected=null;desktopApply();e.preventDefault();e.stopImmediatePropagation()},true);home.addEventListener('dragstart',e=>{const el=e.target.closest('.wrap > .w,.wrap > .full,#home-page2 .home-app-grid > *,#desktop-widgets > *,#v-home .dock > .app');if(el){e.dataTransfer.setData('text/plain','home-sort');el.classList.add('home-editable')} });home.addEventListener('dragover',e=>{if(desktopEditing)e.preventDefault()});home.addEventListener('drop',e=>{if(!desktopEditing)return;const a=desktopSelected||$('.home-editable'),b=e.target.closest('.wrap > .w,.wrap > .full,#home-page2 .home-app-grid > *,#desktop-widgets > *');if(a&&b){e.preventDefault();swapDesktopItems(a,b);desktopApply()}});}
 
 /* nav */
-let stack=['home'],cur=null,T=0,PID='me';
+const MESSAGES_TAB=4;
+let stack=['home'],cur=null,T=MESSAGES_TAB,PID='me';
 
 /* ===== 共读 App (cr) ===== */
 function fmCardHTML(c){return `<div class="fcard"><small>论坛帖文</small><div><b>${esc(c.name)}</b> <span>@${esc(c.handle)}</span></div><div class="fct">${esc(c.text)}</div></div>`}
@@ -6487,8 +6488,8 @@ async function linksPrefetch(h){
   if(bad.length)toast('链接内容读取失败：'+bad[0].err);else if(list.length)toast('已读取链接内容');
 }
 const R={iff:()=>iffRender(),mcp:()=>mcpRender(),preset:()=>prRender(),offline:()=>ofRender(),msgs:()=>msgRender(),couple:()=>cpRender(),coread:()=>crRender(),crread:()=>crReadRender(),music:()=>msRender(),wallet:()=>wlRender(),life:()=>lifeRender(),home:rHome,app:rApp,prof:rProf,chat:draw,deco:rDeco,cset:rCset,css:rCss,personas:rPersonas,worlds:rWorlds,settings:rSettings,roleprompt:rSettings,diary:rDiary,stickers:rProfileStickers,postdetail:rPostDetail,rolephones:rolePhoneRender,desktopcustom:renderDesktopCustomizer};
-function go(v,push=true){if(v==='chat'&&!P(cur))return;if(v==='chat')S.cfg.lastChat=cur;if(v==='settings'&&stack[stack.length-1]!=='settings')settingsPage='main';if(v!=='chat')$('#ucss').textContent='';if(v!=='offline'){const oe=document.getElementById('ofcss');if(oe)oe.textContent=''}
-  $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));if(push&&v==='chat'&&stack.at(-1)==='home'){T=0;stack.push('app')}if(push)stack.push(v);if(stack.length>1)armPwaBack();R[v]()}
+function go(v,push=true){if(v==='chat'&&!P(cur))return;if(v==='app'&&push&&stack.at(-1)!=='app')T=MESSAGES_TAB;if(v==='chat')S.cfg.lastChat=cur;if(v==='settings'&&stack[stack.length-1]!=='settings')settingsPage='main';if(v!=='chat')$('#ucss').textContent='';if(v!=='offline'){const oe=document.getElementById('ofcss');if(oe)oe.textContent=''}
+  $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));if(push&&v==='chat'&&stack.at(-1)==='home'){T=MESSAGES_TAB;stack.push('app')}if(push)stack.push(v);if(stack.length>1)armPwaBack();R[v]()}
 const IN_APP_LAYERS=[
  ['#modal.on','.no'],
  ['.ios-mask','[data-c]'],['.feed-sheet-mask',null],['.feed-compose-mask',null],
@@ -6545,7 +6546,7 @@ function backWithinApp(){
    break;
   case 'app':
    if(T===2)return click('[data-feed-back]');
-   if(T!==0){T=0;rApp();return true}
+   if(T!==MESSAGES_TAB){T=MESSAGES_TAB;rApp();$('#abody').scrollTop=0;return true}
    break;
   case 'diary':
    if(DY.tab&&DY.tab!=='long'){DY.tab='long';rDiary();return true}
@@ -6708,7 +6709,7 @@ document.addEventListener('click',e=>{
   else if(x=q('[data-pmenu]')){e.stopPropagation();postMenu(x.dataset.pmenu)}
   else if(x=q('[data-open-post]')){if(q('[data-like],[data-prof]'))return;activePostId=x.dataset.openPost;go('postdetail')}
   else if(x=q('[data-unb]')){blkSet(P(x.dataset.unb),false);rApp()}
-  else if(x=q('[data-prof]')){if(!(stack[stack.length-1]==='prof'&&PID===x.dataset.prof)){PID=x.dataset.prof;go('prof')}}
+  else if(x=q('[data-prof]')){const id=x.dataset.prof;if(id!=='me'&&!P(id))return;if(!(stack.at(-1)==='prof'&&PID===id)){PID=id;go('prof')}}
   else if(q('#np'))createUserPost();
   else if(q('#rf'))newPost();
   else if(q('#tw'))go('deco');
@@ -6970,18 +6971,21 @@ function fvBind(root){
 const TT=['联系人','收藏','朋友圈','我的','Messages'];
 function rApp(){
   $$('#v-app .tabs [data-t]').forEach(b=>{const selected=Number(b.dataset.t)===T;b.classList.toggle('on',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-  $('#atitle').textContent=TT[T];{const _h=$('#atitle');$('#v-app').classList.toggle('ctc-nobk',(T<=1||T===4));if((T<=1||T===4))_h.setAttribute('data-back','');else _h.removeAttribute('data-back')}
+  $('#atitle').textContent=TT[T];{const _h=$('#atitle');$('#v-app').classList.toggle('ctc-nobk',(T<=1||T===MESSAGES_TAB));if((T<=1||T===MESSAGES_TAB))_h.setAttribute('data-back','');else _h.removeAttribute('data-back')}
   $('#aact').innerHTML=['<button data-go="personas">管理</button>','','<button id="np">发帖</button><button id="rf">刷新</button>','',''][T];
-  const b=$('#abody'),row=(p)=>`<div class="row"${p.id==='me'?'':' data-prof="'+esc(p.id)+'"'}><div class="av">${av(p)}</div><div><p>${esc(p.name)}</p><small>${esc(p.bio||'')}</small></div></div>`;
+  const b=$('#abody');
+  const row=(p,attrs='')=>`<div class="row"${attrs}><div class="av">${av(p)}</div><div><p>${esc(p.name)}</p><small>${esc(p.bio||'')}</small></div></div>`;
+  const ownCard=()=>row({...who('me'),bio:ctcActive()?.sign||''},' style="cursor:default"');
   if(T===0){const au=S.activeUserProfile,mine=S.personas.filter(p=>p.boundUser===au),bl=mine.filter(p=>p.blocked),ok=mine.filter(p=>!p.blocked),okIds=ok.map(p=>p.id),npcs=(S.npcs||[]).filter(n=>okIds.includes(n.bind)),npcRow=n=>`<div class="row" data-chat="${esc(n.id)}"><div class="av">${av(n)}</div><div><p>${esc(n.name||'未命名NPC')}</p><small>${esc(n.bio||'')}</small></div><span class="tm">${esc((P(n.bind)||{}).name||'')}</span></div>`;
-    b.innerHTML=row(Object.assign({},who('me'),{bio:(ctcActive().sign||'')}))+`<div class="sec">联系人 ${ok.length}</div>`+ok.map(row).join('')+(npcs.length?`<div class="sec">NPC ${npcs.length}</div>`+npcs.map(npcRow).join(''):'')+(bl.length?`<div class="sec">已拉黑 ${bl.length}</div>`+bl.map(p=>`<div class="row" data-prof="${p.id}"><div class="av">${av(p)}</div><div><p>${esc(p.name)}</p><small>${esc(p.bio||'')}</small></div><button class="pill sm" data-unb="${p.id}">解除拉黑</button></div>`).join(''):'')}
-  else if(T===4){
+    b.innerHTML=ownCard()+`<div class="sec">联系人 ${ok.length}</div>`+ok.map(p=>row(p,' data-prof="'+esc(p.id)+'"')).join('')+(npcs.length?`<div class="sec">NPC ${npcs.length}</div>`+npcs.map(npcRow).join(''):'')+(bl.length?`<div class="sec">已拉黑 ${bl.length}</div>`+bl.map(p=>`<div class="row" data-prof="${p.id}"><div class="av">${av(p)}</div><div><p>${esc(p.name)}</p><small>${esc(p.bio||'')}</small></div><button class="pill sm" data-unb="${p.id}">解除拉黑</button></div>`).join(''):'')}
+  else if(T===MESSAGES_TAB){
     const contacts=ctcItems().filter(({id,o})=>!o.blocked&&P(id));
-    b.innerHTML=contacts.map(({id,o,name,tag})=>{
+    const rows=contacts.map(({id,o,name,tag})=>{
       const last=(S.chats[id]||[]).at(-1);
       const preview=last?(last.recalled?'消息已撤回':last.image||last.photoText?'[照片]':last.audio||last.voiceMessage?'[语音消息]':last.content):'';
       return `<button type="button" class="row message-contact" data-chat="${esc(id)}"><span class="av">${av(o)}</span><span><b>${esc(name)}</b><small>${esc(preview||tag||o.bio||'开始聊天')}</small></span></button>`;
-    }).join('')||'<div class="empty">当前用户还没有可聊天的联系人</div>';
+    }).join('');
+    b.innerHTML=ownCard()+(rows?'<div class="sec">联系人 '+contacts.length+'</div>'+rows:'<div class="empty">当前用户还没有可聊天的联系人</div>');
   }
   else if(T===1){b.innerHTML=fvHTML();fvBind(b)
   }else if(T===2){
