@@ -100,6 +100,8 @@ repo.example.com {
 - 感谢 **water649** 开发并开源 [MioWatery 原版](https://github.com/water649/MioWatery)。本仓库在原版基础上继续开发。
 - 感谢 [GD 音乐台](https://music.gdstudio.xyz/) 为二改版的内置音乐搜索和播放提供音源。
 
+- 聊天底栏使用 [Solar 图标](https://icon-sets.iconify.design/solar/)，由 480 Design 设计，采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。
+
 ## 原版致谢
 
 以下内容沿用原作者在上游仓库中的致谢。
