@@ -1424,16 +1424,22 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-app .chat-app-direct{flex:0 0 clamp(58px,18%,74px);box-sizing:border-box}
 #v-app .tabs button{justify-content:center;min-height:52px;box-sizing:border-box}
 #v-app .chat-app-dock svg{display:block;width:24px;height:24px;flex:none}
-#v-app .messages-profile{margin:4px 0 18px;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--p)}
-#v-app .messages-cover{position:relative;display:block;width:100%;height:92px;padding:0;border:0;color:var(--ink);background:linear-gradient(120deg,var(--av),var(--fld));cursor:pointer}
+#v-app .messages-profile{margin:4px 0 18px;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:var(--p)}
+#v-app .messages-cover{position:relative;display:block;width:100%;aspect-ratio:3/1;min-height:86px;max-height:164px;padding:0;border:0;background:linear-gradient(120deg,var(--av),var(--fld));cursor:pointer}
 #v-app .messages-cover img{display:block;width:100%;height:100%;object-fit:cover}
-#v-app .messages-cover span{position:absolute;top:10px;right:10px;padding:5px 9px;border-radius:20px;background:var(--p);color:var(--ink);font-size:11px}
-#v-app .messages-profile-body{position:relative;display:flex;gap:12px;align-items:flex-start;padding:0 14px 14px}
-#v-app .messages-profile-avatar{width:58px;height:58px;margin-top:-18px;border:3px solid var(--p);border-radius:20px;padding:0;cursor:pointer}
-#v-app .messages-profile-details{display:grid;gap:3px;flex:1;min-width:0;padding:9px 0 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
-#v-app .messages-profile-details small{color:var(--sub)}
-#v-app .messages-profile-details span{font-size:13px;white-space:pre-wrap}
-#v-app .messages-profile-edit{margin-top:11px;padding:4px 8px;border:1px solid var(--line);border-radius:20px;background:none;color:var(--sub);font:inherit;font-size:11px;white-space:nowrap;cursor:pointer}
+#v-app .messages-cover-action{position:absolute;right:12px;bottom:12px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(15,18,21,.65);color:#fff}
+#v-app .messages-cover-action svg{width:18px;height:18px}
+#v-app .messages-profile-body{position:relative;padding:0 14px 15px}
+#v-app .messages-profile-actions{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#v-app .messages-profile-avatar{position:relative;width:74px;height:74px;margin-top:-33px;border:4px solid var(--p);border-radius:50%;padding:0;overflow:visible;font-size:26px;cursor:pointer}
+#v-app .messages-profile-avatar img{border-radius:50%}
+#v-app .messages-profile-switch{position:absolute;right:-4px;bottom:-2px;display:grid;place-items:center;width:24px;height:24px;border:2px solid var(--p);border-radius:50%;background:var(--ink);color:var(--bg)}
+#v-app .messages-profile-switch svg{width:14px;height:14px}
+#v-app .messages-profile-details{display:grid;gap:3px;width:100%;min-width:0;padding:7px 0 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+#v-app .messages-profile-details b{font-size:20px;line-height:1.2}
+#v-app .messages-profile-details small{color:var(--sub);font-size:13px}
+#v-app .messages-profile-details span{margin-top:5px;font-size:14px;white-space:pre-wrap}
+#v-app .messages-profile-edit{margin-top:10px;padding:6px 14px;min-height:34px;border:1px solid var(--line);border-radius:20px;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
 #v-app .message-contact{width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 #v-app .message-contact > span:last-child{min-width:0}
 #v-app .message-contact b{display:block}
@@ -6984,11 +6990,13 @@ function messagesProfileHTML(user){
   if(!user)return '';
   const name=user.name||'未命名用户',handle=String(user.handle||'').replace(/^@+/,'');
   return `<div class="messages-profile">
-    <button type="button" class="messages-cover" data-messages-cover aria-label="更换封面">${user.background?`<img src="${esc(user.background)}" alt="">`:''}<span>更换封面</span></button>
+    <button type="button" class="messages-cover" data-messages-cover aria-label="更换封面">${user.background?`<img src="${esc(user.background)}" alt="">`:''}<span class="messages-cover-action"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><circle cx="12" cy="13" r="3"/><path d="M14.2222 21H9.77778C6.65675 21 5.09624 21 3.97524 20.2646C3.48995 19.9462 3.07328 19.5371 2.74902 19.0607C2 17.9601 2 16.4279 2 13.3636C2 10.2994 2 8.76721 2.74902 7.6666C3.07328 7.19014 3.48995 6.78104 3.97524 6.46268C4.69555 5.99013 5.59733 5.82123 6.978 5.76086C7.63685 5.76086 8.20412 5.27068 8.33333 4.63636C8.52715 3.68489 9.37805 3 10.3663 3H13.6337C14.6219 3 15.4728 3.68489 15.6667 4.63636C15.7959 5.27068 16.3631 5.76086 17.022 5.76086C18.4027 5.82123 19.3044 5.99013 20.0248 6.46268C20.51 6.78104 20.9267 7.19014 21.251 7.6666C22 8.76721 22 10.2994 22 13.3636C22 16.4279 22 17.9601 21.251 19.0607C20.9267 19.5371 20.51 19.9462 20.0248 20.2646C18.9038 21 17.3433 21 14.2222 21Z"/><path d="M19 10H18"/></g></svg></span></button>
     <div class="messages-profile-body">
-      <button type="button" class="av messages-profile-avatar" data-messages-user aria-label="切换用户">${av(user)}</button>
+      <div class="messages-profile-actions">
+        <button type="button" class="av messages-profile-avatar" data-messages-user aria-label="切换用户" title="切换用户">${av(user)}<span class="messages-profile-switch"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M20 10L4 10L9.5 4"/><path d="M4 14L20 14L14.5 20"/></g></svg></span></button>
+        <button type="button" class="messages-profile-edit" data-messages-edit>编辑资料</button>
+      </div>
       <button type="button" class="messages-profile-details" data-messages-edit aria-label="编辑名字、账号和简介"><b>${esc(name)}</b>${handle?`<small>@${esc(handle)}</small>`:''}${user.sign?`<span>${esc(user.sign)}</span>`:''}</button>
-      <button type="button" class="messages-profile-edit" data-messages-edit>编辑资料</button>
     </div>
   </div>`;
 }
