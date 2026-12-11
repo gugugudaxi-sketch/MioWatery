@@ -1183,8 +1183,8 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .pz-add input{flex:1;min-width:0;border:0;border-radius:12px;background:var(--p);padding:12px 14px}
 .pz-save{background:var(--ink);color:var(--bg);border-radius:12px;padding:0 16px;height:44px;font-weight:600;white-space:nowrap;flex:none}
 .skm{padding:12px 14px 40px}
-.skm-top{display:flex;gap:8px;margin-bottom:6px}
-.skm-top .btn{margin:0;width:auto;padding:10px 18px}
+.skm-top{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:6px}
+.skm-top .btn{margin:0;width:100%;min-width:0;min-height:36px;padding:6px 2px;font-size:12px;white-space:nowrap}
 .skm-g{margin-top:18px}
 .skm-h{display:flex;align-items:center;gap:8px}
 .skm-h b{font-size:17px;flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -1417,9 +1417,17 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 .feed-view-tr:disabled{opacity:.6}
 
 /* chat app: floating glass capsule tab bar */
-#v-app .tabs{position:absolute;left:0;right:0;margin:0 auto;bottom:calc(env(safe-area-inset-bottom,0px)*.4 + 10px);width:calc(100% - 36px);max-width:400px;padding:6px;gap:2px;border:0;border-radius:34px;z-index:20;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);box-shadow:0 8px 28px rgba(0,0,0,.14),inset 0 0 0 1px rgba(255,255,255,.75)}
+#v-app .chat-app-dock{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px)*.4 + 10px);width:calc(100% - 32px);max-width:466px;margin:auto;display:flex;gap:8px;z-index:20;pointer-events:none}
+#v-app .tabs{flex:1;min-width:0;pointer-events:auto;padding:6px;gap:2px;border:0;border-radius:34px;z-index:20;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);box-shadow:0 8px 28px rgba(0,0,0,.14),inset 0 0 0 1px rgba(255,255,255,.75)}
 [data-theme=dark] #v-app .tabs{background:rgba(40,40,42,.68);box-shadow:0 8px 28px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.09)}
 #v-app .tabs button{padding:7px 0 6px;border-radius:28px;transition:background .2s,color .2s}
+#v-app .chat-app-direct{flex:0 0 56px;box-sizing:border-box}
+#v-app .chat-app-direct button{justify-content:center;padding:0}
+#v-app .chat-app-direct svg{width:25px;height:25px}
+#v-app .message-contact{width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+#v-app .message-contact > span:last-child{min-width:0}
+#v-app .message-contact b{display:block}
+#v-app .message-contact small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #v-app .tabs button.on{background:rgba(120,120,128,.16)}
 [data-theme=dark] #v-app .tabs button.on{background:rgba(255,255,255,.14)}
 #v-app #abody{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
@@ -3121,12 +3129,17 @@ setTimeout(function(){finish(false)},7600);
 <section class="view" id="v-app">
   <div class="bar"><button class="bk" data-back>‹</button><h2 id="atitle"></h2><span id="aact"></span></div>
   <div class="body" id="abody"></div>
-  <nav class="tabs">
+  <div class="chat-app-dock">
+  <nav class="tabs chat-app-direct" aria-label="信息">
+    <button type="button" data-t="4" aria-label="Messages" title="Messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8.5 7.5 0 0 1-8.5 7.5c-1.1 0-2.2-.2-3.2-.5L4 20l1.3-4A7 7 0 0 1 3.5 11.5 8.5 7.5 0 0 1 12 4a8.5 7.5 0 0 1 8.5 7.5Z"/></svg></button>
+  </nav>
+  <nav class="tabs" aria-label="聊天应用功能">
     <button data-t="0"><span data-ic="ct"></span>联系人</button>
     <button data-t="1"><span data-ic="ch"></span>收藏</button>
     <button data-t="2"><span data-ic="mo"></span>朋友圈</button>
     <button data-t="3"><span data-ic="me"></span>我的</button>
   </nav>
+  </div>
 </section>
 
 <section class="view" id="v-postdetail">
@@ -6687,7 +6700,7 @@ document.addEventListener('click',e=>{
   else if(x=q('[data-rp-app]')){rolePhoneActiveApp=x.dataset.rpApp;rolePhoneRender()}
   else if(x=q('[data-go]'))go(x.dataset.go);
   else if(q('[data-back]'))back();
-  else if(x=q('[data-t]')){T=+x.dataset.t;rApp()}
+  else if(x=q('#v-app .tabs [data-t]')){T=+x.dataset.t;rApp();$('#abody').scrollTop=0}
   else if(x=q('[data-chat]')){cur=x.dataset.chat;go('chat')}
   else if(x=q('[data-go=diary]'))go('diary')
   else if(x=q('[data-like]')){const o=S.posts.find(p=>p.id===x.dataset.like);o.liked=o.liked?0:1;o.likes+=o.liked?1:-1;save();R[stack[stack.length-1]]()}
@@ -6954,14 +6967,22 @@ function fvBind(root){
 }
 
 /* app tabs */
-const TT=['联系人','收藏','朋友圈','我的'];
+const TT=['联系人','收藏','朋友圈','我的','Messages'];
 function rApp(){
-  $$('.tabs button').forEach((b,i)=>b.classList.toggle('on',i===T));
-  $('#atitle').textContent=TT[T];{const _h=$('#atitle');$('#v-app').classList.toggle('ctc-nobk',T<=1);if(T<=1)_h.setAttribute('data-back','');else _h.removeAttribute('data-back')}
-  $('#aact').innerHTML=['<button data-go="personas">管理</button>','','<button id="np">发帖</button><button id="rf">刷新</button>',''][T];
-  const b=$('#abody'),row=(p,k)=>`<div class="row" data-prof="${p.id}"><div class="av">${av(p)}</div><div><p>${esc(p.name)}</p><small>${esc(p.bio||'')}</small></div></div>`;
+  $$('#v-app .tabs [data-t]').forEach(b=>{const selected=Number(b.dataset.t)===T;b.classList.toggle('on',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  $('#atitle').textContent=TT[T];{const _h=$('#atitle');$('#v-app').classList.toggle('ctc-nobk',(T<=1||T===4));if((T<=1||T===4))_h.setAttribute('data-back','');else _h.removeAttribute('data-back')}
+  $('#aact').innerHTML=['<button data-go="personas">管理</button>','','<button id="np">发帖</button><button id="rf">刷新</button>','',''][T];
+  const b=$('#abody'),row=(p)=>`<div class="row"${p.id==='me'?'':' data-prof="'+esc(p.id)+'"'}><div class="av">${av(p)}</div><div><p>${esc(p.name)}</p><small>${esc(p.bio||'')}</small></div></div>`;
   if(T===0){const au=S.activeUserProfile,mine=S.personas.filter(p=>p.boundUser===au),bl=mine.filter(p=>p.blocked),ok=mine.filter(p=>!p.blocked),okIds=ok.map(p=>p.id),npcs=(S.npcs||[]).filter(n=>okIds.includes(n.bind)),npcRow=n=>`<div class="row" data-chat="${esc(n.id)}"><div class="av">${av(n)}</div><div><p>${esc(n.name||'未命名NPC')}</p><small>${esc(n.bio||'')}</small></div><span class="tm">${esc((P(n.bind)||{}).name||'')}</span></div>`;
     b.innerHTML=row(Object.assign({},who('me'),{bio:(ctcActive().sign||'')}))+`<div class="sec">联系人 ${ok.length}</div>`+ok.map(row).join('')+(npcs.length?`<div class="sec">NPC ${npcs.length}</div>`+npcs.map(npcRow).join(''):'')+(bl.length?`<div class="sec">已拉黑 ${bl.length}</div>`+bl.map(p=>`<div class="row" data-prof="${p.id}"><div class="av">${av(p)}</div><div><p>${esc(p.name)}</p><small>${esc(p.bio||'')}</small></div><button class="pill sm" data-unb="${p.id}">解除拉黑</button></div>`).join(''):'')}
+  else if(T===4){
+    const contacts=ctcItems().filter(({id,o})=>!o.blocked&&P(id));
+    b.innerHTML=contacts.map(({id,o,name,tag})=>{
+      const last=(S.chats[id]||[]).at(-1);
+      const preview=last?(last.recalled?'消息已撤回':last.image||last.photoText?'[照片]':last.audio||last.voiceMessage?'[语音消息]':last.content):'';
+      return `<button type="button" class="row message-contact" data-chat="${esc(id)}"><span class="av">${av(o)}</span><span><b>${esc(name)}</b><small>${esc(preview||tag||o.bio||'开始聊天')}</small></span></button>`;
+    }).join('')||'<div class="empty">当前用户还没有可聊天的联系人</div>';
+  }
   else if(T===1){b.innerHTML=fvHTML();fvBind(b)
   }else if(T===2){
     $('#v-app').classList.add('feed-mode');
@@ -12411,7 +12432,7 @@ $('#v-wallet').addEventListener('click',async e=>{
 function stickerManagerHTML(where='page'){
  if(!S.stickerGroups||!S.stickerGroups.length)S.stickerGroups=['默认'];
  S.stickers.forEach(x=>{const g=x.group||'默认';if(!S.stickerGroups.includes(g))S.stickerGroups.push(g)});
- return '<div class="skm" data-sg-root="'+where+'"><div class="skm-top"><button class="btn fill" data-sg-new type="button">新建分组</button><button class="btn" data-sg-pastetop type="button" style="margin-left:8px">粘贴导入</button><button class="btn" data-xr-stk="imp" type="button" style="margin-left:8px">导入包</button><button class="btn" data-xr-stk="exp" type="button" style="margin-left:8px">导出包</button></div><p class="note">点分组右侧的「管理」进入该分组的管理页；长按表情包可以编辑描述词；在聊天设置里可以把整个分组挂给角色。</p>'+S.stickerGroups.map(g=>{
+ return '<div class="skm" data-sg-root="'+where+'"><div class="skm-top"><button class="btn fill" data-sg-new type="button">新建分组</button><button class="btn" data-sg-pastetop type="button">粘贴导入</button><button class="btn" data-xr-stk="imp" type="button">导入包</button><button class="btn" data-xr-stk="exp" type="button">导出包</button></div><p class="note">点分组右侧的「管理」进入该分组的管理页；长按表情包可以编辑描述词；在聊天设置里可以把整个分组挂给角色。</p>'+S.stickerGroups.map(g=>{
   const items=S.stickers.filter(x=>(x.group||'默认')===g),eg=esc(g),show=items.slice(0,8);
   return '<section class="skm-g"><div class="skm-h"><b>'+eg+'</b><small>'+items.length+'</small><button type="button" data-sg-manage="'+eg+'">管理</button><button type="button" class="rd" data-sg-del="'+eg+'">删除</button></div>'
   +(items.length?'<div class="skm-strip">'+show.map(x=>'<div class="skm-c" data-sg-card="'+x.id+'"><div class="skm-img"><img src="'+esc(x.src)+'" alt=""></div><small>'+esc(x.description||x.name||'未命名')+'</small></div>').join('')+(items.length>show.length?'<div class="skm-more">+'+(items.length-show.length)+'</div>':'')+'</div>':'<div class="skm-e" style="padding:14px 0;text-align:left">这个分组还没有表情包</div>')+'</section>'}).join('')+'</div>';
