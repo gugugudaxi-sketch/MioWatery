@@ -1424,6 +1424,16 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-app .chat-app-direct{flex:0 0 clamp(58px,18%,74px);box-sizing:border-box}
 #v-app .tabs button{justify-content:center;min-height:52px;box-sizing:border-box}
 #v-app .chat-app-dock svg{display:block;width:24px;height:24px;flex:none}
+#v-app .messages-profile{margin:4px 0 18px;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--p)}
+#v-app .messages-cover{position:relative;display:block;width:100%;height:92px;padding:0;border:0;color:var(--ink);background:linear-gradient(120deg,var(--av),var(--fld));cursor:pointer}
+#v-app .messages-cover img{display:block;width:100%;height:100%;object-fit:cover}
+#v-app .messages-cover span{position:absolute;top:10px;right:10px;padding:5px 9px;border-radius:20px;background:var(--p);color:var(--ink);font-size:11px}
+#v-app .messages-profile-body{position:relative;display:flex;gap:12px;align-items:flex-start;padding:0 14px 14px}
+#v-app .messages-profile-avatar{width:58px;height:58px;margin-top:-18px;border:3px solid var(--p);border-radius:20px;padding:0;cursor:pointer}
+#v-app .messages-profile-details{display:grid;gap:3px;flex:1;min-width:0;padding:9px 0 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+#v-app .messages-profile-details small{color:var(--sub)}
+#v-app .messages-profile-details span{font-size:13px;white-space:pre-wrap}
+#v-app .messages-profile-edit{margin-top:11px;padding:4px 8px;border:1px solid var(--line);border-radius:20px;background:none;color:var(--sub);font:inherit;font-size:11px;white-space:nowrap;cursor:pointer}
 #v-app .message-contact{width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 #v-app .message-contact > span:last-child{min-width:0}
 #v-app .message-contact b{display:block}
@@ -6970,6 +6980,18 @@ function fvBind(root){
 
 /* app tabs */
 const TT=['联系人','收藏','朋友圈','我的','Messages'];
+function messagesProfileHTML(user){
+  if(!user)return '';
+  const name=user.name||'未命名用户',handle=String(user.handle||'').replace(/^@+/,'');
+  return `<div class="messages-profile">
+    <button type="button" class="messages-cover" data-messages-cover aria-label="更换封面">${user.background?`<img src="${esc(user.background)}" alt="">`:''}<span>更换封面</span></button>
+    <div class="messages-profile-body">
+      <button type="button" class="av messages-profile-avatar" data-messages-user aria-label="切换用户">${av(user)}</button>
+      <button type="button" class="messages-profile-details" data-messages-edit aria-label="编辑名字、账号和简介"><b>${esc(name)}</b>${handle?`<small>@${esc(handle)}</small>`:''}${user.sign?`<span>${esc(user.sign)}</span>`:''}</button>
+      <button type="button" class="messages-profile-edit" data-messages-edit>编辑资料</button>
+    </div>
+  </div>`;
+}
 function rApp(){
   $$('#v-app .tabs [data-t]').forEach(b=>{const selected=Number(b.dataset.t)===T;b.classList.toggle('on',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   $('#atitle').textContent=TT[T];{const _h=$('#atitle');$('#v-app').classList.toggle('ctc-nobk',(T<=1||T===MESSAGES_TAB));if((T<=1||T===MESSAGES_TAB))_h.setAttribute('data-back','');else _h.removeAttribute('data-back')}
@@ -6986,7 +7008,17 @@ function rApp(){
       const preview=last?(last.recalled?'消息已撤回':last.image||last.photoText?'[照片]':last.audio||last.voiceMessage?'[语音消息]':last.content):'';
       return `<button type="button" class="row message-contact" data-chat="${esc(id)}"><span class="av">${av(o)}</span><span><b>${esc(name)}</b><small>${esc(preview||tag||o.bio||'开始聊天')}</small></span></button>`;
     }).join('');
-    b.innerHTML=ownCard()+(rows?'<div class="sec">联系人 '+contacts.length+'</div>'+rows:'<div class="empty">当前用户还没有可聊天的联系人</div>');
+    const user=ctcActive();
+    b.innerHTML=messagesProfileHTML(user)+(rows?'<div class="sec">联系人 '+contacts.length+'</div>'+rows:'<div class="empty">当前用户还没有可聊天的联系人</div>');
+    if(user){
+      b.querySelector('[data-messages-user]').onclick=ctcPickUser;
+      b.querySelectorAll('[data-messages-edit]').forEach(button=>button.onclick=()=>ctcEdit('u',user,false));
+      b.querySelector('[data-messages-cover]').onclick=()=>pickImage(src=>{
+        if(!S.userProfiles.includes(user))return;
+        user.background=src;save();
+        if(stack.at(-1)==='app'&&T===MESSAGES_TAB)rApp();
+      });
+    }
   }
   else if(T===1){b.innerHTML=fvHTML();fvBind(b)
   }else if(T===2){
@@ -9139,7 +9171,7 @@ function ctcSwitchUser(id){
  if(!user||id===S.activeUserProfile)return;
  switchUser(id);
  S.me={name:user.name||'',handle:user.handle||'',bio:user.bio||'',avatar:user.avatar||''};
- saveNow();rPersonas();toast('已切换到 '+(user.name||'未命名用户'));
+ saveNow();if(stack.at(-1)==='app')rApp();else rPersonas();toast('已切换到 '+(user.name||'未命名用户'));
 }
 function ctcPickUser(){
  iosSheet({title:'切换用户',items:S.userProfiles.map(user=>({
@@ -9195,7 +9227,7 @@ function ctcDel(k,o){
   const id=o.id;if(id===S.activeUserProfile){const nx=S.userProfiles.find(y=>y.id!==id);switchUser(nx.id)}
   S.userProfiles=S.userProfiles.filter(y=>y.id!==id);delete S.chatsByUser[id];delete S.memByUser[id];S.posts=S.posts.filter(p=>!(p.pid==='me'&&p.uid===id));
   const n=ctcActive();S.me={name:n.name||'',handle:n.handle||'',bio:n.bio||'',avatar:n.avatar||''}}
- saveNow();ctcList();toast('已删除')}
+ saveNow();if(stack.at(-1)==='app')rApp();else ctcList();toast('已删除')}
 function ctcGenerateNpcs(){
  const chars=ctcUserContacts().filter(p=>!p.blocked&&(p.prompt?.trim()||p.bio?.trim()));
  if(!chars.length)return report('请先给联系人填写角色人设或简介');
@@ -9325,7 +9357,7 @@ function ctcEdit(kind,o,isNew){
   if(kind!=='u'){const g=v('.e-grp');o.group=g==='__new'?'':g;if(o.group&&!S.ctcGroups.includes(o.group))S.ctcGroups.push(o.group)}
   if(isNew){(kind==='u'?S.userProfiles:kind==='p'?S.personas:S.npcs).push(o)}
   if(kind==='u'&&o.id===S.activeUserProfile)S.me={name:o.name,handle:o.handle,bio:o.bio,avatar:o.avatar||''};
-  saveNow();mask.remove();ctcList();toast(T+'已保存')};
+  saveNow();mask.remove();if(stack.at(-1)==='app')rApp();else ctcList();toast(T+'已保存')};
 }
 {
  const box=$('#plist');
