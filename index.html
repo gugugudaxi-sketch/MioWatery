@@ -1424,9 +1424,9 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-app .chat-app-direct{flex:0 0 clamp(58px,18%,74px);box-sizing:border-box}
 #v-app .tabs button{justify-content:center;min-height:52px;box-sizing:border-box}
 #v-app .chat-app-dock svg{display:block;width:24px;height:24px;flex:none}
-#v-app .messages-profile{margin:10px 16px 8px;background:var(--bg)}
-#v-app .messages-cover{position:relative;display:block;width:100%;height:clamp(66px,19vw,88px);box-sizing:border-box;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--bg);cursor:pointer}
-#v-app .messages-cover:not(:has(img)){border:1px solid var(--line)}
+#v-app .messages-profile{margin:10px 16px 8px;border:1px solid var(--line);border-radius:13px;background:var(--bg)}
+#v-app .messages-cover{position:relative;display:block;width:100%;height:clamp(66px,19vw,88px);box-sizing:border-box;padding:0;border:0;border-radius:12px 12px 0 0;overflow:hidden;background:var(--bg);cursor:pointer}
+#v-app .messages-cover:not(:has(img)){border-bottom:1px solid var(--line)}
 #v-app .messages-cover img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 #v-app .messages-cover-action{position:absolute;right:6px;bottom:5px;display:grid;place-items:center;width:32px;height:32px;color:#fff}
 #v-app .messages-cover-action svg{width:17px;height:17px;filter:drop-shadow(0 1px 3px #000)}
@@ -1442,6 +1442,8 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-app .messages-profile-details b{font-size:16px;line-height:1.25}
 #v-app .messages-profile-details small{color:var(--sub);font-size:12px}
 #v-app .messages-profile-details span{margin-top:3px;font-size:13px;white-space:pre-wrap}
+#v-app .messages-profile-caption{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;width:100%;padding:4px 0 0;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;line-height:1.45;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
+#v-app .messages-profile-caption.empty-caption{color:var(--sub)}
 #v-app .messages-profile-edit{margin-top:5px;padding:4px 10px;min-height:28px;border:1px solid var(--line);border-radius:16px;background:none;color:var(--ink);font:inherit;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
 #v-app .message-contact{width:100%;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 #v-app .message-contact > span:last-child{min-width:0}
@@ -7000,6 +7002,7 @@ function messagesProfileHTML(user){
         <button type="button" class="messages-profile-edit" data-messages-edit>编辑资料</button>
       </div>
       <button type="button" class="messages-profile-details" data-messages-edit aria-label="编辑名字、账号和简介"><b>${esc(name)}</b>${handle?`<small>@${esc(handle)}</small>`:''}${user.sign?`<span>${esc(user.sign)}</span>`:''}</button>
+      <button type="button" class="messages-profile-caption${user.messagesCaption?'':' empty-caption'}" data-messages-caption aria-label="编辑卡片文案">${esc(user.messagesCaption||'添加卡片文案')}</button>
     </div>
   </div>`;
 }
@@ -7024,6 +7027,12 @@ function rApp(){
     if(user){
       b.querySelector('[data-messages-user]').onclick=ctcPickUser;
       b.querySelectorAll('[data-messages-edit]').forEach(button=>button.onclick=()=>ctcEdit('u',user,false));
+      b.querySelector('[data-messages-caption]').onclick=()=>modal(user.messagesCaption||'',value=>{
+        if(!S.userProfiles.includes(user))return;
+        user.messagesCaption=value.trim();
+        save();
+        if(stack.at(-1)==='app'&&T===MESSAGES_TAB)rApp();
+      });
       b.querySelector('[data-messages-cover]').onclick=()=>pickImage(src=>{
         if(!S.userProfiles.includes(user))return;
         user.background=src;save();
