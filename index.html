@@ -6975,8 +6975,7 @@ function fvMomentsHTML(){
   return fvListHTML(posts.length,'朋友圈',items,'点朋友圈帖子下方的书签即可收藏');
 }
 function fvMessagesHTML(){
-  const n=fvSlots(),cv=fvCovers(),list=fvMsgs().slice().sort((a,b)=>((a.t||a.favAt||0)-(b.t||b.favAt||0))||((a.favAt||0)-(b.favAt||0)));
-  const cards=Array.from({length:n},(_,i)=>`<div class="fv-card${cv[i]?' has':''}" data-fv-i="${i}">${cv[i]?`<img src="${esc(cv[i])}" alt="" draggable="false">`:''}</div>`).join('');
+  const list=fvMsgs().slice().sort((a,b)=>((a.t||a.favAt||0)-(b.t||b.favAt||0))||((a.favAt||0)-(b.favAt||0)));
   const sourceMessages=new Map();
   const items=fvTimeline(list,f=>f.t||f.favAt,f=>{
     const u=who(f.role==='user'?'me':f.pid);
@@ -6992,11 +6991,16 @@ function fvMessagesHTML(){
     const canTranslate=isDialogue&&!source?.narr;
     return `<div class="fv-c fv-message" data-fv-m="${esc(f.id)}">${body}${canTranslate?generatedTranslationButton(f.text,f.pid,translation.tr,translation.trLang):''}<div class="fv-mt">${nm}${f.t?' · '+fvDate(f.t):''}</div></div>`;
   });
-  return `<div class="fv-stage" id="fv-stage">${cards}</div>${fvListHTML(list.length,'消息',items,'长按聊天里的消息，选择「收藏消息」')}`;
+  return fvListHTML(list.length,'消息',items,'长按聊天里的消息，选择「收藏消息」');
+}
+function fvPanelHTML(){
+  return FV.tab==='messages'?fvMessagesHTML():fvMomentsHTML();
 }
 function fvHTML(){
+  const n=fvSlots(),cv=fvCovers();
+  const cards=Array.from({length:n},(_,i)=>`<div class="fv-card${cv[i]?' has':''}" data-fv-i="${i}">${cv[i]?`<img src="${esc(cv[i])}" alt="" draggable="false">`:''}</div>`).join('');
   const tabs=FV_TABS.map(([id,label])=>`<button type="button" data-fv-tab="${id}" aria-pressed="${FV.tab===id}">${label}</button>`).join('');
-  return `<div class="fv"><div class="fv-tabs" role="group" aria-label="收藏分类">${tabs}</div>${FV.tab==='messages'?fvMessagesHTML():fvMomentsHTML()}</div>`;
+  return `<div class="fv"><div class="fv-stage" id="fv-stage">${cards}</div><div class="fv-tabs" role="group" aria-label="收藏分类">${tabs}</div><div id="fv-panel">${fvPanelHTML()}</div></div>`;
 }
 function fvLayout(st){
   const cs=[...st.children];if(!cs.length)return;const cw=cs[0].offsetWidth;
@@ -7030,16 +7034,21 @@ function fvBindCards(st){
   st.onpointerup=end;st.onpointercancel=e=>{down=0;st.classList.remove('drag');FV.ci=Math.round(FV.pos);FV.pos=FV.ci;fvLayout(st)};
 }
 function fvBind(root){
-  const stage=root.querySelector('#fv-stage');
+  const stage=root.querySelector('#fv-stage'),panel=root.querySelector('#fv-panel');
   if(stage)fvBindCards(stage);
-  root.querySelectorAll('[data-fv-tab]').forEach(button=>button.onclick=()=>{
+  if(!panel)return;
+  const tabs=root.querySelectorAll('[data-fv-tab]');
+  tabs.forEach(button=>button.onclick=()=>{
     const tab=button.dataset.fvTab;
     if(tab===FV.tab)return;
     FV.tab=tab;
-    rApp();
-    root.scrollTop=0;
-    root.querySelector('[data-fv-tab][aria-pressed="true"]')?.focus({preventScroll:true});
+    tabs.forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+    panel.innerHTML=fvPanelHTML();
+    fvBindList(panel);
   });
+  fvBindList(panel);
+}
+function fvBindList(root){
   root.querySelectorAll('[data-fv-post-open]').forEach(el=>el.onclick=()=>{
     const post=S.posts.find(x=>x.id===el.dataset.fvPostOpen);
     if(!post||!post.saved||!momentVisible(post))return;
@@ -16723,7 +16732,7 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 [data-theme=dark] .fv-card{background:#2c2c2e}
 .fv-stage.drag .fv-card{transition:none}
 .fv-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
-.fv-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:10px 18px 16px;padding:4px;border-radius:14px;background:var(--p)}
+.fv-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 18px 16px;padding:4px;border-radius:14px;background:var(--p)}
 .fv-tabs button{min-height:40px;padding:7px 12px;border-radius:10px;color:var(--sub);font-size:14px;font-weight:600}
 .fv-tabs button[aria-pressed="true"]{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.10)}
 .fv-tabs button:focus-visible{outline:2px solid var(--sub);outline-offset:-2px}
