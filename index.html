@@ -759,9 +759,9 @@ div.rps-app:active .rps-ic{filter:none}
 .feed-scroll{flex:1;overflow-y:auto;min-height:0;padding:0 18px 18px;overscroll-behavior:contain}
 .feed-quote{border:1px solid var(--line);border-left:4px solid var(--line);padding:7px 9px;display:flex;align-items:center;gap:8px;color:#3298ef;font-size:12px;margin:4px 0 25px;min-height:40px;max-width:100%;box-sizing:border-box}
 .feed-quote span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
-.feed-quote svg{width:22px;height:22px;color:var(--sub);flex:none}.feed-quote-avatar{width:25px;height:25px;border-radius:50%;object-fit:cover;flex:none;cursor:pointer;background:var(--p)}.feed-quote-copy{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.feed-head{gap:8px;position:relative}.feed-head button:first-child{width:26px}.feed-head button svg{width:21px;height:21px}.feed-head .feed-kaomoji{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:16px;font-weight:700;line-height:1;white-space:nowrap;color:var(--ink);pointer-events:none}.feed-author [data-feed-menu] img{transform:translateY(2px)}
+.feed-quote svg{width:22px;height:22px;color:var(--sub);flex:none}.feed-quote-avatar{width:25px;height:25px;border-radius:50%;object-fit:cover;flex:none;cursor:pointer;background:var(--p)}.feed-quote-copy{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.feed-head{gap:8px;position:relative}.feed-head button:first-child{width:26px}.feed-head button svg{width:21px;height:21px}.feed-head .feed-kaomoji{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:16px;font-weight:700;line-height:1;white-space:nowrap;color:var(--ink);pointer-events:none}
 .feed-post{padding:0 0 18px;margin:0 0 22px;border-bottom:1px solid var(--line)}
-.feed-author{display:flex;align-items:center;gap:10px;margin-bottom:12px}.feed-author [data-feed-menu]{margin-left:auto;align-self:flex-start;margin-top:5px;transform:none;flex:none;width:20px;height:20px;min-width:20px;min-height:20px;padding:0;display:grid;place-items:center;color:var(--sub)}
+.feed-author{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .feed-author .av{width:54px;height:54px;position:relative;overflow:visible}
 .feed-author .av img,.feed-author .av .av-inner{border-radius:50%;overflow:hidden}
 .feed-author-avatar{position:relative;width:54px;height:54px;flex:none}
@@ -771,8 +771,6 @@ div.rps-app:active .rps-ic{filter:none}
 .feed-author-main{flex:1;min-width:0}
 .feed-author-main b{display:flex;align-items:center;gap:5px;font-size:16px}
 .feed-author-main small{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--sub);font-size:12px;line-height:1.5}.feed-published{color:var(--sub);white-space:nowrap}
-.feed-author [data-feed-menu] img{display:block;width:16px!important;height:16px!important;max-width:16px;max-height:16px;object-fit:contain}
-[data-theme=dark] .feed-author [data-feed-menu] img{filter:brightness(0) invert(1)}
 .feed-text{font-size:17px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 18px}
 .feed-reply{display:flex;gap:10px;margin:14px 0 8px}
 .feed-reply .av{width:32px;height:32px;min-width:32px;border-radius:50%;overflow:hidden;background:var(--av);color:var(--sub);display:grid;place-items:center;flex:none}.feed-reply .av img{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%}.feed-reply-replybtn{display:inline-block;margin-top:5px;padding:3px 0;color:var(--sub);font-size:12px;background:transparent}.feed-reply-context{color:var(--sub);font-size:12px;margin:0 0 5px;overflow-wrap:anywhere}
@@ -2079,16 +2077,6 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #settings-main .ios-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
 #settings-main .ios-icon svg.filled{fill:currentColor;stroke:none}
 [data-theme="dark"] #settings-main .ios-icon{background:linear-gradient(145deg,#38383b,#2b2b2e)!important;color:#e7e7e9!important;border-color:rgba(255,255,255,.07);box-shadow:0 1px 2px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.04)!important}
-</style>
-
-<style id="feed-action-comment-icon-fix">
-/* Keep the Instagram-style action row as icons only: like, comment, share, save. */
-#v-app.feed-mode .feed-actions > button.feed-action { font-size:0 !important; line-height:0 !important; text-indent:0 !important; }
-#v-app.feed-mode .feed-actions > button.feed-action::before,
-#v-app.feed-mode .feed-actions > button.feed-action::after { content:none !important; display:none !important; }
-#v-app.feed-mode .feed-actions > button.feed-action > svg { display:block !important; visibility:visible !important; opacity:1 !important; width:28px !important; height:28px !important; flex:0 0 28px !important; overflow:visible !important; }
-#v-app.feed-mode .feed-actions > button[data-feed-comment] { display:inline-flex !important; align-items:center !important; justify-content:center !important; min-width:28px !important; }
-#v-app.feed-mode .feed-actions > button[data-feed-comment] > svg { stroke:currentColor !important; fill:none !important; stroke-width:1.8 !important; stroke-linecap:round !important; stroke-linejoin:round !important; }
 </style>
 
 <style id="worldbook-library-redesign">
@@ -4602,7 +4590,7 @@ function feedCanTranslate(o){
  return o.pid!=='me'&&(feedHasTranslation(o)||needsTextTranslation(o.text));
 }
 function feedTrState(o){const has=feedHasTranslation(o),flip=FEEDTR.has(o.id),def=S.feedTrDefault!==false,show=has&&(def?!flip:flip);return{has,show,can:feedCanTranslate(o)}}
-function feedCapHTML(o,u){const t=feedTrState(o);return`<div class="feed-caption"><b>${esc(u.name)}</b><span class="feed-cap-t">${esc(t.show?o.translation:(o.text||''))}</span></div>`+(t.can?`<button type="button" class="feed-view-tr" data-feed-tr="${esc(o.id)}">${t.show?'查看原文':'查看译文'}</button>`:'')}
+function feedCapHTML(o){const t=feedTrState(o);return`<div class="feed-caption"><span class="feed-cap-t">${esc(t.show?o.translation:(o.text||''))}</span></div>`+(t.can?`<button type="button" class="feed-view-tr" data-feed-tr="${esc(o.id)}">${t.show?'查看原文':'查看译文'}</button>`:'')}
 async function feedTr(text){
  const out=await translateMsg(String(text||''),'简体中文');
  const tr=String(out||'').trim().replace(/^["“]|["”]$/g,'');
@@ -7043,6 +7031,17 @@ function feedIcon(name){
   const paths={back:'<path d="m15 18-6-6 6-6"/>',phone:'<path d="M5 3.8 8.3 3l2.1 4.8-2 1.7a15 15 0 006.1 6.1l1.7-2 4.8 2.1-.8 3.3a2 2 0 01-2 1.5C10.1 20.5 3.5 13.9 3.5 5.8A2 2 0 015 3.8Z"/>',more:'<circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/>',user:'<circle cx="12" cy="8" r="4" fill="currentColor" stroke="none"/><path d="M4 21c.5-4.5 3.4-7 8-7s7.5 2.5 8 7" fill="currentColor" stroke="none"/>',comment:'<path d="M4 5h16v12H9l-5 3z"/>',gear:'<path d="M9.65 3.2h4.7l.55 2.2c.65.2 1.25.55 1.8 1l2.1-.7 2.35 4.05-1.65 1.55c.1.65.1 1.3 0 1.95l1.65 1.55-2.35 4.05-2.1-.7c-.55.45-1.15.8-1.8 1l-.55 2.2h-4.7l-.55-2.2c-.65-.2-1.25-.55-1.8-1l-2.1.7-2.35-4.05 1.65-1.55a6.4 6.4 0 0 1 0-1.95L2.85 9.75 5.2 5.7l2.1.7c.55-.45 1.15-.8 1.8-1Z"/><circle cx="12" cy="12.25" r="3.05"/>',sticker:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><path d="M8 15c2 2 6 2 8 0"/>'};
   return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="${name==='phone'||name==='user'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]||''}</svg>`
 }
+// Comment and bookmark artwork: Solar by 480 Design, CC BY 4.0.
+const feedPostIconPaths={
+  heart: '<path d="M12 20.4 4.7 13.3a5.2 5.2 0 0 1 7.3-7.4 5.2 5.2 0 0 1 7.3 7.4Z"/>',
+  comment: '<path d="M22 12C22 17.5228 17.5228 22 12 22C10.4003 22 8.88837 21.6244 7.54753 20.9565C7.19121 20.7791 6.78393 20.72 6.39939 20.8229L4.17335 21.4185C3.20701 21.677 2.32295 20.793 2.58151 19.8267L3.17712 17.6006C3.28001 17.2161 3.22094 16.8088 3.04346 16.4525C2.37562 15.1116 2 13.5997 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"/><path stroke-linejoin="round" d="M8 12H8.009M11.991 12H12M15.991 12H16"/>',
+  share: '<path d="M19.6 4.5 4.8 9.7a1 1 0 0 0 0 1.9l6.1 1.8 1.8 6.1a1 1 0 0 0 1.9 0l5.2-14.8a.2.2 0 0 0-.2-.2Z"/><path d="m11 13 4.6-4.6"/>',
+  bookmark: '<path d="M21 11.0975V16.0909C21 19.1875 21 20.7358 20.2659 21.4123C19.9158 21.735 19.4739 21.9377 19.0031 21.9915C18.016 22.1045 16.8633 21.0849 14.5578 19.0458C13.5388 18.1445 13.0292 17.6938 12.4397 17.5751C12.1494 17.5166 11.8506 17.5166 11.5603 17.5751C10.9708 17.6938 10.4612 18.1445 9.44216 19.0458C7.13673 21.0849 5.98402 22.1045 4.99692 21.9915C4.52615 21.9377 4.08421 21.735 3.73411 21.4123C3 20.7358 3 19.1875 3 16.0909V11.0975C3 6.80891 3 4.6646 4.31802 3.3323C5.63604 2 7.75736 2 12 2C16.2426 2 18.364 2 19.682 3.3323C21 4.6646 21 6.80891 21 11.0975Z"/><path class="feed-icon-detail" d="M15 6H9"/>',
+  more: '<g fill="currentColor" stroke="none"><circle cx="6" cy="12" r="1.35"/><circle cx="12" cy="12" r="1.35"/><circle cx="18" cy="12" r="1.35"/></g>',
+};
+function feedPostIcon(name){
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${feedPostIconPaths[name]}</svg>`;
+}
 function renderFeedHome(root){
   const posts=S.posts.filter(momentVisible).sort((a,b)=>(b.time||0)-(a.time||0));
   const own=who('me');
@@ -7056,11 +7055,7 @@ function renderFeedHome(root){
     const customLine=idx===0?`<div class="feed-custom-line" data-feed-quote-edit>${esc(quoteText)}</div>`:'';
     const imageSrc=o.image||o.photo||o.media||'';
     const liked=!!o.liked, likes=Math.max(0,+o.likes||0), commentCount=fcxTotal(o.id)||Math.max(0,+o.rp||0);
-    const heart=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.8a5.4 5.4 0 0 0-7.6 0L12 6l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.6a5.4 5.4 0 0 0 0-7.6Z"/></svg>`;
-    const commentIcon=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 20l.9-4.3a8.5 8.5 0 1 1 16.6-4.2Z"/></svg>`;
-    const shareIcon=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`;
-    const saveIcon=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v18l-6-4-6 4Z"/></svg>`;
-    return `<article class="feed-post" data-feed-post="${o.id}"><div class="feed-author"><div class="feed-author-avatar"><div class="av" data-prof="${esc(u.id)}">${av(u)}</div><button type="button" class="feed-follow-plus" data-feed-menu2="${o.id}" aria-label="帖子选项">+</button></div><div class="feed-author-main"><b>${esc(u.name)}${u.id==='me'?'':BADGE}</b><small><span>@${esc(u.handle||u.id)}</span><span class="feed-published">${dt}</span></small></div><button data-feed-menu="${o.id}" aria-label="帖子选项"></button></div>${imageSrc?`<img class="feed-post-image" src="${esc(imageSrc)}" alt="朋友圈图片" loading="lazy">`:''}${feedCapHTML(o,u)}<div class="feed-actions"><button type="button" class="feed-action${liked?' liked':''}" data-feed-like="${o.id}" aria-label="点赞">${heart}</button><button type="button" class="feed-action" data-feed-comment="${o.id}" aria-label="评论">${commentIcon}</button><button type="button" class="feed-action" data-feed-share="${o.id}" aria-label="分享">${shareIcon}</button><button type="button" class="feed-action save-action" data-feed-save="${o.id}" aria-label="收藏">${saveIcon}</button></div>${likes?`<div class="feed-likes">${likes.toLocaleString('zh-CN')} 次赞${(o.reactorIds||[]).length?' · '+esc((o.reactorIds||[]).filter(id=>momentCanInteract(o,id)).map(id=>who(id).name).join('、')):''}</div>`:''}<button type="button" class="feed-view-comments" data-feed-comment="${o.id}">查看评论${commentCount?` · ${commentCount} 条`:''}</button></article>`;
+    return `<article class="feed-post" data-feed-post="${o.id}"><div class="feed-author"><div class="feed-author-avatar"><div class="av" data-prof="${esc(u.id)}">${av(u)}</div><button type="button" class="feed-follow-plus" data-feed-menu2="${o.id}" aria-label="帖子选项">+</button></div><div class="feed-author-main"><b>${esc(u.name)}${u.id==='me'?'':BADGE}</b><small><span>@${esc(u.handle||u.id)}</span><span class="feed-published">${dt}</span></small></div><button type="button" data-feed-menu="${o.id}" aria-label="帖子选项">${feedPostIcon('more')}</button></div>${imageSrc?`<img class="feed-post-image" src="${esc(imageSrc)}" alt="朋友圈图片" loading="lazy">`:''}${feedCapHTML(o)}<div class="feed-actions"><button type="button" class="feed-action" data-feed-like="${o.id}" aria-label="点赞" aria-pressed="${liked}">${feedPostIcon('heart')}</button><button type="button" class="feed-action" data-feed-comment="${o.id}" aria-label="评论">${feedPostIcon('comment')}</button><button type="button" class="feed-action" data-feed-share="${o.id}" aria-label="分享">${feedPostIcon('share')}</button><button type="button" class="feed-action save-action" data-feed-save="${o.id}" aria-label="收藏" aria-pressed="${!!o.saved}">${feedPostIcon('bookmark')}</button></div>${likes?`<div class="feed-likes">${likes.toLocaleString('zh-CN')} 次赞${(o.reactorIds||[]).length?' · '+esc((o.reactorIds||[]).filter(id=>momentCanInteract(o,id)).map(id=>who(id).name).join('、')):''}</div>`:''}<button type="button" class="feed-view-comments" data-feed-comment="${o.id}">查看评论${commentCount?` · ${commentCount} 条`:''}</button></article>`;
   }).join('');
   root.innerHTML=`<div class="feed-home"><div class="feed-head"><button data-feed-back aria-label="返回主页">${feedIcon('back')}</button><span class="feed-kaomoji">Yume</span><span class="feed-grow"></span><button data-feed-more aria-label="朋友圈设置">${feedIcon('gear')}</button></div><div class="feed-scroll" id="feed-scroll">${postMarkup||'<div class="empty">还没有帖子<br>点击右上角更多按钮发布第一条</div>'}</div></div>`;
   root.querySelector('[data-feed-back]').onclick=()=>{T=1;rApp()};
@@ -7069,7 +7064,7 @@ function renderFeedHome(root){
   root.querySelectorAll('[data-feed-menu],[data-feed-menu2]').forEach(btn=>btn.onclick=e=>{e.stopPropagation();const id=btn.dataset.feedMenu||btn.dataset.feedMenu2,post=S.posts.find(p=>p.id===id);if(!post)return;const actions=[{label:'写评论',run:()=>{const inp=root.querySelector(`[data-feed-input="${id}"]`);if(inp)inp.focus()}},{label:'生成评论与点赞',run:()=>generateFeedInteractions(id)}];actions.push({label:'编辑帖子',run:()=>modal(post.text||'',v=>{if(v.trim()){post.text=v.trim();post.translation='';save();rApp()}})});actions.push({label:'删除这条帖子',run:()=>{if(confirm('确定删除这条朋友圈吗？')){S.posts=S.posts.filter(p=>p.id!==id);if(S.postReplies)delete S.postReplies[id];save();rApp();toast('已删除')}}});actions.push({label:'取消',run:()=>{}});showFeedSheet(actions)});
   root.querySelectorAll('[data-feed-like]').forEach(btn=>btn.onclick=()=>{const post=S.posts.find(x=>x.id===btn.dataset.feedLike);if(!post)return;post.liked=post.liked?0:1;post.likes=Math.max(0,(+post.likes||0)+(post.liked?1:-1));save();renderFeedHome(root)});
   root.querySelectorAll('[data-feed-comment]').forEach(btn=>btn.onclick=()=>openFeedComments(btn.dataset.feedComment));
-  root.querySelectorAll('[data-feed-save]').forEach(btn=>btn.onclick=()=>{const post=S.posts.find(x=>x.id===btn.dataset.feedSave);if(!post)return;post.saved=!post.saved;save();toast(post.saved?'已收藏':'已取消收藏');btn.style.fill=post.saved?'currentColor':'none'});
+  root.querySelectorAll('[data-feed-save]').forEach(btn=>btn.onclick=()=>{const post=S.posts.find(x=>x.id===btn.dataset.feedSave);if(!post)return;post.saved=!post.saved;save();toast(post.saved?'已收藏':'已取消收藏');btn.setAttribute('aria-pressed',String(post.saved))});
   root.querySelectorAll('[data-feed-share]').forEach(btn=>btn.onclick=()=>{const post=S.posts.find(x=>x.id===btn.dataset.feedShare);if(!post)return;const text=(who(post.pid).name+'：'+(post.text||''));if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>toast('帖子文字已复制')).catch(()=>toast('暂不支持分享'));else toast('暂不支持分享')});
   root.querySelectorAll('[data-feed-quote-edit]').forEach(el=>el.onclick=editFeedQuote);
   root.querySelectorAll('[data-feed-quote-avatar]').forEach(el=>el.onclick=()=>pickImage(src=>{S.feedQuoteAvatar=src;save();renderFeedHome(root)}));
@@ -15143,21 +15138,20 @@ html.kb #inp,html.kb .wx-in,html.kb .feed-composer,html.kb .pd-composer{padding-
 #v-app.feed-mode .feed-author-main small{font-size:11px;gap:6px;line-height:1.3}
 #v-app.feed-mode .feed-author-main small span:first-child{display:none}
 #v-app.feed-mode .feed-published{white-space:normal}
-#v-app.feed-mode .feed-author [data-feed-menu]{width:28px;height:28px;align-self:center;margin:0;color:var(--ink)}
-#v-app.feed-mode .feed-author [data-feed-menu]::before{content:'•••';font-size:19px;letter-spacing:2px}
-#v-app.feed-mode .feed-author [data-feed-menu] svg,#v-app.feed-mode .feed-author [data-feed-menu] img{display:none}
+#v-app.feed-mode .feed-author [data-feed-menu]{width:44px;height:44px;flex:none;display:grid;place-items:center;padding:0;margin:0 -10px 0 auto;color:var(--sub);border-radius:8px}
+#v-app.feed-mode .feed-author [data-feed-menu] svg{display:block;width:18px;height:18px}
 #v-app.feed-mode .feed-custom-line{display:none}
 #v-app.feed-mode .feed-text{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 14px 8px;color:var(--ink)}
 #v-app.feed-mode .feed-post-image{display:block;width:100%;max-height:520px;object-fit:cover;background:var(--p);margin:0;aspect-ratio:auto}
-#v-app.feed-mode .feed-actions{display:flex;align-items:center;gap:17px;padding:12px 14px 4px;color:var(--ink)}
-#v-app.feed-mode .feed-action{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0;background:transparent;color:inherit;font-size:13px}
-#v-app.feed-mode .feed-action svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#v-app.feed-mode .feed-action.liked svg{fill:#ed4956;stroke:#ed4956}
+#v-app.feed-mode .feed-actions{display:flex;align-items:center;gap:2px;padding:2px 4px 0;color:var(--ink)}
+#v-app.feed-mode .feed-action{width:44px;height:44px;flex:none;display:grid;place-items:center;padding:0;color:inherit;border-radius:8px}
+#v-app.feed-mode .feed-action svg{display:block;width:20px;height:20px}
+#v-app.feed-mode .feed-action[data-feed-like][aria-pressed="true"]{color:#ed4956}
+#v-app.feed-mode .feed-action[aria-pressed="true"] svg{fill:currentColor}
+#v-app.feed-mode .feed-action[aria-pressed="true"] svg .feed-icon-detail{stroke:var(--bg)}
 #v-app.feed-mode .feed-action.save-action{margin-left:auto}
-#v-app.feed-mode .feed-action.save-action svg{width:25px;height:25px}
 #v-app.feed-mode .feed-likes{padding:0 14px;font-size:13px;font-weight:650;color:var(--ink)}
 #v-app.feed-mode .feed-caption{padding:4px 14px 0;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
-#v-app.feed-mode .feed-caption b{font-weight:650;margin-right:5px}
 #v-app.feed-mode .feed-view-comments{padding:5px 14px 0;color:var(--sub);font-size:13px;background:transparent}
 #v-app.feed-mode .feed-reply{margin:8px 14px 0;gap:8px}
 #v-app.feed-mode .feed-reply .av{width:25px;height:25px;min-width:25px}
@@ -15197,10 +15191,7 @@ html.kb #inp,html.kb .wx-in,html.kb .feed-composer,html.kb .pd-composer{padding-
 #v-app.feed-mode .feed-head [data-feed-more]{width:44px;height:44px;display:grid;place-items:center;border-radius:8px;background:transparent!important;color:var(--ink);padding:8px;border:0!important;box-shadow:none!important}
 #v-app.feed-mode .feed-head [data-feed-more] svg{width:25px;height:25px;display:block;fill:none;stroke:currentColor;stroke-width:2.15;stroke-linecap:round;stroke-linejoin:round}
 #v-app.feed-mode .feed-head .feed-count{display:none}
-#v-app.feed-mode .feed-author [data-feed-menu]::before{content:'•••';font-size:19px;letter-spacing:2px}
-#v-app.feed-mode .feed-author [data-feed-menu] svg,#v-app.feed-mode .feed-author [data-feed-menu] img{display:none}
 #v-app.feed-mode .feed-caption{padding-top:10px;padding-bottom:2px}
-#v-app.feed-mode .feed-actions{padding-top:7px;padding-bottom:5px}
 #v-app.feed-mode .feed-view-comments{display:block;text-align:left;width:100%;padding:7px 14px 2px;color:var(--sub);font-size:13px;background:transparent;border:0}
 .feed-comments-mask{position:fixed;inset:0;z-index:10080;background:rgba(0,0,0,.48);display:flex;align-items:flex-end;justify-content:center}
 .feed-comments-sheet{width:100%;max-width:560px;height:min(78vh,760px);background:var(--bg);color:var(--ink);border-radius:25px 25px 0 0;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -8px 32px #0002}
