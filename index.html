@@ -6915,7 +6915,8 @@ const profileStickerInput=$('#profile-sticker-add input[data-sticker-file]');if(
 
 
 /* ===== 聊天页：消息收藏 ===== */
-const FV={ci:-1,pos:0};
+const FV={ci:-1,pos:0,tab:'moments'};
+const FV_TABS=[['moments','个人收藏'],['messages','信息收藏']];
 const fvCovers=()=>S.favCovers||(S.favCovers=[]);
 const fvMsgs=()=>S.msgFavs||(S.msgFavs=[]);
 const fvSlots=()=>Math.max(5,fvCovers().length);
@@ -6943,30 +6944,42 @@ function fvCompress(src,cb){const im=new Image();im.onload=()=>{const k=Math.min
 function fvDate(t){if(!t)return'';const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 function fvDay(t){const d=new Date(t),n=new Date(),df=Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);
   if(df===0)return'<b>今天</b>';if(df===1)return'<b>昨天</b>';return'<b>'+String(d.getDate()).padStart(2,'0')+'</b><small>'+(d.getMonth()+1)+'月</small>'}
+function fvTimeline(items,timeOf,render){
+  let prev='';
+  return items.map(item=>{
+    const time=timeOf(item),date=time?new Date(time):null;
+    const day=date?date.toDateString():'';
+    const first=date&&day!==prev;
+    prev=day;
+    return `<div class="fv-item${first?' first':''}"><div class="fv-d">${first?fvDay(time):''}</div>${render(item)}</div>`;
+  }).join('');
+}
+function fvListHTML(count,label,items,empty){
+  return `<section class="fv-collection" aria-label="${label}"><h3 class="fv-cap">已收藏 ${count} 条${label}</h3><div class="fv-list">${items||`<p class="fv-empty">${empty}</p>`}</div></section>`;
+}
 function fvMomentsHTML(){
   const posts=S.posts.filter(post=>post.saved&&momentVisible(post))
     .sort((a,b)=>(b.savedAt||b.time||0)-(a.savedAt||a.time||0));
-  const items=posts.map(post=>{
+  const items=fvTimeline(posts,post=>post.savedAt||post.time,post=>{
     const author=who(post.pid), image=momentImage(post), translation=feedTrState(post);
     const body=translation.show?post.translation:post.text;
     const id=esc(post.id);
-    return `<div class="fv-moment">
+    return `<div class="fv-c fv-moment">
       <button type="button" class="fv-moment-open" data-fv-post-open="${id}">
-        ${image?`<img src="${esc(image)}" alt="" loading="lazy">`:''}
-        <span class="fv-moment-copy"><span class="fv-moment-by">${esc(author.name||'未命名')}${post.time?' · '+fvDate(post.time):''}</span><span class="fv-moment-text">${esc(body||(image?'图片帖子':'朋友圈帖子'))}</span></span>
+        ${image?`<img class="fv-th" src="${esc(image)}" alt="" loading="lazy">`:''}
+        <span class="fv-c"><span class="fv-tx fv-moment-text">${esc(body||(image?'图片帖子':'朋友圈帖子'))}</span><span class="fv-mt">${esc(author.name||'未命名')}${post.time?' · '+fvDate(post.time):''}</span></span>
       </button>
       <button type="button" class="fv-moment-remove" data-fv-post-remove="${id}" aria-label="取消收藏这条朋友圈" title="取消收藏">${feedIcon('bookmark')}</button>
     </div>`;
-  }).join('');
-  return `<section class="fv-moments" aria-label="收藏的朋友圈"><h3>已收藏 ${posts.length} 条朋友圈</h3>${items||'<p>点朋友圈帖子下方的书签即可收藏</p>'}</section>`;
+  });
+  return fvListHTML(posts.length,'朋友圈',items,'点朋友圈帖子下方的书签即可收藏');
 }
-function fvHTML(){
+function fvMessagesHTML(){
   const n=fvSlots(),cv=fvCovers(),list=fvMsgs().slice().sort((a,b)=>((a.t||a.favAt||0)-(b.t||b.favAt||0))||((a.favAt||0)-(b.favAt||0)));
   const cards=Array.from({length:n},(_,i)=>`<div class="fv-card${cv[i]?' has':''}" data-fv-i="${i}">${cv[i]?`<img src="${esc(cv[i])}" alt="" draggable="false">`:''}</div>`).join('');
-  let prev='';
   const sourceMessages=new Map();
-  const items=list.map(f=>{
-    const u=who(f.role==='user'?'me':f.pid),d=new Date(f.t||f.favAt||Date.now()),dk=d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate(),first=dk!==prev;prev=dk;
+  const items=fvTimeline(list,f=>f.t||f.favAt,f=>{
+    const u=who(f.role==='user'?'me':f.pid);
     const ty=f.type||'text',nm=esc(u.name||'');let body;
     if(ty==='voice')body=`<div class="fv-blk"><i class="fv-pl"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></i><div><b>${nm}的语音</b><span>${esc(f.text||'语音消息')}</span></div></div>`;
     else if(f.img)body=`<div class="fv-row"><img class="fv-th${ty==='stk'?' stk':''}" src="${esc(f.img)}" alt="">${f.text?`<div class="fv-tx">${esc(f.text)}</div>`:''}</div>`;
@@ -6977,8 +6990,13 @@ function fvHTML(){
     }
     const source=sourceMessages.get(f.pid)?.get(f.k),translation=source?.tr?source:f;
     const canTranslate=isDialogue&&!source?.narr;
-    return`<div class="fv-item${first?' first':''}" data-fv-m="${esc(f.id)}"><div class="fv-d">${first?fvDay(f.t||f.favAt||Date.now()):''}</div><div class="fv-c">${body}${canTranslate?generatedTranslationButton(f.text,f.pid,translation.tr,translation.trLang):''}<div class="fv-mt">${nm}${f.t?' · '+fvDate(f.t):''}</div></div></div>`}).join('');
-  return`<div class="fv"><div class="fv-stage" id="fv-stage">${cards}</div>${fvMomentsHTML()}<div class="fv-cap">已收藏 ${list.length} 条消息</div><div class="fv-list">${items||'<div class="empty">还没有收藏的消息<br>长按聊天里的消息，选择「收藏消息」</div>'}</div></div>`
+    return `<div class="fv-c fv-message" data-fv-m="${esc(f.id)}">${body}${canTranslate?generatedTranslationButton(f.text,f.pid,translation.tr,translation.trLang):''}<div class="fv-mt">${nm}${f.t?' · '+fvDate(f.t):''}</div></div>`;
+  });
+  return `<div class="fv-stage" id="fv-stage">${cards}</div>${fvListHTML(list.length,'消息',items,'长按聊天里的消息，选择「收藏消息」')}`;
+}
+function fvHTML(){
+  const tabs=FV_TABS.map(([id,label])=>`<button type="button" data-fv-tab="${id}" aria-pressed="${FV.tab===id}">${label}</button>`).join('');
+  return `<div class="fv"><div class="fv-tabs" role="group" aria-label="收藏分类">${tabs}</div>${FV.tab==='messages'?fvMessagesHTML():fvMomentsHTML()}</div>`;
 }
 function fvLayout(st){
   const cs=[...st.children];if(!cs.length)return;const cw=cs[0].offsetWidth;
@@ -6999,8 +7017,7 @@ function fvCardMenu(i){
     ...(fvSlots()>5?[{label:'删除这张卡面',run:()=>{pad();cv.splice(i,1);FV.ci=Math.max(0,Math.min(i,fvSlots()-1));save();rApp()}}]:[]),
     {label:'取消',run:()=>{}}])
 }
-function fvBind(root){
-  const st=root.querySelector('#fv-stage');if(!st)return;
+function fvBindCards(st){
   const n=st.children.length;if(FV.ci<0)FV.ci=Math.floor((n-1)/2);FV.ci=Math.max(0,Math.min(FV.ci,n-1));FV.pos=FV.ci;fvLayout(st);
   let sx=0,sp=0,down=0,moved=0,t0=0,pid=0;
   st.onpointerdown=e=>{down=1;moved=0;sx=e.clientX;sp=FV.pos;t0=Date.now();pid=e.pointerId};
@@ -7011,6 +7028,18 @@ function fvBind(root){
     const c=e.target.closest&&e.target.closest('.fv-card');if(!c)return;const i=+c.dataset.fvI;
     if(i!==FV.ci){FV.ci=i;FV.pos=i;fvLayout(st)}else fvCardMenu(i)};
   st.onpointerup=end;st.onpointercancel=e=>{down=0;st.classList.remove('drag');FV.ci=Math.round(FV.pos);FV.pos=FV.ci;fvLayout(st)};
+}
+function fvBind(root){
+  const stage=root.querySelector('#fv-stage');
+  if(stage)fvBindCards(stage);
+  root.querySelectorAll('[data-fv-tab]').forEach(button=>button.onclick=()=>{
+    const tab=button.dataset.fvTab;
+    if(tab===FV.tab)return;
+    FV.tab=tab;
+    rApp();
+    root.scrollTop=0;
+    root.querySelector('[data-fv-tab][aria-pressed="true"]')?.focus({preventScroll:true});
+  });
   root.querySelectorAll('[data-fv-post-open]').forEach(el=>el.onclick=()=>{
     const post=S.posts.find(x=>x.id===el.dataset.fvPostOpen);
     if(!post||!post.saved||!momentVisible(post))return;
@@ -16694,30 +16723,29 @@ box-shadow:inset 0 0 0 1px rgba(255,255,255,.65),inset 0 1px 0 rgba(255,255,255,
 [data-theme=dark] .fv-card{background:#2c2c2e}
 .fv-stage.drag .fv-card{transition:none}
 .fv-card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
-.fv-moments{margin:4px 18px 22px}
-.fv-moments h3{text-align:center;font-size:15px;font-weight:600;margin:0 0 12px}
-.fv-moments p{text-align:center;color:var(--sub);font-size:13px;margin:0}
-.fv-moment{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
-.fv-moment-open{display:flex;flex:1;align-items:center;gap:10px;min-width:0;min-height:52px;padding:6px 4px;text-align:left}
-.fv-moment-open img{width:44px;height:44px;object-fit:cover;border-radius:6px;flex:none}
-.fv-moment-copy{display:block;min-width:0}
-.fv-moment-by{display:block;color:var(--sub);font-size:12px}
-.fv-moment-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.fv-moment-remove{display:grid;place-items:center;width:44px;height:44px;flex:none}
-.fv-moment-remove svg{display:block;width:20px;height:20px;fill:currentColor}
-.fv-cap{text-align:center;font-size:15px;font-weight:600;margin:2px 0 14px}
-.fv-list{padding:6px 0 0}
-.fv-item{display:flex;padding:0 18px 12px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.fv-item.first{padding-top:18px}
-.fv-d{width:70px;flex:none;display:flex;align-items:baseline;gap:2px;font-weight:800;line-height:1.1}
-.fv-d b{font-size:26px;letter-spacing:-.5px}.fv-d small{font-size:12px;font-weight:800}
+.fv-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:10px 18px 16px;padding:4px;border-radius:14px;background:var(--p)}
+.fv-tabs button{min-height:40px;padding:7px 12px;border-radius:10px;color:var(--sub);font-size:14px;font-weight:600}
+.fv-tabs button[aria-pressed="true"]{background:var(--bg);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.10)}
+.fv-tabs button:focus-visible{outline:2px solid var(--sub);outline-offset:-2px}
+.fv-collection{padding:0 18px 16px}
+.fv-cap{text-align:center;font-size:14px;font-weight:600;margin:2px 0 16px}
+.fv-empty{text-align:center;color:var(--sub);font-size:13px;padding:22px 0 28px}
+.fv-item{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.fv-item.first:not(:first-child){margin-top:8px}
+.fv-d{width:56px;flex:none;display:flex;align-items:baseline;gap:2px;padding-top:3px;color:var(--sub);white-space:nowrap;line-height:1.2}
+.fv-d b{font-size:16px;font-weight:700}.fv-d small{font-size:11px;font-weight:600}
 .fv-c{flex:1;min-width:0}
-.fv-row{display:flex;gap:10px;align-items:flex-start}
-.fv-th{width:96px;height:96px;object-fit:cover;background:#f3f3f3;flex:none;display:block}
-[data-theme=dark] .fv-th{background:#1c1c1e}
+.fv-message{display:block;padding:4px 0;cursor:pointer}
+.fv-row,.fv-moment-open{display:flex;gap:10px;align-items:flex-start}
+.fv-th{width:64px;height:64px;object-fit:cover;background:var(--p);flex:none;display:block;border-radius:8px}
 .fv-th.stk{object-fit:contain;padding:6px;box-sizing:border-box}
-.fv-tx{font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
-.fv-mt{font-size:11px;color:#8e8e93;margin-top:6px}
+.fv-tx{display:block;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.fv-mt{display:block;font-size:12px;color:var(--sub);margin-top:4px}
+.fv-moment{display:flex;align-items:center;gap:4px}
+.fv-moment-open{flex:1;min-width:0;min-height:44px;padding:4px 0;text-align:left}
+.fv-moment-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fv-moment-remove{display:grid;place-items:center;width:44px;height:44px;flex:none;color:var(--sub)}
+.fv-moment-remove svg{display:block;width:20px;height:20px;fill:currentColor}
 .fv-blk{display:flex;gap:10px;align-items:center;background:#f3f3f3;padding:10px 12px}
 [data-theme=dark] .fv-blk{background:#1c1c1e}
 .fv-pl{width:42px;height:42px;border-radius:50%;background:rgba(128,128,128,.28);display:grid;place-items:center;flex:none}
