@@ -1467,6 +1467,50 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-settings.detail,#v-settings.detail .bar{background:#fff}
 #v-settings.detail .body input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),#v-settings.detail .body select,#v-settings.detail .body textarea{background:#fff;border:1px solid #dcdce0;border-radius:12px;padding:12px 14px}
 #v-settings.detail .body .btn:not(.fill){background:#fff;border:1px solid #dcdce0}
+/* Storage overview and media management */
+#v-settings.storage-mode{--storage-bg:#f2f2f7;--storage-card:#fff;--storage-ink:#15151b;--storage-sub:#656775;--storage-line:#e7e7ee;--storage-tint:#2466ce;--storage-danger:#c32736;background:var(--storage-bg);color:var(--storage-ink)}
+[data-theme=dark] #v-settings.storage-mode{--storage-bg:#101014;--storage-card:#202026;--storage-ink:#f4f4f8;--storage-sub:#a6a7b3;--storage-line:#35353e;--storage-tint:#89b6ff;--storage-danger:#ff858d}
+#v-settings.storage-mode > .bar{background:var(--storage-bg)}
+#v-settings .storage-page{padding:12px 18px max(28px,env(safe-area-inset-bottom,0px))}
+#v-settings .storage-page [hidden]{display:none}
+.storage-card{background:var(--storage-card);border-radius:20px;overflow:hidden;margin-bottom:18px}
+.storage-summary{display:grid;grid-template-columns:1fr;justify-items:center;gap:18px;padding:24px 18px 8px}
+.storage-ring{width:min(176px,52vw);aspect-ratio:1;padding:14px;border-radius:50%;display:grid;place-items:stretch;background:var(--segments)}
+.storage-ring > div{display:grid;align-content:center;justify-items:center;gap:2px;border-radius:50%;background:var(--storage-card);text-align:center}
+.storage-ring b{font-size:25px;font-weight:720;line-height:1.2;font-variant-numeric:tabular-nums}
+.storage-ring span,.storage-note,.storage-empty{color:var(--storage-sub);font-size:13px}
+.storage-legend{width:100%;padding:0;list-style:none}
+.storage-legend li,.storage-line{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 14px;font-size:14px}
+.storage-legend li+li,.storage-line+.storage-line,.storage-media-row+.storage-media-row{border-top:1px solid var(--storage-line)}
+.storage-legend li{padding-inline:0}
+.storage-legend strong,.storage-line [data-storage-value]{margin-left:auto;color:var(--storage-sub);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+.storage-dot{width:9px;height:9px;flex:none;border-radius:50%;background:var(--dot)}
+.storage-section-title{color:var(--storage-sub);font-size:13px;font-weight:600;margin:0 0 7px 5px}
+.storage-note{margin:-8px 5px 18px;line-height:1.5}
+button.storage-line{width:100%;text-align:left;background:none;color:inherit}
+.storage-line > .chev{margin-left:0}
+#storage-persist{width:100%;min-height:44px;padding:8px 14px;border-top:1px solid var(--storage-line);color:var(--storage-tint);text-align:left;font-weight:600}
+#storage-persist:disabled{opacity:.55;cursor:default}
+.storage-media-controls{position:sticky;top:-12px;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;background:var(--storage-bg);color:var(--storage-sub);font-size:13px}
+.storage-media-controls button{padding:7px 12px;min-height:40px;color:var(--storage-danger);background:var(--storage-card);border-radius:12px;font-weight:600}
+.storage-media-controls button:disabled{color:var(--storage-sub);opacity:.62;cursor:default}
+.storage-media-row{display:flex;align-items:center;gap:11px;padding:8px 14px;min-height:68px}
+.storage-media-preview{width:46px;height:46px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:9px;background:var(--storage-bg);color:var(--storage-tint)}
+.storage-media-preview img{width:100%;height:100%;object-fit:cover}
+.storage-media-label{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1;min-width:0;cursor:pointer}
+.storage-media-label span{min-width:0}
+.storage-media-label b,.storage-media-label small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.storage-media-label b{font-size:14px;font-weight:600}
+.storage-media-label small{color:var(--storage-sub);font-size:12px}
+.storage-media-label input{flex:none;width:19px;height:19px;accent-color:var(--storage-tint)}
+.storage-empty{text-align:center;padding:32px 14px}
+.storage-more{display:block;margin:0 auto;color:var(--storage-tint);padding:8px 14px;min-height:44px}
+.storage-preview-mask{position:fixed;inset:0;z-index:10080;background:rgba(0,0,0,.90);display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;gap:12px;padding:calc(12px + var(--sat,env(safe-area-inset-top,0px))) 16px max(20px,env(safe-area-inset-bottom,0px))}
+.storage-preview-mask img{max-width:100%;max-height:76dvh;object-fit:contain;min-height:0}
+.storage-preview-mask audio{width:min(100%,360px)}
+.storage-preview-mask button{color:#fff;background:#25252b;min-height:44px;padding:8px 20px;border-radius:13px}
+@media(min-width:520px){.storage-summary{grid-template-columns:176px 1fr;padding:22px;gap:24px}.storage-ring{width:176px}}
+
 [data-theme=dark] #v-settings.detail,[data-theme=dark] #v-settings.detail .bar{background:#000}
 [data-theme=dark] #v-settings.detail .body input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),[data-theme=dark] #v-settings.detail .body select,[data-theme=dark] #v-settings.detail .body textarea{background:#1c1c1e;border-color:#3a3a3c}
 [data-theme=dark] #v-settings.detail .body .btn:not(.fill){background:#1c1c1e;border-color:#3a3a3c}
@@ -3385,11 +3429,30 @@ setTimeout(function(){finish(false)},7600);
     </div>
   </div>
   <div class="body settings-sub" id="settings-data" style="display:none">
+    <div class="ios-group"><button type="button" class="ios-row" data-setting-section="storage"><span>存储空间</span><span class="ios-value">查看占用与管理媒体</span><span class="chev">›</span></button></div>
     <div class="cap">数据与备份</div><div class="card">
       <button class="btn" id="exp" style="margin-top:0">导出 JSON 备份</button><button class="btn" id="expzip">导出 ZIP 备份</button><button class="btn" id="imp">导入 JSON / ZIP 备份</button>
       <p class="note">备份文件包含 API 密钥，请妥善保管。</p>
     </div>
   </div>
+  <div class="body settings-sub storage-page" id="settings-storage" style="display:none">
+    <section class="storage-card storage-summary" id="storage-overview" aria-label="存储空间概览"></section>
+    <h3 class="storage-section-title">浏览器存储</h3>
+    <section class="storage-card">
+      <div class="storage-line"><span>站点用量 / 配额</span><span id="storage-origin-usage" data-storage-value>正在读取…</span></div>
+      <div class="storage-line"><span>持久化存储</span><span id="storage-persist-status" data-storage-value aria-live="polite">正在读取…</span></div>
+      <button id="storage-persist" type="button" disabled>申请持久化存储</button>
+    </section>
+    <p class="storage-note">浏览器用量可能包含其他本地数据库和缓存。持久化存储可降低自动清理的风险，手动清除站点数据仍会删除本地记录。</p>
+    <h3 class="storage-section-title">管理本地媒体</h3>
+    <section class="storage-card">
+      <button type="button" class="storage-line" data-setting-section="storage-images"><span class="storage-dot" style="--dot:#387be8"></span><span>图片</span><span id="storage-images-summary" data-storage-value></span><span class="chev">›</span></button>
+      <button type="button" class="storage-line" data-setting-section="storage-voice"><span class="storage-dot" style="--dot:#a05bd4"></span><span>语音</span><span id="storage-voice-summary" data-storage-value></span><span class="chev">›</span></button>
+    </section>
+    <p class="storage-note">可管理聊天、朋友圈和收藏里的本地图片，以及聊天里已保存的语音。</p>
+  </div>
+  <div class="body settings-sub storage-page" id="settings-storage-images" style="display:none"></div>
+  <div class="body settings-sub storage-page" id="settings-storage-voice" style="display:none"></div>
 </section>
 
 
@@ -6534,7 +6597,7 @@ function go(v,push=true){if(v==='chat'&&!P(cur))return;if(v==='app'&&push&&stack
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));if(push&&v==='chat'&&stack.at(-1)==='home'){T=MESSAGES_TAB;stack.push('app')}if(push)stack.push(v);if(stack.length>1)armPwaBack();R[v]()}
 const IN_APP_LAYERS=[
  ['#modal.on','.no'],
- ['.ios-mask','[data-c]'],['.feed-sheet-mask',null],['.feed-compose-mask',null],
+ ['.ios-mask','[data-c]'],['.storage-preview-mask','[data-storage-preview-close]'],['.feed-sheet-mask',null],['.feed-compose-mask',null],
  ['#shot-ov','[data-k="x"]'],['.fcx-mask','[data-fx="close"]'],['#last-prompt','#lp-x'],
  ['#dy-read:not(.dy-out)','[data-cancel], [data-x]'],['#dy-set','[data-done]'],
  ['#pp-print:not(.dy-out),#pp-view:not(.dy-out)','[data-x]'],
@@ -6584,7 +6647,10 @@ function backWithinApp(){
    if(csetPage!=='main'){csetPage='main';rCset();return true}
    break;
   case 'settings':
-   if(settingsPage!=='main'){settingsPage='main';rSettings();return true}
+   if(settingsPage!=='main'){
+    settingsPage=settingsPage==='storage'?'data':settingsPage.startsWith('storage-')?'storage':'main';
+    rSettings();return true;
+   }
    break;
   case 'app':
    if(T===2)return click('[data-feed-back]');
@@ -9566,10 +9632,225 @@ $('#wb-export').onclick=()=>{$('#wb-action-menu')?.classList.remove('on');xrExpo
 /* settings */
 const FS=[['#c-base','cfg','base'],['#c-key','cfg','key'],['#c-model','cfg','model'],['#c-temp','cfg','temp'],['#c-hist','cfg','hist'],['#m-name','me','name'],['#m-handle','me','handle'],['#m-bio','me','bio']];
 let settingsPage='main';
+const STORAGE_MEDIA={
+  image:{label:'图片',page:'storage-images',color:'#387be8'},
+  audio:{label:'语音',page:'storage-voice',color:'#a05bd4'},
+};
+const STORAGE_CATEGORIES=[
+  {key:'image',label:'图片',color:STORAGE_MEDIA.image.color},
+  {key:'audio',label:'语音',color:STORAGE_MEDIA.audio.color},
+  {key:'other',label:'其他数据',color:'#7e8da4'},
+];
+const STORAGE_PAGE_SIZE=16;
+const storageEncoder=new TextEncoder();
+const storageUI={items:[],selected:new Set(),shown:STORAGE_PAGE_SIZE,deleting:false,persisting:false,refreshId:0,result:''};
+
+function storageBytes(size){
+  if(!Number.isFinite(size))return '—';
+  if(size<1024)return size.toLocaleString('zh-CN')+' B';
+  const exp=Math.min(Math.floor(Math.log(size)/Math.log(1024)),3);
+  return (size/1024**exp).toLocaleString('zh-CN',{maximumFractionDigits:1})+' '+['B','KB','MB','GB'][exp];
+}
+function storageMediaSource(path,type,profiles,characters,posts){
+  const [area,first,second,,key]=path,field=path.at(-1);
+  if(area==='chatsByUser'&&path.length===5&&key===(type==='image'?'image':'audio')){
+    return {source:[profiles.get(first),characters.get(second)||'聊天'].filter(Boolean).join(' · '),textKey:'content'};
+  }
+  if(type!=='image')return null;
+  if(area==='posts'&&path.length===3&&['image','photo','media'].includes(field)){
+    const post=posts[Number(first)];
+    return {source:'朋友圈 · '+(post?.pid==='me'?profiles.get(post.uid)||'我的帖子':characters.get(post?.pid)||'帖子'),textKey:'text'};
+  }
+  if(area==='postReplies'&&path.length===4&&field==='image')return {source:'朋友圈评论',textKey:'text'};
+  if(area==='msgFavs'&&path.length===3&&field==='img')return {source:'信息收藏',textKey:'text'};
+  return null;
+}
+function storageInspect(state){
+  const totals={image:0,audio:0,other:0},items=[];
+  const profiles=new Map((state.userProfiles||[]).map(p=>[p.id,p.name]));
+  const characters=new Map([...(state.personas||[]),...(state.npcs||[])].map(p=>[p.id,p.name]));
+  const jsonBytes=value=>storageEncoder.encode(JSON.stringify(value)).length;
+  function walk(value,path,owner,key){
+    if(typeof value==='string'){
+      const match=/^data:(image|audio)\/[\w.+-]+(?:;[^,\r\n]*)?,/i.exec(value);
+      if(!match){totals.other+=jsonBytes(value);return}
+      const type=match[1].toLowerCase();
+      const bytes=/;base64,$/i.test(match[0])?value.length+2:jsonBytes(value);
+      totals[type]+=bytes;
+      const info=storageMediaSource(path,type,profiles,characters,state.posts||[]);
+      if(info)items.push({type,owner,key,value,bytes,area:path[0],...info});
+      return;
+    }
+    if(!value||typeof value!=='object'){
+      totals.other+=value===undefined?4:jsonBytes(value);return;
+    }
+    const array=Array.isArray(value);
+    const keys=Object.keys(value).filter(k=>!(path.length===0&&k==='chats')&&(array||value[k]!==undefined));
+    totals.other+=2+Math.max(0,keys.length-1);
+    for(const k of keys){
+      if(!array)totals.other+=jsonBytes(k)+1;
+      walk(value[k],[...path,k],value,k);
+    }
+  }
+  walk(state,[],null,'');
+  return {totals,items};
+}
+function storageDrawOverview(){
+  const {totals,items}=storageInspect(S),total=totals.image+totals.audio+totals.other;
+  let pos=0;
+  const stops=STORAGE_CATEGORIES.filter(c=>totals[c.key]).map(c=>{
+    const start=pos;pos+=totals[c.key]/total*360;
+    return c.color+' '+start+'deg '+pos+'deg';
+  });
+  const legend=STORAGE_CATEGORIES.map(c=>`<li><span class="storage-dot" style="--dot:${c.color}"></span><span>${c.label}</span><strong>${storageBytes(totals[c.key])}</strong></li>`).join('');
+  $('#storage-overview').innerHTML=`<div class="storage-ring" role="img" aria-label="应用数据估算 ${storageBytes(total)}" style="--segments:${stops.length?'conic-gradient('+stops.join(',')+')':'var(--line)'}"><div><b>${storageBytes(total)}</b><span>应用数据估算</span></div></div><ul class="storage-legend" aria-label="应用数据占用">${legend}</ul>`;
+  for(const [type,info] of Object.entries(STORAGE_MEDIA)){
+    const available=items.filter(item=>item.type===type);
+    $('#'+info.page+'-summary').textContent=available.length+' 项 · '+storageBytes(available.reduce((size,item)=>size+item.bytes,0));
+  }
+  storageRefreshBrowser();
+}
+async function storageRefreshBrowser(){
+  const id=++storageUI.refreshId,manager=navigator.storage;
+  const [estimate,persisted]=await Promise.allSettled([
+    manager?.estimate?.(),manager?.persisted?.()
+  ]);
+  if(id!==storageUI.refreshId)return;
+  const data=estimate.status==='fulfilled'?estimate.value:null;
+  const usage=data?.usage,quota=data?.quota;
+  $('#storage-origin-usage').textContent=Number.isFinite(usage)
+    ?storageBytes(usage)+(Number.isFinite(quota)?' / '+storageBytes(quota):'')
+    :'当前浏览器未提供用量估算';
+  const permission=persisted.status==='fulfilled'?persisted.value:undefined;
+  const enabled=permission===true||(permission===undefined&&storageUI.result==='已开启');
+  if(permission===false&&storageUI.result==='已开启')storageUI.result='';
+  const supported=typeof manager?.persist==='function';
+  $('#storage-persist-status').textContent=enabled?'已开启':(storageUI.result||(supported?'尚未开启':'当前浏览器不支持申请'));
+  const button=$('#storage-persist');
+  button.disabled=enabled||!supported||storageUI.persisting;
+  button.textContent=storageUI.persisting?'正在申请…':'申请持久化存储';
+}
+async function storageRequestPersistence(){
+  const manager=navigator.storage;
+  if(storageUI.persisting||typeof manager?.persist!=='function')return;
+  storageUI.persisting=true;
+  const button=$('#storage-persist');
+  button.disabled=true;button.textContent='正在申请…';
+  try{
+    const enabled=await manager.persist();
+    storageUI.result=enabled?'已开启':'浏览器未授予持久化权限';
+  }catch(_){storageUI.result='申请失败，可稍后重试'}
+  finally{storageUI.persisting=false;storageRefreshBrowser()}
+}
+function storageOpenMedia(type){
+  storageUI.items=storageInspect(S).items.filter(item=>item.type===type)
+    .sort((a,b)=>b.bytes-a.bytes);
+  storageUI.selected.clear();
+  storageUI.shown=STORAGE_PAGE_SIZE;
+  storageDrawMedia(type);
+}
+function storageMediaToolbar(root){
+  const selected=[...storageUI.selected],bytes=selected.reduce((size,i)=>size+(storageUI.items[i]?.bytes||0),0);
+  root.querySelector('[data-storage-selection]').textContent=selected.length
+    ?'已选 '+selected.length+' 项 · '+storageBytes(bytes):'选择要删除的媒体';
+  root.querySelector('[data-storage-delete]').disabled=storageUI.deleting||!selected.length;
+}
+function storageDrawMedia(type){
+  const info=STORAGE_MEDIA[type],root=$('#settings-'+info.page),items=storageUI.items;
+  const list=items.slice(0,storageUI.shown).map((item,i)=>{
+    const caption=String(item.owner[item.textKey]||'').trim().slice(0,90);
+    const date=item.owner.time||item.owner.t;
+    const context=[item.source,date?new Date(date).toLocaleDateString('zh-CN'):'',storageBytes(item.bytes)].filter(Boolean).join(' · ');
+    const title=caption||info.label+'附件';
+    return `<div class="storage-media-row"><button type="button" class="storage-media-preview" data-storage-preview="${i}" aria-label="${type==='audio'?'播放':'预览'}${info.label}"><span aria-hidden="true">${type==='audio'?'▶':'▧'}</span></button><label class="storage-media-label"><span><b>${esc(title)}</b><small>${esc(context)}</small></span><input type="checkbox" data-storage-pick="${i}" aria-label="选择${info.label}，${esc(title)}" ${storageUI.selected.has(i)?'checked':''}></label></div>`;
+  }).join('');
+  root.innerHTML=`<div class="storage-media-controls"><span data-storage-selection aria-live="polite"></span><button type="button" data-storage-delete>删除所选</button></div><div class="storage-card">${list||`<p class="storage-empty">没有可以管理的本地${info.label}</p>`}</div>${items.length>storageUI.shown?'<button class="storage-more" type="button" data-storage-more>加载更多</button>':''}`;
+  storageMediaToolbar(root);
+  if(type==='image')root.querySelectorAll('[data-storage-preview]').forEach(button=>{
+    const img=document.createElement('img');
+    img.alt='';img.loading='lazy';img.decoding='async';
+    img.src=items[Number(button.dataset.storagePreview)].value;
+    button.replaceChildren(img);
+  });
+  root.onchange=event=>{
+    const input=event.target.closest('[data-storage-pick]');if(!input)return;
+    const i=Number(input.dataset.storagePick);
+    if(input.checked)storageUI.selected.add(i);else storageUI.selected.delete(i);
+    storageMediaToolbar(root);
+  };
+  root.onclick=event=>{
+    const preview=event.target.closest('[data-storage-preview]');
+    if(preview){storagePreview(items[Number(preview.dataset.storagePreview)]);return}
+    if(event.target.closest('[data-storage-more]')){const scroll=root.scrollTop;storageUI.shown+=STORAGE_PAGE_SIZE;storageDrawMedia(type);root.scrollTop=scroll;return}
+    if(event.target.closest('[data-storage-delete]'))storageConfirmDelete(type);
+  };
+}
+function storagePreview(item){
+  if(!item)return;
+  const audio=item.type==='audio';
+  const mask=document.createElement('div'),media=document.createElement(audio?'audio':'img'),close=document.createElement('button');
+  mask.className='storage-preview-mask';mask.setAttribute('role','dialog');
+  mask.setAttribute('aria-label',audio?'语音预览':'图片预览');mask.setAttribute('aria-modal','true');
+  media.src=item.value;
+  if(audio){media.controls=true;media.preload='metadata'}else media.alt='图片预览';
+  close.type='button';close.dataset.storagePreviewClose='';close.textContent='关闭';
+  const dismiss=()=>{if(audio)media.pause();mask.remove()};
+  close.onclick=dismiss;
+  mask.onclick=e=>{if(e.target===mask)dismiss()};
+  mask.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();dismiss()}};
+  mask.append(media,close);document.body.append(mask);close.focus();
+  if(audio)media.play().catch(()=>{});
+}
+function storageConfirmDelete(type){
+  const selected=[...storageUI.selected].map(i=>storageUI.items[i]).filter(item=>item?.type===type);
+  if(!selected.length||storageUI.deleting)return;
+  const label=STORAGE_MEDIA[type].label;
+  iosSheet({title:`删除 ${selected.length} 项本地${label}？聊天文字、转写和帖子会保留。删除后无法撤销。`,
+    items:[{label:'删除'+label,red:true,run:()=>storageDeleteMedia(type,selected)}]});
+}
+function storageRemoveValue(item,write){
+  const {owner,key,type,area,textKey}=item;
+  write(owner,key,'');
+  if(type==='audio'&&owner.voiceMessage)write(owner,'voiceMessage',false);
+  if(!String(owner[textKey]||'').trim()&&!(area==='posts'&&momentImage(owner))&&!(area==='postReplies'&&owner.sticker)){
+    write(owner,textKey,type==='image'?'[图片已删除]':'[语音已删除]');
+  }
+}
+async function storageDeleteMedia(type,selected){
+  if(storageUI.deleting)return;
+  const eligible=new Map();
+  for(const item of storageInspect(S).items){
+    let fields=eligible.get(item.owner);
+    if(!fields){fields=new Set();eligible.set(item.owner,fields)}
+    fields.add(item.key);
+  }
+  const items=selected.filter(item=>eligible.get(item.owner)?.has(item.key)&&item.owner[item.key]===item.value);
+  if(!items.length){toast('所选媒体已变更，请重新选择');storageOpenMedia(type);return}
+  storageUI.deleting=true;
+  storageMediaToolbar($('#settings-'+STORAGE_MEDIA[type].page));
+  const undo=[];
+  const write=(owner,key,value)=>{
+    undo.push({owner,key,value,old:owner[key],had:Object.hasOwn(owner,key)});
+    owner[key]=value;
+  };
+  try{
+    for(const item of items)storageRemoveValue(item,write);
+    if(await save())toast('已删除 '+items.length+' 项'+STORAGE_MEDIA[type].label);
+    else for(const edit of undo.reverse())if(edit.owner[edit.key]===edit.value){
+      if(edit.had)edit.owner[edit.key]=edit.old;else delete edit.owner[edit.key];
+    }
+  }finally{
+    storageUI.deleting=false;
+    if(settingsPage===STORAGE_MEDIA[type].page)storageOpenMedia(type);
+    if(settingsPage==='storage')storageDrawOverview();
+  }
+}
+
 function rSettings(){
-  const showSetting=k=>{settingsPage=k;$('#v-settings').classList.toggle('detail',k!=='main');$$('#v-settings .body').forEach(e=>e.style.display='none');const target=$('#settings-'+k);if(target)target.style.display='block';if(k==='prompt')rRolePrompt();if(k==='memory'){const mode=S.cfg.memoryMode||'traditional';$('#memory-mode-traditional').checked=mode==='traditional';$('#memory-mode-vector').checked=mode==='vector';$('#c-embedding-base').value=S.cfg.embeddingBase||'';$('#c-embedding-key').value=S.cfg.embeddingKey||'';$('#c-embedding-model').value=S.cfg.embeddingModel||'text-embedding-3-small';$('#ios-memory-mode').textContent=mode==='vector'?'向量记忆':'传统记忆';$('#vector-connection-card').style.display=mode==='vector'?'block':'none';$('#vector-retrieval-card').style.display=mode==='vector'?'block':'none';$('#c-memory-topk').value=S.cfg.memoryTopK||12;$('#c-memory-minscore').value=S.cfg.memoryMinScore||0.4}$('#v-settings .bar h2').textContent=k==='main'?'设置':({'profile':'我的资料','appearance':'外观','innervoice':'心声预设','api':'模型与 API','imageapi':'生图 API','data':'数据与备份','prompt':'AI 扮演提示词','memory':'记忆模式','voice':'语音接入（MiniMax）','system':'系统（保活与通知）'}[k]||'设置');if(k==='voice'){const en=$('#c-voice-enabled');if(en)en.checked=!!S.cfg.voiceEnabled;const v=[['c-voice-base','voiceBase','https://api.minimax.cn/v1'],['c-voice-key','voiceKey',''],['c-voice-group','voiceGroupId',''],['c-voice-model','voiceModel','speech-02-turbo'],['c-voice-id','voiceId','female-shaonv'],['c-voice-speed','voiceSpeed',1],['c-voice-vol','voiceVol',1],['c-voice-pitch','voicePitch',0]];v.forEach(([id,key,def])=>{const el=$('#'+id);if(el)el.value=S.cfg[key]??def})}};
+  const showSetting=k=>{settingsPage=k;$('#v-settings').classList.toggle('detail',k!=='main');$('#v-settings').classList.toggle('storage-mode',k==='storage'||k.startsWith('storage-'));$$('#v-settings .body').forEach(e=>e.style.display='none');const target=$('#settings-'+k);if(target)target.style.display='block';if(k==='storage')storageDrawOverview();if(k==='storage-images'||k==='storage-voice'){storageOpenMedia(k==='storage-images'?'image':'audio');target.scrollTop=0}if(k==='prompt')rRolePrompt();if(k==='memory'){const mode=S.cfg.memoryMode||'traditional';$('#memory-mode-traditional').checked=mode==='traditional';$('#memory-mode-vector').checked=mode==='vector';$('#c-embedding-base').value=S.cfg.embeddingBase||'';$('#c-embedding-key').value=S.cfg.embeddingKey||'';$('#c-embedding-model').value=S.cfg.embeddingModel||'text-embedding-3-small';$('#ios-memory-mode').textContent=mode==='vector'?'向量记忆':'传统记忆';$('#vector-connection-card').style.display=mode==='vector'?'block':'none';$('#vector-retrieval-card').style.display=mode==='vector'?'block':'none';$('#c-memory-topk').value=S.cfg.memoryTopK||12;$('#c-memory-minscore').value=S.cfg.memoryMinScore||0.4}$('#v-settings .bar h2').textContent=k==='main'?'设置':({'profile':'我的资料','appearance':'外观','innervoice':'心声预设','api':'模型与 API','imageapi':'生图 API','data':'数据与备份','storage':'存储空间','storage-images':'图片管理','storage-voice':'语音管理','prompt':'AI 扮演提示词','memory':'记忆模式','voice':'语音接入（MiniMax）','system':'系统（保活与通知）'}[k]||'设置');if(k==='voice'){const en=$('#c-voice-enabled');if(en)en.checked=!!S.cfg.voiceEnabled;const v=[['c-voice-base','voiceBase','https://api.minimax.cn/v1'],['c-voice-key','voiceKey',''],['c-voice-group','voiceGroupId',''],['c-voice-model','voiceModel','speech-02-turbo'],['c-voice-id','voiceId','female-shaonv'],['c-voice-speed','voiceSpeed',1],['c-voice-vol','voiceVol',1],['c-voice-pitch','voicePitch',0]];v.forEach(([id,key,def])=>{const el=$('#'+id);if(el)el.value=S.cfg[key]??def})}};
   $$('#v-settings [data-setting-section]').forEach(b=>b.onclick=()=>showSetting(b.dataset.settingSection));
   const openProfile=$('#open-settings-profile');if(openProfile)openProfile.onclick=()=>{showSetting('profile')};
+  $('#storage-persist').onclick=storageRequestPersistence;
   showSetting(settingsPage||'main');
   const readVoiceSettings=()=>({
     voiceEnabled:$('#c-voice-enabled').checked,
