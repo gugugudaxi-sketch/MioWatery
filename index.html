@@ -1423,6 +1423,15 @@ button.feed-follow-plus{padding:0;cursor:pointer}
 #v-app .chat-app-direct{flex:0 0 clamp(58px,18%,74px);box-sizing:border-box}
 #v-app .tabs button{justify-content:center;min-height:52px;box-sizing:border-box}
 #v-app .chat-app-dock svg{display:block;width:24px;height:24px;flex:none}
+#v-app.messages-mode #atitle{font-size:23px;line-height:1.25}
+#v-app.messages-mode .messages-all{text-align:right;padding-right:20px;font-size:15px;font-weight:650}
+#v-app.profile-cover-mode{padding-top:0}
+#v-app.profile-cover-mode > .bar{display:none}
+#v-app .app-profile-cover{position:relative}
+#v-app .app-profile-cover > .bn{height:calc(clamp(196px,52vw,266px) + var(--sat,env(safe-area-inset-top,0px)))}
+#v-app .app-profile-cover-nav{position:absolute;top:0;left:0;right:0;z-index:1;min-height:calc(52px + var(--sat,env(safe-area-inset-top,0px)));padding-top:calc(6px + var(--sat,env(safe-area-inset-top,0px)));pointer-events:none}
+#v-app .app-profile-cover-nav .bk{pointer-events:auto}
+#v-app .app-profile-cover.has-image .app-profile-cover-nav{color:#fff;background:linear-gradient(180deg,rgba(0,0,0,.65),rgba(0,0,0,.44) 65%,transparent)}
 #v-app .messages-profile{margin:10px 16px 8px;background:var(--bg)}
 #v-app .messages-cover{position:relative;display:block;width:100%;height:clamp(66px,19vw,88px);box-sizing:border-box;padding:0;border:0;border-radius:12px;overflow:hidden;background:var(--bg);cursor:pointer}
 #v-app .messages-cover:not(:has(img)){border:1px solid var(--line)}
@@ -4684,11 +4693,13 @@ function profileTabContent(id,ps){
   if(profileTab==='replies')return '<div class="empty">还没有回复</div>';
   return '<div class="empty">还没有转发</div>';
 }
-function profHTML(id){
+function profHTML(id,embedded=false){
   const u=who(id),ps=postsOf(id),isMe=id==='me',active=S.userProfiles.find(x=>x.id===S.activeUserProfile)||S.userProfiles[0],bt=isMe?((active&&active.sign)||''):(u.bio||'');
   const bgSrc=isMe?(active&&active.background):((P(id)||{}).background),bg=bgSrc?`style="background-image:url('${String(bgSrc).replace(/'/g,'%27')}')"`:'';
   const editor='';
-  return `<div class="bn" id="change-user-bg"${isMe?' data-me="1"':''} ${bg}></div><div class="pr"><div class="av big" id="change-user-avatar">${av(u)}</div></div>
+  const banner=`<div class="bn" id="change-user-bg"${isMe?' data-me="1"':''} ${bg}></div>`;
+  const cover=embedded?`<div class="app-profile-cover${bgSrc?' has-image':''}">${banner}<div class="bar app-profile-cover-nav"><button type="button" class="bk" data-back aria-label="返回">‹</button><h2>我的</h2></div></div>`:banner;
+  return `${cover}<div class="pr"><div class="av big" id="change-user-avatar">${av(u)}</div></div>
   <div class="pi"><div class="profile-name-row"><b class="profile-name">${esc(u.name)}${BADGE}</b>${isMe?'<button class="pill" id="switch-account" type="button">切换账号</button>':`<button class="pill" data-chat="${id}">发消息</button>`}</div><small>@${esc(u.handle)}</small>${(bt||isMe)?`<div class="up-bio-wrap"><div class="up-cap">简介</div><p class="up-bio" id="up-bio-view">${esc(bt||'还没写简介，请到联系人设定里填写')}</p><button class="up-more" type="button" data-bio-toggle>展开</button></div>`:''}<small>${ps.length} 帖子</small></div>
   ${editor}<div class="profile-tabs">${[['posts','串文'],['replies','回复'],['media',isMe?'头像库':'影音内容'],['retweets','转发'],['stickers','表情包']].map(([k,t])=>`<button type="button" data-profile-tab="${k}" class="${profileTab===k?'on':''}">${t}</button>`).join('')}</div><div id="profile-tab-content">${profileTabContent(id,ps)}</div>`;
 }
@@ -7080,7 +7091,12 @@ function messagesProfileHTML(user){
 }
 function rApp(){
   $$('#v-app .tabs [data-t]').forEach(b=>{const selected=Number(b.dataset.t)===T;b.classList.toggle('on',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-  $('#atitle').textContent=TT[T];{const _h=$('#atitle');$('#v-app').classList.toggle('ctc-nobk',(T<=1||T===MESSAGES_TAB));if((T<=1||T===MESSAGES_TAB))_h.setAttribute('data-back','');else _h.removeAttribute('data-back')}
+  const app=$('#v-app'),title=$('#atitle'),titleBack=T<=1||T===MESSAGES_TAB;
+  title.textContent=TT[T];
+  app.classList.toggle('ctc-nobk',titleBack);
+  app.classList.toggle('messages-mode',T===MESSAGES_TAB);
+  app.classList.toggle('profile-cover-mode',T===3);
+  if(titleBack)title.setAttribute('data-back','');else title.removeAttribute('data-back');
   $('#aact').innerHTML=['<button data-go="personas">管理</button>','','<button id="np">发帖</button><button id="rf">刷新</button>','',''][T];
   const b=$('#abody');
   const row=(p,attrs='')=>`<div class="row"${attrs}><div class="av">${av(p)}</div><div><p>${esc(p.name)}</p><small>${esc(p.bio||'')}</small></div></div>`;
@@ -7095,7 +7111,7 @@ function rApp(){
       return `<button type="button" class="row message-contact" data-chat="${esc(id)}"><span class="av">${av(o)}</span><span><b>${esc(name)}</b><small>${esc(preview||tag||o.bio||'开始聊天')}</small></span></button>`;
     }).join('');
     const user=ctcActive();
-    b.innerHTML=messagesProfileHTML(user)+(rows?'<div class="sec">联系人 '+contacts.length+'</div>'+rows:'<div class="empty">当前用户还没有可聊天的联系人</div>');
+    b.innerHTML=messagesProfileHTML(user)+(rows?'<h3 class="sec messages-all">ALL</h3>'+rows:'<div class="empty">当前用户还没有可聊天的联系人</div>');
     if(user){
       b.querySelector('[data-messages-user]').onclick=ctcPickUser;
       b.querySelectorAll('[data-messages-edit]').forEach(button=>button.onclick=()=>ctcEdit('u',user,false));
@@ -7110,7 +7126,7 @@ function rApp(){
   }else if(T===2){
     $('#v-app').classList.add('feed-mode');
     renderFeedHome(b);
-  }else {$('#v-app').classList.remove('feed-mode');b.innerHTML=profHTML('me');bindEmbeddedProfile()}
+  }else {$('#v-app').classList.remove('feed-mode');b.innerHTML=profHTML('me',true);bindEmbeddedProfile()}
   if(T!==2)$('#v-app').classList.remove('feed-mode');
 }
 const feedIconPaths={
