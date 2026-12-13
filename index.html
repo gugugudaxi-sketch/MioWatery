@@ -1514,7 +1514,6 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 .storage-media-label small{color:var(--storage-sub);font-size:12px}
 .storage-media-label input{flex:none;width:19px;height:19px;accent-color:var(--storage-tint)}
 .storage-empty{text-align:center;padding:32px 14px}
-.storage-voice-hint{padding:12px 14px;color:var(--storage-sub);font-size:13px;line-height:1.6}
 .storage-preview-mask{position:fixed;inset:0;z-index:10080;background:rgba(0,0,0,.90);display:grid;grid-template-rows:1fr auto;justify-items:center;align-items:center;gap:12px;padding:calc(12px + var(--sat,env(safe-area-inset-top,0px))) 16px max(20px,env(safe-area-inset-bottom,0px))}
 .storage-preview-mask img{max-width:100%;max-height:76dvh;object-fit:contain;min-height:0}
 .storage-preview-mask > button{color:#fff;background:#25252b;min-height:44px;padding:8px 20px;border-radius:13px}
@@ -3537,7 +3536,8 @@ S.chatsByUser=S.chatsByUser||{};S.memByUser=S.memByUser||{};S.cc=S.cc||{};
  (S.posts||[]).forEach(o=>{if(o.pid==='me'&&!o.uid)o.uid=first});
  S.chats=S.chatsByUser[S.activeUserProfile]||(S.chatsByUser[S.activeUserProfile]={})}S.cfg=Object.assign(DEF().cfg,S.cfg);S.me=Object.assign(DEF().me,S.me);S.deco=Object.assign(DEF().deco,S.deco);S.desktop=Object.assign({wallpaper:'',icons:{},widgets:[],order:{}},S.desktop||{});S.desktop.icons=S.desktop.icons||{};S.desktop.widgets=S.desktop.widgets||[];S.desktop.order=S.desktop.order||{};
 let __saveQueue=Promise.resolve();
-const save=()=>{let serialized;try{serialized=JSON.stringify(S,function(k,v){return k==='chats'&&this===S?undefined:v})}catch(e){console.error('序列化数据失败',e);toast('保存失败：数据无法序列化');return Promise.resolve(false)}
+const hasAccountChats=state=>Object.keys(state.chatsByUser||{}).length>0;
+const save=()=>{let serialized;try{const scoped=hasAccountChats(S);serialized=JSON.stringify(S,function(k,v){return scoped&&k==='chats'&&this===S?undefined:v})}catch(e){console.error('序列化数据失败',e);toast('保存失败：数据无法序列化');return Promise.resolve(false)}
  __saveQueue=__saveQueue.then(async()=>{await __writeStoredState(serialized); // Keep a small compatibility copy only when it fits safely.
   try{if(serialized.length<1800000)localStorage.setItem('xsj',serialized);else localStorage.removeItem('xsj')}catch(e){try{localStorage.removeItem('xsj')}catch(_){}}
   return true
@@ -7882,7 +7882,7 @@ async function playChatVoice(message,button){
  if(message.audio)return playVoice(message.audio,message.content);
  if(!message.voiceMessage||voiceMessagePending.has(message))return;
  const pid=cur,account=S.activeUserProfile,history=S.chats[pid],content=message.content;
- const valid=()=>S.activeUserProfile===account&&S.chats[pid]===history&&history?.includes(message)&&!message.recalled&&message.content===content;
+ const valid=()=>S.chatsByUser?.[account]?.[pid]===history&&history?.includes(message)&&!message.recalled&&message.content===content;
  if(!valid())return;
  if(!S.cfg.voiceEnabled||!S.cfg.voiceKey)return toast('请先在设置的「语音接入」开启真实语音并填写 API 密钥');
  voiceMessagePending.add(message);
@@ -7893,7 +7893,7 @@ async function playChatVoice(message,button){
   message.audio=audio;
   showVoiceDuration(message,button.closest('.voice-controls')?.querySelector('.voice-duration'));
   const saved=save();
-  if(cur===pid&&button.isConnected)playVoice(audio,content);
+  if(S.activeUserProfile===account&&cur===pid&&button.isConnected)playVoice(audio,content);
   if(!await saved&&cur===pid&&valid())toast('音频未能保存，本次打开期间仍可播放');
  }catch(e){if(cur===pid&&valid())toast('语音合成失败，点播放可重试：'+e.message)}
  finally{voiceMessagePending.delete(message);button.removeAttribute('aria-busy')}
@@ -9686,9 +9686,10 @@ function storageBytes(size){
   return (size/1024**exp).toLocaleString('zh-CN',{maximumFractionDigits:1})+' '+['B','KB','MB','GB'][exp];
 }
 function storageMediaSource(path,type,profiles,characters,state){
-  const [area,first,second,,key]=path,field=path.at(-1);
-  if(area==='chatsByUser'&&path.length===5&&key===(type==='image'?'image':'audio')){
-    return {source:[profiles.get(first),characters.get(second)||'聊天'].filter(Boolean).join(' · '),textKey:'content'};
+  const [area,first,second]=path,field=path.at(-1);
+  if(((area==='chatsByUser'&&path.length===5)||(area==='chats'&&path.length===4))&&field===(type==='image'?'image':'audio')){
+    const legacy=area==='chats';
+    return {source:[profiles.get(legacy?state.activeUserProfile:first),characters.get(legacy?first:second)||'聊天'].filter(Boolean).join(' · '),textKey:'content'};
   }
   if(area==='off'&&first==='by'&&type==='audio'&&field==='audio'&&path.at(-3)==='voiceClips'){
     const story=state.off?.by?.[second],inPast=path[3]==='scenes'&&path.length===10&&path[5]==='msgs';
@@ -9711,15 +9712,16 @@ function storageMediaSource(path,type,profiles,characters,state){
   return null;
 }
 function storageInspect(state){
-  const totals={image:0,audio:0,other:0},items=[],voiceStatus={pending:0,simulated:0};
+  const totals={image:0,audio:0,other:0},items=[],scoped=hasAccountChats(state);
   const profiles=new Map((state.userProfiles||[]).map(p=>[p.id,p.name]));
   const characters=new Map([...(state.personas||[]),...(state.npcs||[])].map(p=>[p.id,p.name]));
   const jsonBytes=value=>storageEncoder.encode(JSON.stringify(value)).length;
   function walk(value,path,owner,key){
     if(typeof value==='string'){
-      const match=/^data:(image|audio)\/[\w.+-]+(?:;[^,\r\n]*)?,/i.exec(value);
-      if(!match){totals.other+=jsonBytes(value);return}
-      const type=match[1].toLowerCase();
+      const match=/^data:([\w.+-]+\/[\w.+-]+)(?:;[^,\r\n]*)?,/i.exec(value);
+      const mime=match?.[1].toLowerCase()||'';
+      const type=mime.startsWith('image/')?'image':mime.startsWith('audio/')?'audio':key==='audio'&&['video/webm','video/mp4','application/octet-stream'].includes(mime)?'audio':'';
+      if(!type){totals.other+=jsonBytes(value);return}
       const bytes=/;base64,$/i.test(match[0])?value.length+2:jsonBytes(value);
       totals[type]+=bytes;
       const info=storageMediaSource(path,type,profiles,characters,state);
@@ -9729,12 +9731,8 @@ function storageInspect(state){
     if(!value||typeof value!=='object'){
       totals.other+=value===undefined?4:jsonBytes(value);return;
     }
-    if(path[0]==='chatsByUser'&&path.length===4&&!value.recalled){
-      if(value.audio==='simulated-voice')voiceStatus.simulated++;
-      else if(value.voiceMessage&&!value.audio&&String(value.content||'').trim())voiceStatus.pending++;
-    }
     const array=Array.isArray(value);
-    const keys=Object.keys(value).filter(k=>!(path.length===0&&k==='chats')&&(array||value[k]!==undefined));
+    const keys=Object.keys(value).filter(k=>!(scoped&&path.length===0&&k==='chats')&&(array||value[k]!==undefined));
     totals.other+=2+Math.max(0,keys.length-1);
     for(const k of keys){
       if(!array)totals.other+=jsonBytes(k)+1;
@@ -9742,10 +9740,9 @@ function storageInspect(state){
     }
   }
   walk(state,[],null,'');
-  return {totals,items,voiceStatus};
+  return {totals,items};
 }
-function storageDrawOverview({totals,items,voiceStatus}){
-  storageUI.voiceStatus=voiceStatus;
+function storageDrawOverview({totals,items}){
   const total=totals.image+totals.audio+totals.other;
   let pos=0;
   const stops=STORAGE_CATEGORIES.filter(c=>totals[c.key]).map(c=>{
@@ -9756,7 +9753,7 @@ function storageDrawOverview({totals,items,voiceStatus}){
   $('#storage-overview').innerHTML=`<div class="storage-ring" role="img" aria-label="应用数据估算 ${storageBytes(total)}" style="--segments:${stops.length?'conic-gradient('+stops.join(',')+')':'var(--line)'}"><div><b>${storageBytes(total)}</b><span>应用数据估算</span></div></div><ul class="storage-legend" aria-label="应用数据占用">${legend}</ul>`;
   for(const [type,info] of Object.entries(STORAGE_MEDIA)){
     const available=items.filter(item=>item.type===type);
-    $('#'+info.id+'-summary').textContent=available.length+' 项 · '+storageBytes(available.reduce((size,item)=>size+item.bytes,0))+(type==='audio'&&voiceStatus.pending?' · '+voiceStatus.pending+' 条待合成':'');
+    $('#'+info.id+'-summary').textContent=available.length+' 项 · '+storageBytes(available.reduce((size,item)=>size+item.bytes,0));
   }
   storageRefreshBrowser();
 }
@@ -9835,12 +9832,7 @@ function storageDrawMedia(type){
     const title=caption||info.label+'附件';
     return `<div class="storage-media-row"><button type="button" class="storage-media-preview" data-storage-preview="${i}" aria-label="${type==='audio'?'播放':'预览'}${info.label}"><span aria-hidden="true">${type==='audio'?'▶':'▧'}</span></button><label class="storage-media-label"><span><b>${esc(title)}</b><small>${esc(context)}</small></span><input type="checkbox" data-storage-pick="${i}" aria-label="选择${info.label}，${esc(title)}" ${selected.has(i)?'checked':''}></label></div>`;
   }).join('');
-  const stats=storageUI.voiceStatus;
-  const hint=type==='audio'&&stats?[
-    stats.pending?`有 ${stats.pending} 条语音待合成。回聊天首次点播放，音频保存后会出现在这里。`:'',
-    stats.simulated?`有 ${stats.simulated} 条模拟语音，由设备即时朗读，没有音频文件。`:'',
-  ].filter(Boolean).join(' '):'';
-  root.innerHTML=(hint?`<p class="storage-voice-hint">${esc(hint)}</p>`:'')+(list?`<div class="storage-media-controls"><span data-storage-selection aria-live="polite"></span><div class="storage-media-actions"><button type="button" data-storage-all aria-pressed="false">全选</button><button type="button" data-storage-delete>删除所选</button><button type="button" data-storage-export>导出所选</button></div></div>${list}`:`<p class="storage-empty">没有可以管理的本地${info.label}</p>`);
+  root.innerHTML=list?`<div class="storage-media-controls"><span data-storage-selection aria-live="polite"></span><div class="storage-media-actions"><button type="button" data-storage-all aria-pressed="false">全选</button><button type="button" data-storage-delete>删除所选</button><button type="button" data-storage-export>导出所选</button></div></div>${list}`:`<p class="storage-empty">没有可以管理的本地${info.label}</p>`;
   storageMediaToolbar(type);
   if(type==='image')root.querySelectorAll('[data-storage-preview]').forEach(button=>{
     const img=document.createElement('img');
