@@ -7881,6 +7881,7 @@ const voiceMessagePending=new WeakSet();
 async function playChatVoice(message,button){
  if(message.audio)return playVoice(message.audio,message.content);
  if(!message.voiceMessage||voiceMessagePending.has(message))return;
+ if(message.role==='user'&&!message.voiceSynthesized)return toast('原录音已删除，聊天文字仍然保留');
  const pid=cur,account=S.activeUserProfile,history=S.chats[pid],content=message.content;
  const valid=()=>S.chatsByUser?.[account]?.[pid]===history&&history?.includes(message)&&!message.recalled&&message.content===content;
  if(!valid())return;
@@ -7888,7 +7889,7 @@ async function playChatVoice(message,button){
  voiceMessagePending.add(message);
  button.setAttribute('aria-busy','true');
  try{
-  const audio=await makeVoice(content,pid);
+  const audio=await makeVoice(content,message.role==='user'?undefined:pid);
   if(!valid())return;
   message.audio=audio;
   showVoiceDuration(message,button.closest('.voice-controls')?.querySelector('.voice-duration'));
@@ -8040,7 +8041,7 @@ async function recVoice(){
   try{mr.start(1000);setTimeout(startSR,400)}catch(e){cancelled=true;fin();ended=true;toast('录音启动失败')}
 }
 $('#pm-voice').onclick=()=>{$('#pm').classList.remove('on');if(blkLocked(P(cur)))return blkDeny(P(cur));iosSheet({title:'发送语音',items:[{label:'录音（我自己说）',run:()=>recVoice()},{label:'输入文字，合成语音',run:()=>voiceByText()}]})};
-const voiceByText=async()=>{ $('#pm').classList.remove('on');const text=await askText('合成语音消息','输入你想说的话；会合成语音并作为语音消息发送');if(text===null||!text.trim())return;try{const audio=await makeVoice(text.trim());S.chats[cur].push({role:'user',content:text.trim(),audio,t:Date.now()});save();draw();toast('语音消息已发送')}catch(e){toast('语音生成失败：'+e.message)}};
+const voiceByText=async()=>{ $('#pm').classList.remove('on');const text=await askText('合成语音消息','输入你想说的话；会合成语音并作为语音消息发送');if(text===null||!text.trim())return;try{const audio=await makeVoice(text.trim());S.chats[cur].push({role:'user',content:text.trim(),audio,voiceSynthesized:true,t:Date.now()});save();draw();toast('语音消息已发送')}catch(e){toast('语音生成失败：'+e.message)}};
 
 $('#pm-narr').onclick=async()=>{$('#pm').classList.remove('on');if(blkLocked(P(cur)))return blkDeny(P(cur));const text=await askText('发送旁白','写下你的动作、神态、心理或环境，会以旁白形式显示在聊天里');if(text===null||!text.trim())return;S.chats[cur].push({role:'user',content:text.trim(),narr:1,t:Date.now()});save();draw()};
 $('#clear').onclick=()=>{if(confirm('清空这段对话？')){S.chats[cur]=[];save();draw()}};
@@ -9802,9 +9803,11 @@ function storageOpenData(){
     };
   }
 }
+const storageMediaTime=item=>Number(item.time||item.owner.time||item.owner.t)||0;
 function storageSetMedia(type,items){
   const media=storageUI.media[type];
-  media.items=items.filter(item=>item.type===type).sort((a,b)=>b.bytes-a.bytes);
+  media.items=items.filter(item=>item.type===type)
+    .sort(type==='audio'?(a,b)=>storageMediaTime(b)-storageMediaTime(a):(a,b)=>b.bytes-a.bytes);
   media.selected.clear();
 }
 function storageMediaToolbar(type){
@@ -9827,7 +9830,7 @@ function storageDrawMedia(type){
   const info=STORAGE_MEDIA[type],root=$('#'+info.id+'-list'),{items,selected}=storageUI.media[type];
   const list=items.map((item,i)=>{
     const caption=String(item.owner[item.textKey]||'').trim().slice(0,90);
-    const date=item.time||item.owner.time||item.owner.t;
+    const date=storageMediaTime(item);
     const context=[item.source,date?new Date(date).toLocaleDateString('zh-CN'):'',storageBytes(item.bytes)].filter(Boolean).join(' · ');
     const title=caption||info.label+'附件';
     return `<div class="storage-media-row"><button type="button" class="storage-media-preview" data-storage-preview="${i}" aria-label="${type==='audio'?'播放':'预览'}${info.label}"><span aria-hidden="true">${type==='audio'?'▶':'▧'}</span></button><label class="storage-media-label"><span><b>${esc(title)}</b><small>${esc(context)}</small></span><input type="checkbox" data-storage-pick="${i}" aria-label="选择${info.label}，${esc(title)}" ${selected.has(i)?'checked':''}></label></div>`;
@@ -9965,10 +9968,12 @@ function storageConfirmDelete(type){
 function storageRemoveValue(item,write){
   const {owner,key,type,area,textKey,offline}=item;
   write(owner,key,'');
-  if(offline)return;
-  if(type==='audio'&&owner.voiceMessage)write(owner,'voiceMessage',false);
+  if(type==='audio'){
+    if(!offline&&!owner.voiceMessage)write(owner,'voiceMessage',true);
+    return;
+  }
   if(!String(owner[textKey]||'').trim()&&!(area==='posts'&&momentImage(owner))&&!(area==='postReplies'&&owner.sticker)){
-    write(owner,textKey,type==='image'?'[图片已删除]':'[语音已删除]');
+    write(owner,textKey,'[图片已删除]');
   }
 }
 async function storageDeleteMedia(type,selected){
