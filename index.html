@@ -1536,6 +1536,13 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 .storage-player input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:var(--voice-accent)}
 .storage-player-times{display:flex;justify-content:space-between;color:var(--voice-sub);font-size:11px;font-variant-numeric:tabular-nums}
 .storage-player-status{margin-top:8px}
+.storage-voice-group h4{padding:8px 14px;margin:0;background:var(--storage-bg);color:var(--storage-ink);font-size:13px;font-weight:650}
+.storage-voice-mask ~ .ios-mask{z-index:10090}
+.storage-player-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--voice-track)}
+.storage-player-actions button{min-height:42px;padding:6px;border-radius:10px;background:var(--voice-pane);color:var(--voice-accent);font-size:14px;font-weight:600}
+.storage-player-actions [data-storage-player-delete]{color:#c32736}
+[data-theme=dark] .storage-player-actions [data-storage-player-delete]{color:#ff858d}
+.storage-player-actions button:disabled{opacity:.55}
 .storage-player audio{display:none}
 @media(min-width:520px){.storage-summary{grid-template-columns:176px 1fr;padding:22px;gap:24px}.storage-ring{width:176px}}
 
@@ -9690,7 +9697,8 @@ function storageMediaSource(path,type,profiles,characters,state){
   const [area,first,second]=path,field=path.at(-1);
   if(((area==='chatsByUser'&&path.length===5)||(area==='chats'&&path.length===4))&&field===(type==='image'?'image':'audio')){
     const legacy=area==='chats';
-    return {source:[profiles.get(legacy?state.activeUserProfile:first),characters.get(legacy?first:second)||'聊天'].filter(Boolean).join(' · '),textKey:'content'};
+    const character=legacy?first:second,name=characters.get(character)||'聊天';
+    return {source:[profiles.get(legacy?state.activeUserProfile:first),name].filter(Boolean).join(' · '),character,name,textKey:'content'};
   }
   if(area==='off'&&first==='by'&&type==='audio'&&field==='audio'&&path.at(-3)==='voiceClips'){
     const story=state.off?.by?.[second],inPast=path[3]==='scenes'&&path.length===10&&path[5]==='msgs';
@@ -9700,7 +9708,7 @@ function storageMediaSource(path,type,profiles,characters,state){
     if(message){
       const [account,character]=second.split('|');
       const source=['线下',profiles.get(account),characters.get(character),scene?'第 '+(scene.no??Number(path[4])+1)+' 幕':'当前幕'].filter(Boolean).join(' · ');
-      return {source,textKey:'line',time:message.t,offline:true};
+      return {source,character,name:characters.get(character)||'线下角色',textKey:'line',time:message.t,offline:true};
     }
   }
   if(type!=='image')return null;
@@ -9828,13 +9836,23 @@ function storageMediaToolbar(type){
 }
 function storageDrawMedia(type){
   const info=STORAGE_MEDIA[type],root=$('#'+info.id+'-list'),{items,selected}=storageUI.media[type];
-  const list=items.map((item,i)=>{
+  const rows=items.map((item,i)=>{
     const caption=String(item.owner[item.textKey]||'').trim().slice(0,90);
     const date=storageMediaTime(item);
     const context=[item.source,date?new Date(date).toLocaleDateString('zh-CN'):'',storageBytes(item.bytes)].filter(Boolean).join(' · ');
     const title=caption||info.label+'附件';
     return `<div class="storage-media-row"><button type="button" class="storage-media-preview" data-storage-preview="${i}" aria-label="${type==='audio'?'播放':'预览'}${info.label}"><span aria-hidden="true">${type==='audio'?'▶':'▧'}</span></button><label class="storage-media-label"><span><b>${esc(title)}</b><small>${esc(context)}</small></span><input type="checkbox" data-storage-pick="${i}" aria-label="选择${info.label}，${esc(title)}" ${selected.has(i)?'checked':''}></label></div>`;
-  }).join('');
+  });
+  let list=rows.join('');
+  if(type==='audio'){
+    const groups=new Map();
+    items.forEach((item,i)=>{
+      const id=item.character||'';
+      if(!groups.has(id))groups.set(id,{name:item.name||'其他角色',rows:[]});
+      groups.get(id).rows.push(rows[i]);
+    });
+    list=[...groups.values()].map(group=>`<section class="storage-voice-group"><h4>${esc(group.name)}</h4>${group.rows.join('')}</section>`).join('');
+  }
   root.innerHTML=list?`<div class="storage-media-controls"><span data-storage-selection aria-live="polite"></span><div class="storage-media-actions"><button type="button" data-storage-all aria-pressed="false">全选</button><button type="button" data-storage-delete>删除所选</button><button type="button" data-storage-export>导出所选</button></div></div>${list}`:`<p class="storage-empty">没有可以管理的本地${info.label}</p>`;
   storageMediaToolbar(type);
   if(type==='image')root.querySelectorAll('[data-storage-preview]').forEach(button=>{
@@ -9879,12 +9897,26 @@ function storagePreview(item,trigger){
   if(item.type==='audio'){
     mask.classList.add('storage-voice-mask');
     mask.setAttribute('aria-labelledby','storage-player-title');
-    mask.innerHTML=`<section class="storage-player"><header><div><h3 id="storage-player-title">语音预览</h3><p>${esc(item.source)}</p></div><button type="button" data-storage-preview-close aria-label="关闭">×</button></header><div class="storage-transcript" tabindex="0">${esc(String(item.owner[item.textKey]||'').trim()||'这条语音没有转写。')}</div><div class="storage-player-controls"><button type="button" data-storage-player-play aria-label="播放"></button><div class="storage-player-track"><input data-storage-player-seek type="range" min="0" max="0" value="0" step="0.1" aria-label="播放进度" disabled><div class="storage-player-times"><span data-storage-player-time>0:00</span><span data-storage-player-duration>—:—</span></div></div></div><p class="storage-player-status" role="status" hidden></p></section>`;
+    mask.innerHTML=`<section class="storage-player"><header><div><h3 id="storage-player-title">语音预览</h3><p>${esc(item.source)}</p></div><button type="button" data-storage-preview-close aria-label="关闭">×</button></header><div class="storage-transcript" tabindex="0">${esc(String(item.owner[item.textKey]||'').trim()||'这条语音没有转写。')}</div><div class="storage-player-controls"><button type="button" data-storage-player-play aria-label="播放"></button><div class="storage-player-track"><input data-storage-player-seek type="range" min="0" max="0" value="0" step="0.1" aria-label="播放进度" disabled><div class="storage-player-times"><span data-storage-player-time>0:00</span><span data-storage-player-duration>—:—</span></div></div></div><p class="storage-player-status" role="status" hidden></p><div class="storage-player-actions"><button type="button" data-storage-player-delete>删除此条</button><button type="button" data-storage-player-export>导出此条</button></div></section>`;
     const media=document.createElement('audio');media.preload='metadata';media.src=item.value;
     mask.firstElementChild.append(media);
     document.body.append(mask);
     mask.querySelector('[data-storage-preview-close]').focus();
     storageBindPlayer(mask,media);
+    const exportButton=mask.querySelector('[data-storage-player-export]');
+    exportButton.onclick=async()=>{
+      if(storageUI.exporting||storageUI.deleting)return;
+      exportButton.disabled=true;
+      try{await storageExportMedia('audio',item)}
+      finally{exportButton.disabled=false}
+    };
+    mask.querySelector('[data-storage-player-delete]').onclick=()=>{
+      if(storageUI.exporting||storageUI.deleting)return;
+      media.pause();
+      iosSheet({title:'删除这条保存的语音？原有文字和语音气泡会保留。',items:[{
+        label:'删除此条',red:true,run:()=>{dismiss();storageDeleteMedia('audio',[item])}
+      }]});
+    };
     return;
   }
   mask.setAttribute('aria-label','图片预览');
@@ -9934,9 +9966,9 @@ function storageMediaExtension(mime){
   const aliases={jpeg:'jpg','svg+xml':'svg',mpeg:'mp3',mp4:'m4a','x-m4a':'m4a','x-wav':'wav','x-png':'png','x-aac':'aac'};
   return aliases[sub]||sub.replace(/[^a-z0-9]/g,'').slice(0,12)||'bin';
 }
-async function storageExportMedia(type){
+async function storageExportMedia(type,singleItem){
   if(storageUI.deleting||storageUI.exporting)return;
-  const media=storageUI.media[type],items=[...media.selected].sort((a,b)=>a-b).map(i=>media.items[i]).filter(Boolean);
+  const media=storageUI.media[type],items=singleItem?[singleItem]:[...media.selected].sort((a,b)=>a-b).map(i=>media.items[i]).filter(Boolean);
   if(!items.length)return;
   storageUI.exporting=type;
   Object.keys(STORAGE_MEDIA).forEach(storageMediaToolbar);
