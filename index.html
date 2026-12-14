@@ -1901,6 +1901,20 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 #v-music .ms-chart-info small{font-size:12px;margin-top:2px;color:var(--sub)}
 #v-music .ms-chart-song>svg,#v-music .ms-chart-cover svg{width:15px;height:15px}
 #v-music .ms-chart-song:disabled{opacity:.55}
+
+.mio-chat-dialog{box-sizing:border-box;width:min(330px,calc(100% - 42px));max-height:calc(100% - 30px);overflow:auto;border:1px solid var(--line);border-radius:27px;padding:21px;background:var(--bg);color:var(--ink);box-shadow:0 16px 54px #0003}
+.mio-chat-dialog::backdrop{background:var(--shade)}
+.mio-chat-dialog h2{font-size:17px;margin:0 0 10px;line-height:1.35}
+.mio-chat-dialog-body p{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.mio-chat-dialog-body .mio-invite-place{margin-top:14px;padding:10px 12px;border-radius:13px;background:var(--p);color:var(--sub);font-size:13px}
+.mio-chat-dialog-body label{display:grid;gap:7px;font-size:13px;margin-top:14px}
+.mio-chat-dialog-body textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:56px;border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--p);color:var(--ink);font:inherit;font-size:16px}
+.mio-photo-preview{display:block;max-width:100%;max-height:min(30dvh,200px);margin:auto;object-fit:contain;border-radius:12px}
+.mio-chat-dialog-actions{display:flex;gap:9px;margin-top:17px}
+.mio-chat-dialog-actions button{flex:1;min-height:44px;border:0;border-radius:18px;background:var(--p);color:var(--ink);font:inherit;font-size:15px;font-weight:650}
+.mio-chat-dialog-actions button:last-child{background:var(--me);color:var(--me-ink)}
+.mio-invite-link{display:block;margin-top:8px;padding:0;border:0;background:transparent;color:inherit;text-decoration:underline;font:inherit;font-size:12px}
+.mio-invite-link:disabled{text-decoration:none;opacity:.65}
 </style>
 <style id="ucss"></style>
 
@@ -3535,7 +3549,49 @@ const DEF=()=>({cfg:{base:'https://api.openai.com/v1',key:'',model:'gpt-4o-mini'
 // IndexedDB-backed persistence: larger than localStorage and supports restoring large backups.
 const __STORE_DB='xiaoshouji-v62-store';
 function __openStoreDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(__STORE_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('state'))req.result.createObjectStore('state')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('无法打开本地数据库'))})}
-async function __readStoredState(){try{const db=await __openStoreDB();const val=await new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly');const req=tx.objectStore('state').get('xsj');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});db.close();if(val){try{return typeof val==='string'?JSON.parse(val):val}catch(e){console.warn('IndexedDB 中的状态无法解析',e)}}}catch(e){console.warn('读取 IndexedDB 失败，将尝试旧存储',e)}try{return JSON.parse(localStorage.getItem('xsj')||'null')}catch(e){return null}}
+// Pack identical chat images only in local persistence. Runtime messages and exports stay self-contained.
+function serializeLocalState(state){
+ const scoped=hasAccountChats(state),copies=new Map(),packed={},index=[];
+ for(const [account,chats] of Object.entries(scoped?state.chatsByUser:{'':state.chats})){
+  packed[account]=Object.fromEntries(Object.entries(chats||{}).map(([pid,history])=>[pid,
+   Array.isArray(history)?history.map((message,i)=>{
+    const image=message?.image;
+    if(typeof image!=='string'||!/^data:image\//i.test(image))return message;
+    const first=copies.get(image);
+    if(first){
+     if(first.id===undefined){first.id=index.length;index.push(first.path)}
+     return {...message,image:{localChatImage:first.id}};
+    }
+    copies.set(image,{path:[account,pid,i]});
+    return message;
+   }):history
+  ]));
+ }
+ const snapshot=scoped?{...state,chats:undefined,chatsByUser:packed}:{...state,chats:packed['']};
+ if(index.length)snapshot.localChatImageIndex=index;
+ return JSON.stringify(snapshot);
+}
+function hydrateLocalState(state){
+ if(!Array.isArray(state?.localChatImageIndex))return state;
+ const images=state.localChatImageIndex.map(entry=>{
+  if(!Array.isArray(entry))return '';
+  const [account,pid,index]=entry;
+  const image=(account?state.chatsByUser?.[account]:state.chats)?.[pid]?.[index]?.image;
+  return typeof image==='string'?image:'';
+ });
+ for(const chats of Object.keys(state.chatsByUser||{}).length?Object.values(state.chatsByUser):[state.chats]){
+  for(const history of Object.values(chats||{})){
+   if(!Array.isArray(history))continue;
+   for(const message of history){
+    const id=message?.image?.localChatImage;
+    if(Number.isInteger(id))message.image=images[id]||'';
+   }
+  }
+ }
+ delete state.localChatImageIndex;
+ return state;
+}
+async function __readStoredState(){try{const db=await __openStoreDB();const val=await new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly');const req=tx.objectStore('state').get('xsj');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});db.close();if(val){try{return hydrateLocalState(typeof val==='string'?JSON.parse(val):val)}catch(e){console.warn('IndexedDB 中的状态无法解析',e)}}}catch(e){console.warn('读取 IndexedDB 失败，将尝试旧存储',e)}try{return hydrateLocalState(JSON.parse(localStorage.getItem('xsj')||'null'))}catch(e){return null}}
 async function __writeStoredState(serialized){const db=await __openStoreDB();await new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite');tx.objectStore('state').put(serialized,'xsj');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||new Error('数据库写入失败'));tx.onabort=()=>reject(tx.error||new Error('数据库写入中断'))});db.close();}
 let S=await __readStoredState();
 S=Object.assign(DEF(),S||{});S.stickerGroups=S.stickerGroups||['默认'];S.stickers=(S.stickers||[]).map(x=>({...x,group:x.group||'默认'}));S.apiPresets=S.apiPresets||[];S.imagePresets=S.imagePresets||[];S.secondaryPresets=S.secondaryPresets||[];S.fonts=S.fonts||[];S.fontPresets=S.fontPresets||[];S.fontActive=S.fontActive||'sys';S.fontScale=S.fontScale||100;S.userProfiles=S.userProfiles||[];S.npcs=S.npcs||[];S.coread=Object.assign({books:[],goal:5,daily:{},char:'',notes:{},chats:{},cur:'',fs:18,view:'home'},S.coread||{});S.ctcGroups=S.ctcGroups||[];S.diaries=S.diaries||[];S.postDecorations=S.postDecorations||[];if(!S.userProfiles.length){S.userProfiles=[Object.assign({id:'u1'},S.me)];S.activeUserProfile='u1'};S.activeUserProfile=S.activeUserProfile||S.userProfiles[0].id;S.me=Object.assign({},S.userProfiles.find(x=>x.id===S.activeUserProfile)||S.me);
@@ -3548,7 +3604,7 @@ S.chatsByUser=S.chatsByUser||{};S.memByUser=S.memByUser||{};S.cc=S.cc||{};
  S.chats=S.chatsByUser[S.activeUserProfile]||(S.chatsByUser[S.activeUserProfile]={})}S.cfg=Object.assign(DEF().cfg,S.cfg);S.me=Object.assign(DEF().me,S.me);S.deco=Object.assign(DEF().deco,S.deco);S.desktop=Object.assign({wallpaper:'',icons:{},widgets:[],order:{}},S.desktop||{});S.desktop.icons=S.desktop.icons||{};S.desktop.widgets=S.desktop.widgets||[];S.desktop.order=S.desktop.order||{};
 let __saveQueue=Promise.resolve();
 const hasAccountChats=state=>Object.keys(state.chatsByUser||{}).length>0;
-const save=()=>{let serialized;try{const scoped=hasAccountChats(S);serialized=JSON.stringify(S,function(k,v){return scoped&&k==='chats'&&this===S?undefined:v})}catch(e){console.error('序列化数据失败',e);toast('保存失败：数据无法序列化');return Promise.resolve(false)}
+const save=()=>{let serialized;try{serialized=serializeLocalState(S)}catch(e){console.error('序列化数据失败',e);toast('保存失败：数据无法序列化');return Promise.resolve(false)}
  __saveQueue=__saveQueue.then(async()=>{await __writeStoredState(serialized); // Keep a small compatibility copy only when it fits safely.
   try{if(serialized.length<1800000)localStorage.setItem('xsj',serialized);else localStorage.removeItem('xsj')}catch(e){try{localStorage.removeItem('xsj')}catch(_){}}
   return true
@@ -4030,7 +4086,9 @@ async function ofGen(mode,note,idx){
   OF.draw=draw;OF.lt=base;OF.dch=p.id;draw(base);
   try{
     const hist=[];d.msgs.slice(-40).forEach(m=>{const l=hist[hist.length-1];const content=m.role==='assistant'?storyOriginal(m.content):m.content;if(l&&l.role===m.role)l.content+='\n'+content;else hist.push({role:m.role,content})});
-    if(!hist.length)hist.push({role:'user',content:'（线下场景开始，请你先开场。）'});
+    if(!hist.length)hist.push({role:'user',content:d.openingInvite
+     ?'（用户已接受你的线下邀约。请自然承接线上剧情，从下面的见面情境开始写第一幕。不要代替用户决定行动或台词。）\n'+d.openingInvite
+     :'（线下场景开始，请你先开场。）'});
     else if(hist[0].role==='assistant')hist.unshift({role:'user',content:'（线下场景开始）'});
     if(hist[hist.length-1].role==='assistant')hist.push({role:'user',content:mode==='cont'?'（请紧接上文继续往下写，不要重复已有内容，不要总结，不要重新开头。）':'（请继续推进这一幕。）'});
     if(note){const tip='（重回要求：上一版回复已丢弃，请重新写这一轮。上一版的问题与改进方向：'+note+'。请保持人设与剧情连贯，不要提及这条说明。）';hist[hist.length-1].content+='\n\n'+tip}
@@ -4221,7 +4279,7 @@ function ofSceneMenu(){const d=ofD();if(!d)return;if(OF.busy)return toast('正�
 async function ofEndScene(){const d=ofD(),p=P(ofS().char);if(!d||!p)return;if(OF.busy||OF.mem)return toast('正在处理中，请稍等');if(!d.msgs.length)return toast('这一幕还没有内容');if(!confirm('结束第'+(d.sceneNo+1)+'幕？这一幕会收进「之前的幕」，之后是全新的一幕。'))return;
  let ok=true;if(d.msgs.length-(d.lastSum||0)>=2||d.msgs.slice(d.lastSum||0).some(m=>m.npcActors?.length)){OF.mem=1;toast('正在整理这一幕的记忆…');try{await ofSummarize()}catch(e){ok=confirm('这一幕的记忆总结失败（'+e.message+'）。仍要结束吗？没总结的内容之后不会再进入线上记忆。')}finally{OF.mem=0}}
  if(!ok)return;
- d.scenes.push({id:uid(),no:d.sceneNo+1,msgs:d.msgs,startedAt:(d.msgs[0]&&d.msgs[0].t)||Date.now(),endedAt:Date.now()});d.sceneNo++;d.msgs=[];d.lastSum=0;save();ofRender();toast('已结束，新的一幕开始了')}
+ d.scenes.push({id:uid(),no:d.sceneNo+1,msgs:d.msgs,startedAt:(d.msgs[0]&&d.msgs[0].t)||Date.now(),endedAt:Date.now()});d.sceneNo++;d.msgs=[];d.lastSum=0;delete d.openingInvite;save();ofRender();toast('已结束，新的一幕开始了')}
 function ofScenesView(openId){const d=ofD(),w=$('#v-offline .of-wrap');if(!d||!w)return;const ov=document.createElement('div');ov.className='of-ov';const fd=t=>t?new Date(t).toLocaleDateString('zh-CN'):'日期未知';
  const list=()=>{ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">往幕</button></h1></div><div class="of-fan">${d.scenes.length?d.scenes.slice().reverse().map(s=>{const f=s.msgs.find(m=>m.role==='assistant')||s.msgs[0]||{};return `<div class="of-card" data-sc="${s.id}" style="cursor:pointer"><h3>第${s.no}幕</h3><small>${fd(s.startedAt)}${s.endedAt&&fd(s.endedAt)!==fd(s.startedAt)?' – '+fd(s.endedAt):''} · ${s.msgs.length} 条</small><div style="margin-top:8px;color:var(--sub);font-size:13px;line-height:1.6">${esc(ofZh(f.content||'').replace(/\s+/g,' ').slice(0,70))}</div></div>`}).join(''):'<p class="of-empty">还没有结束过的幕。<br>在「第N幕」里点「结束这一幕」，就会收进这里。</p>'}</div>`;
   ov.querySelector('#of-ovx').onclick=()=>{ov.remove();ofRender()};
@@ -4689,7 +4747,24 @@ function build(p,h,split,opt){
   if(opt?.moments){const momentMemory=chatMomentContext(p.id);if(momentMemory)tail+='\n\n'+momentMemory}
   if(h&&h.length)tail+='\n\n'+TIME_RULE(h);
   tail=tail.trim();
-  const o=[],hs=h.slice(-((+cc.ctxN)||(chatPre(p.id)&&+chatPre(p.id).hist)||+S.cfg.hist||30)).filter(m=>!banBad(m)&&!m.sysnote);hs.forEach((m,k)=>{const pm=hs[k-1],mk=!m.t?'':(!pm||!pm.t)?'['+tsAI(m.t)+']\n':(m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');const l=o[o.length-1];if(l&&l.role===m.role){const tx=mk+qc(m);if(!m.image&&!Array.isArray(l.content))l.content+='\n'+tx;else{const ps=Array.isArray(l.content)?l.content.slice():[{type:'text',text:String(l.content||'')}];if(m.image)ps.push({type:'text',text:'\n'+(tx||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}});else ps.push({type:'text',text:'\n'+tx});l.content=ps}}else o.push({role:m.role,content:m.image?[{type:'text',text:mk+(qc(m)||'用户发送了一张图片，请结合图片内容回复。')},{type:'image_url',image_url:{url:m.image}}]:qc(m)})});
+  const o=[],hs=h.slice(-((+cc.ctxN)||(chatPre(p.id)&&+chatPre(p.id).hist)||+S.cfg.hist||30))
+    .filter(m=>!banBad(m)&&!m.sysnote);
+  hs.forEach((m,k)=>{
+    const pm=hs[k-1],mark=!m.t?'':(!pm?.t?'['+tsAI(m.t)+']\n':m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');
+    const last=o.at(-1),text=qc(m);
+    const parts=m.image?[
+      {type:'text',text:[mark+text,chatImageContext(m)].filter(Boolean).join('\n')},
+      {type:'image_url',image_url:{url:m.image}}
+    ]:null;
+    if(last?.role!==m.role){
+      o.push({role:m.role,content:parts||text});
+    }else if(!parts&&!Array.isArray(last.content)){
+      last.content+='\n'+mark+text;
+    }else{
+      const previous=Array.isArray(last.content)?last.content:[{type:'text',text:last.content}];
+      last.content=[...previous,...(parts||[{type:'text',text:'\n'+mark+text}])];
+    }
+  });
   const out=[{role:'system',content:sys},...o];
   if(split){if(tail)out.push({role:'system',content:tail});return out}
   if(tail)out[0].content+='\n\n'+tail;return out;
@@ -7737,7 +7812,7 @@ function bub(m,i,first,last){
   r.innerHTML=`<div class="av" ${!me&&i>=0?'data-thought-i="'+i+'" title="查看角色内心想法"':''}>${av(u)}</div><div class="col">${first&&!me?`<div class="nm">${esc((CC(cur).roleNote||'').trim()||u.name)}</div>`:''}${quoteHTML(m,me)}<div class="bw"><div class="m"></div>${last&&m.t&&CC(cur).tsMode!=='wx'?`<span class="tm">${hm(m.t)}</span>`:''}</div></div>`;
   if(!me&&m.reasoning&&S.cfg.showRsn!==false){const w=document.createElement('div');w.className='rsn';w.innerHTML='<button type="button" class="rsn-h">思维链<i>›</i></button><div class="rsn-b">'+esc(m.reasoning)+'</div>';w.querySelector('.rsn-h').onclick=ev=>{ev.stopPropagation();w.classList.toggle('on')};const bw=r.querySelector('.bw');bw.parentNode.insertBefore(w,bw)}
   const el=r.querySelector('.m'),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);
-  if(m.clip){clipRender(el,m)}else if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.photoText){el.classList.add('photo-text-msg');el.innerHTML='<div class="pt-card">'+esc(m.photoText)+'</div>'}else if(m.image){el.classList.add('image-msg');el.innerHTML=`${m.content?`<div>${esc(m.content)}</div>`:''}<img src="${m.image}" alt="聊天图片" style="display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px;margin-top:${m.content?'6px':'0'}">`}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio||m.voiceMessage){el.classList.add('voice-msg');el.innerHTML=`<div class="voice-controls"><button type="button" class="voice-play" data-play-audio="${i}" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span></button><button type="button" class="voice-toggle" aria-label="展开或收起语音文字" aria-expanded="false"><span class="voice-wave" aria-hidden="true">${Array.from({length:48},(_,n)=>`<i${n>=9?' class="voice-wave-extra"':''} style="--wave-height:${[6,11,15,9,19,9,15,11,6,9,14,18,13,8,12,16][n%16]}px"></i>`).join('')}</span></button><span class="voice-duration"></span></div><span class="voice-transcript">${esc(m.content||'语音消息')}${CC(cur).trOn&&m.tr?'<span class="voice-translation">'+esc(m.tr)+'</span>':''}</span>`;showVoiceDuration(m,el.querySelector('.voice-duration'));el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();const button=ev.target.closest('.voice-play');if(button){playChatVoice(m,button);return}const toggle=ev.target.closest('.voice-toggle');if(toggle)toggle.setAttribute('aria-expanded',String(el.classList.toggle('show-text')))})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(CC(cur).trOn&&m.trOpen&&m.role==='assistant'&&!m.image&&!m.audio&&!m.voiceMessage&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
+  if(m.offlineInvite){renderOfflineInvite(el,m)}else if(m.clip){clipRender(el,m)}else if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.photoText){el.classList.add('photo-text-msg');el.innerHTML='<div class="pt-card">'+esc(m.photoText)+'</div>'}else if(m.image){el.classList.add('image-msg');el.innerHTML=`${m.content?`<div>${esc(m.content)}</div>`:''}<img src="${m.image}" alt="聊天图片" style="display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px;margin-top:${m.content?'6px':'0'}">`}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio||m.voiceMessage){el.classList.add('voice-msg');el.innerHTML=`<div class="voice-controls"><button type="button" class="voice-play" data-play-audio="${i}" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span></button><button type="button" class="voice-toggle" aria-label="展开或收起语音文字" aria-expanded="false"><span class="voice-wave" aria-hidden="true">${Array.from({length:48},(_,n)=>`<i${n>=9?' class="voice-wave-extra"':''} style="--wave-height:${[6,11,15,9,19,9,15,11,6,9,14,18,13,8,12,16][n%16]}px"></i>`).join('')}</span></button><span class="voice-duration"></span></div><span class="voice-transcript">${esc(m.content||'语音消息')}${CC(cur).trOn&&m.tr?'<span class="voice-translation">'+esc(m.tr)+'</span>':''}</span>`;showVoiceDuration(m,el.querySelector('.voice-duration'));el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();const button=ev.target.closest('.voice-play');if(button){playChatVoice(m,button);return}const toggle=ev.target.closest('.voice-toggle');if(toggle)toggle.setAttribute('aria-expanded',String(el.classList.toggle('show-text')))})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(CC(cur).trOn&&m.trOpen&&m.role==='assistant'&&!m.image&&!m.audio&&!m.voiceMessage&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
 }
 function applyChatWall(){const v=$('#v-chat');if(!v)return;const u=(CC(cur).wall||S.chatWall||'');v.style.backgroundImage=u?`url("${String(u).replace(/"/g,'%22')}")`:'';v.style.backgroundSize='cover';v.style.backgroundPosition='center';v.classList.toggle('has-wall',!!u)}
 function pickWall(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.82))};im.src=URL.createObjectURL(f)};i.click()}
@@ -7965,7 +8040,17 @@ function setQuote(m){pendingQuote={chat:cur,role:m.role,text:quoteText(m).replac
 function takeQuote(){const q=pendingQuote&&pendingQuote.chat===cur?{quote:{role:pendingQuote.role,text:pendingQuote.text,t:pendingQuote.t}}:{};pendingQuote=null;renderQBar();return q}
 function renderQBar(){const b=document.getElementById('qbar');if(!b)return;if(pendingQuote&&pendingQuote.chat!==cur)pendingQuote=null;if(!pendingQuote){b.classList.remove('on');b.innerHTML='';return}b.classList.add('on');b.innerHTML='<span class="qb-t">'+(pendingQuote.role==='user'?'引用我的消息：':'引用 '+esc((P(cur)||{}).name||'')+'：')+esc(pendingQuote.text)+'</span><button type="button" id="qb-x" aria-label="取消引用">×</button>';document.getElementById('qb-x').onclick=e=>{e.stopPropagation();pendingQuote=null;renderQBar()};const qbt=b.querySelector('.qb-t');if(qbt)qbt.onclick=()=>{if(pendingQuote)jumpToMsg(pendingQuote.t,pendingQuote.role,pendingQuote.text)}}
 function findQuote(h,sn){sn=String(sn||'').trim();if(sn.length<2)return{};for(let k=h.length-1;k>=0;k--){const x=h[k],c=(x.content||'').trim();if(x.recalled||!c)continue;if(c.includes(sn)||(c.length>=2&&sn.includes(c)))return{quote:{role:x.role,text:quoteText(x).replace(/\s+/g,' ').trim().slice(0,80),t:x.t||0}}}return{}}
-function qc(m){return (qc0(m)||'')+lkNote(m)}
+function qc(m){
+ const status=m.offlineInvite?.status;
+ const response=status==='declined'?'\n[用户已婉拒这次线下邀约，请继续线上聊天。]':
+  status==='accepted'?'\n[用户已接受这次线下邀约。]':'';
+ return (qc0(m)||'')+lkNote(m)+response;
+}
+function chatImageContext(m){
+ if(m.role!=='user')return '[你发送了一张图片]';
+ return '用户发送了一张图片，请结合实际画面回复。'+(m.imageHint?
+  '\n用户私下标注的图片关注点：'+m.imageHint+'\n自然回应这个细节，不要复述这条标注。':'');
+}
 function qc0(m){if(m.narr)return '[旁白] '+(m.content||'');if(m.photoText)return '[你发了一张照片，照片内容：'+m.photoText+']';const c0=(m.clip&&m.role==='user')?clipNote(m):(m.audio&&m.role==='user'&&m.content)?'[用户发来一条语音消息（你听到的是TA的声音，不是文字），语音里说的是：「'+m.content+'」]':m.content;if(m.quote&&m.quote.text&&m.role==='user')return '[用户引用了'+(m.quote.role==='user'?'用户自己':'你')+(m.quote.t?'在'+tsAI(m.quote.t):'')+'发的消息：「'+liveQuote(m.quote)+'」。被引用的是已经发出的旧消息，不是漏回；请针对TA现在说的内容回应，不要为回复时间道歉]\n'+(c0||'');return c0}
 function showRecalled(m){const me=m.role==='user',old=document.getElementById('rcv');if(old)old.remove();const sk=m.stk&&S.stickers.find(x=>x.id===m.stk);let body;if(sk)body='<img src="'+sk.src+'" alt="">';else if(m.image)body=(m.content?'<div class="rc-body">'+esc(m.content)+'</div>':'')+'<img src="'+m.image+'" alt="">';else body='<div class="rc-body">'+esc(m.content||'（空消息）')+'</div>';const d=document.createElement('div');d.id='rcv';d.innerHTML='<div><small>'+(me?'你':esc((P(cur)||{}).name||'对方'))+' 撤回的消息'+(m.t?' · '+hm(m.t):'')+'</small>'+body+'<button type="button">关闭</button></div>';d.onclick=e=>{if(e.target===d||e.target.tagName==='BUTTON')d.remove()};document.body.appendChild(d)}
 function recalledMenu(i){const h=S.chats[cur],m=h&&h[i];if(!m)return;showMsgMenu([[{label:'查看被撤回的内容',icon:'eye',run:()=>showRecalled(m)}],[{label:'删除这条撤回提示',icon:'trash',danger:1,run:()=>{h.splice(i,1);save();draw()}}]])}
@@ -8070,7 +8155,38 @@ $('#ta').addEventListener('input',e=>{e.target.style.height='auto';e.target.styl
 $('#ta').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
 $('#send').onclick=()=>$('#ta').value.trim()?send():reply();
 $('#pm-image').onclick=()=>{if(blkLocked(P(cur)))return blkDeny(P(cur));$('#chat-image-file').click()};
-$('#chat-image-file').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;if(!f.type.startsWith('image/'))return toast('请选择图片文件');try{const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)});S.chats[cur]=S.chats[cur]||[];S.chats[cur].push({role:'user',content:$('#ta').value.trim(),image:data,t:Date.now()});$('#ta').value='';save();draw();toast('图片已发送');}catch(err){toast('图片读取失败')}};
+$('#chat-image-file').onchange=async e=>{
+ const file=e.target.files?.[0],pid=cur,account=S.activeUserProfile,ta=$('#ta');
+ e.target.value='';
+ if(!file)return;
+ if(!file.type.startsWith('image/'))return toast('请选择图片文件');
+ const stillHere=()=>S.activeUserProfile===account&&cur===pid&&stack.at(-1)==='chat'&&P(pid)&&!blkLocked(P(pid));
+ try{
+  const image=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=reject;
+   reader.readAsDataURL(file);
+  });
+  if(!stillHere())return;
+  $('#pm').classList.remove('on');
+  const dialog=chatActionDialog('发送照片');
+  const body=dialog.querySelector('.mio-chat-dialog-body');
+  body.innerHTML='<img class="mio-photo-preview" alt="待发送的照片"><label>图片暗示（选填）<textarea rows="2" maxlength="300" placeholder="比如：注意我手上的戒指"></textarea></label>';
+  body.querySelector('img').src=image;
+  const hint=body.querySelector('textarea');
+  chatDialogButtons(dialog,'取消','发送',()=>{
+   if(!stillHere())return dialog.close();
+   const imageHint=hint.value.trim();
+   (S.chats[pid]||(S.chats[pid]=[])).push({
+    role:'user',content:ta.value.trim(),image,...(imageHint?{imageHint}:{}),t:Date.now(),...takeQuote()
+   });
+   ta.value='';ta.style.height='auto';S.last=pid;
+   dialog.close();save();draw();toast('图片已发送');
+  });
+  dialog.showModal();
+ }catch(err){toast('图片读取失败')}
+};
 function send(){
   const ta=$('#ta'),t=ta.value.trim();if(!t||busy)return;
   if(blkLocked(P(cur)))return blkDeny(P(cur));
@@ -8401,20 +8517,103 @@ async function chatWeatherPrompt(character,account,offline=false){
  return '\n\n【天气感知】以下是分别为角色和用户设定的现实地点及天气，用户地点不代表角色也在那里。只有对当前情境有用时才自然参考。天气未获取时不要猜测。'+
   (offline?'线下剧情已经设定的地点、时间和天气优先。':'')+'\n'+lines.join('\n');
 }
+function chatActionDialog(title){
+ const dialog=document.createElement('dialog');
+ dialog.className='mio-chat-dialog';
+ dialog.setAttribute('aria-label',title);
+ dialog.innerHTML='<h2></h2><div class="mio-chat-dialog-body"></div><div class="mio-chat-dialog-actions"></div>';
+ dialog.querySelector('h2').textContent=title;
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.appendChild(dialog);
+ return dialog;
+}
+function chatDialogButtons(dialog,secondary,primary,onPrimary,onSecondary=()=>dialog.close()){
+ const actions=dialog.querySelector('.mio-chat-dialog-actions');
+ for(const [label,handler] of [[secondary,onSecondary],[primary,onPrimary]]){
+  const button=document.createElement('button');
+  button.type='button';button.textContent=label;button.onclick=handler;
+  actions.appendChild(button);
+ }
+}
+function offlineInviteAvailable(pid,h){
+ const scene=S.off?.by?.[(S.activeUserProfile||'u')+'|'+pid];
+ return !npcOf(pid)&&!scene?.msgs?.length&&!scene?.openingInvite&&
+  !h.some(m=>!m.recalled&&m.offlineInvite?.pid===pid&&m.offlineInvite.status==='pending')&&
+  h.findLast(m=>!m.recalled&&(m.role==='user'||m.offlineInvite?.pid===pid))?.offlineInvite?.status!=='declined';
+}
+function parseOfflineInvite(value){
+ if(!value||typeof value.text!=='string')return null;
+ const text=value.text.trim().slice(0,180);
+ if(!text||banHit(text).length)return null;
+ const place=typeof value.place==='string'?value.place.trim().slice(0,60):'';
+ return {text,place,status:'pending'};
+}
+function renderOfflineInvite(el,message){
+ const invite=message.offlineInvite,button=document.createElement('button');
+ button.type='button';button.className='mio-invite-link';
+ button.textContent=({pending:'查看线下邀约',accepted:'已接受线下邀约',declined:'已婉拒线下邀约'})[invite.status]||'线下邀约';
+ button.disabled=invite.status!=='pending'||invite.pid!==cur;
+ button.onclick=event=>{
+  event.stopPropagation();
+  if(!multiSelectMode)showOfflineInvite(cur,S.activeUserProfile,message);
+ };
+ el.append(document.createTextNode(invite.text),button);
+}
+function showOfflineInvite(pid,account,message){
+ const invite=message.offlineInvite;
+ const current=()=>invite.pid===pid&&S.activeUserProfile===account&&cur===pid&&stack.at(-1)==='chat'&&
+  (S.chats[pid]||[]).includes(message)&&!message.recalled&&invite.status==='pending';
+ if(!current()||document.querySelector('.mio-chat-dialog[open]'))return;
+ const dialog=chatActionDialog((P(pid)?.name||'对方')+'发来线下邀约');
+ const body=dialog.querySelector('.mio-chat-dialog-body');
+ const text=document.createElement('p');
+ text.textContent=invite.text;body.appendChild(text);
+ if(invite.place){
+  const detail=document.createElement('p');
+  detail.className='mio-invite-place';detail.textContent='见面地点 · '+invite.place;body.appendChild(detail);
+ }
+ chatDialogButtons(dialog,'婉拒','接受',()=>{
+  if(!current())return dialog.close();
+  if(OF.busy||OF.mem)return toast('线下剧情正在处理中，请稍等');
+  if(!S.cfg.key)return toast('请先在设置里填写 API Key');
+  if(blkLocked(P(pid)))return blkDeny(P(pid));
+  const scene=S.off?.by?.[(account||'u')+'|'+pid];
+  if(scene?.msgs?.length||scene?.openingInvite)return toast('请先结束当前线下一幕');
+  const offline=ofS();
+  offline.char=pid;offline.tab='main';
+  ofD().openingInvite=invite.text+(invite.place?'\n见面地点：'+invite.place:'');
+  invite.status='accepted';
+  dialog.close();save();go('offline');ofGen('reply');
+ },()=>{
+  if(!current())return dialog.close();
+  invite.status='declined';
+  dialog.close();save();draw();
+ });
+ dialog.showModal();
+}
 async function gen(){
   const redoNote=window.__redoNote||'';window.__redoNote='';
-  const p=P(cur),h=S.chats[cur],gid=cur,account=S.activeUserProfile,npc=!!npcOf(gid);setBusy(1);const el=bub({role:'assistant',content:'···'},-1,1,0);THK={cid:gid,el};
+  const p=P(cur),h=S.chats[cur],gid=cur,account=S.activeUserProfile,npc=!!npcOf(gid);
+  const canInvite=offlineInviteAvailable(gid,h);let inviteMessage;
+  setBusy(1);const el=bub({role:'assistant',content:'···'},-1,1,0);THK={cid:gid,el};
   try{
     try{await linksPrefetch(h)}catch(_){}if(S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');const basePrompt=build(p,h,true,{pre:1,moments:true});if((S.cfg.memoryMode||'traditional')==='vector'){try{const vm=await vectorMemoryPrompt(p,h);if(vm)basePrompt.push({role:'system',content:vm})}catch(memErr){toast('向量记忆检索失败，本次继续普通聊天：'+memErr.message)}}if(npc&&S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');const prompt=basePrompt.concat([{role:'system',content:'在保持角色人设和自然对话的前提下，请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"thought":"角色此刻未说出口的内心想法（必填，不能为空）","messages":["第一条独立聊天消息","第二条独立聊天消息"],"reply":"兼容字段","image_prompt":""}。messages 是角色按真实聊天节奏连续发送的消息数组：结合语境，适合分开发的内容就拆成 2-5 条短消息，每条只放一个自然聊天气泡；不要把几句话用换行或一大段塞进同一个气泡。只有确实一句就能说清时才只输出一条。不要机械地每次都拆成多条。reply 可作为 messages 的兼容备用字段。thought 是必填字段：每一次回复都必须写，不能省略、不能留空，不要因为对话简短、气氛平淡或只回一两个字就跳过；写一两句简短的内心活动，要和这次的回复对得上。'+imgPromptRule(!npc)+'如果某条回复是针对对话里某一条具体消息的回应（用户说的或你自己之前说的都可以），可以偶尔（不要每条都用）把这一条写成对象 {"text":"回复内容","quote":"被引用消息的原文片段，原样摘抄，不超过30字"}，其余条目仍写成普通字符串。'},{role:'system',content:TRF_PROMPT()},{role:'system',content:npc?'只回复私聊内容，不调用其他应用，不发起通话。':LIFE_PROMPT()}].concat(npc?[]:mcxPrompt()).concat([{role:'system',content:vcSystemPrompt(gid)}]).concat(npc?[]:avPrompt(cur)).concat(npc?[]:profPrompt(cur)).concat((!npc&&window.__callPrompt&&window.__callPrompt(cur))?[{role:'system',content:window.__callPrompt(cur)}]:[]).concat(CC(cur).narrOn?[{role:'system',content:narrPrompt(S.chats[cur])}]:[]).concat(CC(cur).trOn?[{role:'system',content:trMsgPrompt(CC(cur).trTo||'简体中文')}]:[]).concat([{role:'system',content:thkReminder(cur)}]));
     {const _t=prTip(p);if(_t)prompt.push({role:'system',content:_t})}{let _n=0;for(let i=h.length-1;i>=0&&h[i].role==='user';i--)_n++;if(_n>1)prompt.push({role:'system',content:'【本轮用户连发了'+_n+'条消息】上面最后一个用户回合里，每一行（或每个「[用户引用了…]」块）都是用户单独发的一条。请逐条回应，每条都要有对应的反应，不要只回最后一句；带「引用」的那条是在回复被引用的旧消息，要针对被引用的内容回应。'})}{const _sl=(typeof stkListAI==='function'?stkListAI():[]).filter(x=>x&&x.src&&(x.description||x.name)).slice(0,80);window.__stkMap={};_sl.forEach((x,i)=>{window.__stkMap['s'+(i+1)]=x.id});prompt.push({role:'system',content:_sl.length?'【表情包】你只能发下面这个列表里真实存在的表情包。想发时，在 messages 里单独加一条对象 {"sticker":"编号"}，编号只能取下表里的 s1、s2 这类值；不要自己编表情包，不要在文字里写「[表情包：…]」「［表情］」这类占位或画面描述。没有合适的就不发，可以用文字或颜文字带过。\n'+_sl.map((x,i)=>'s'+(i+1)+'：'+String(x.description||x.name).slice(0,40)).join('\n'):'【表情包】你现在没有任何可发的表情包。不要在文字里写「[表情包：…]」「［表情］」之类的占位或画面描述；用户要表情包时，如实说这边没有，或用文字、颜文字回应。'})}prompt.push({role:'system',content:ANTI_ECHO});prompt.push({role:'system',content:FMT_RULE+RECALL_RULE});if(!npc)prompt.push({role:'system',content:blkRule(p)});if(redoNote)prompt.push({role:'system',content:redoNote});if(h.length&&h[h.length-1].role==='assistant')prompt.push({role:'user',content:proNudge(p,0,'cont')});{const lm=h[h.length-1];if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>=3600000)prompt.push({role:'system',content:gapNote(lm.t)});else{const _g=gapOpenNote(h);if(_g)prompt.push({role:'system',content:_g})}}const story=rnStoryPrompt(gid);if(story)prompt.push({role:'system',content:story});if(!npc)prompt.push({role:'system',content:'【语音消息】用户要求发语音或想听你的声音时，必须把一条对白发成语音。自然适合用语音表达时也可以主动发。将该条写成 {"text":"要说的原话","voice":true}，需要译文可加 tr。保留角色原语，勿重复发送同一句文字，勿朗读旁白。每轮最多一条语音。'});
     if(!npc){const weather=await chatWeatherPrompt(p,account);if(S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');if(weather)prompt.push({role:'system',content:weather})}
+    if(canInvite)prompt.push({role:'system',content:'【线下邀约】只有这轮已经聊到见面、约定或剧情自然适合转入面对面相处时，才在常规回复的 JSON 顶层附上 "offline_invite":{"text":"用角色口吻写一句简体中文邀约","place":"简体中文见面地点，可留空"}。其余情况省略该字段。不要在聊天气泡重复邀约，也不要假定用户接受或提前写见面剧情。用户刚婉拒时继续线上聊天。'});
     window.__lastPrompt={t:Date.now(),id:p.id,msgs:prompt};let raw=await askClean(prompt,chatCfg(p.id));const _rsn=takeRsn();let _rsnU=0;let data=banFilter(parseAI(raw));if(!npc){const _x=await mcxLoop(prompt,raw,data,p.id);raw=_x.raw;data=_x.data}
     let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],replyVoice=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('');replyVoice[replies.length-1]=isO&&x.voice===true}})}if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i]);replyVoice=_k.flatMap((keep,i)=>keep?[replyVoice[i]]:[])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null,voiceUsed=false;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}
       const voiceMessage=!npc&&!voiceUsed&&!_rc&&!isN&&!replyStk[idx]&&replyVoice[idx]&&!!_tx.trim();
       if(voiceMessage)voiceUsed=true;
-      h.push({role:'assistant',content:_tx,...(voiceMessage?{voiceMessage:true}:{}),...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);if(!npc){try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{profApplyAI(h,data,gid)}catch(_){}try{blkApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}}if(!npc&&S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,imgFail:{prompt:String(data.image_prompt).trim()},t:Date.now()})}}if(npc||!S.cfg.imageEnabled){const _pt=String(data.photo_text||'').trim().slice(0,300);if(_pt){h.push({role:'assistant',content:'',photoText:_pt,t:Date.now()});if(cur===gid)draw()}}if(S.activeUserProfile===account&&_lastA)rnCommitAction(gid,data.world,_lastA);save();try{if(!npc||S.activeUserProfile===account)await maybeAutoSummarize(gid)}catch(_){}
+      h.push({role:'assistant',content:_tx,...(voiceMessage?{voiceMessage:true}:{}),...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);if(!npc){try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{profApplyAI(h,data,gid)}catch(_){}try{blkApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}}if(!npc&&S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,imgFail:{prompt:String(data.image_prompt).trim()},t:Date.now()})}}if(npc||!S.cfg.imageEnabled){const _pt=String(data.photo_text||'').trim().slice(0,300);if(_pt){h.push({role:'assistant',content:'',photoText:_pt,t:Date.now()});if(cur===gid)draw()}}if(S.activeUserProfile===account&&_lastA)rnCommitAction(gid,data.world,_lastA);
+    if(canInvite&&S.activeUserProfile===account&&S.chats[gid]===h&&offlineInviteAvailable(gid,h)){
+      const invite=parseOfflineInvite(data.offline_invite);
+      if(invite){inviteMessage={role:'assistant',content:invite.text,offlineInvite:{...invite,pid:gid},t:Date.now()};h.push(inviteMessage)}
+    }
+    save();try{if(!npc||S.activeUserProfile===account)await maybeAutoSummarize(gid)}catch(_){}
   }catch(e){{const _e=(THK&&THK.cid===gid&&THK.el&&THK.el.parentNode)?THK.el:el;_e.textContent='请求失败：'+e.message;_e.classList.add('err')}setBusy(0);return}
   setBusy(0);if(cur===gid)draw();
+  if(inviteMessage)showOfflineInvite(gid,account,inviteMessage);
 }
 
 /* stickers */
