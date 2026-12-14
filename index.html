@@ -1902,7 +1902,7 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 #v-music .ms-chart-song>svg,#v-music .ms-chart-cover svg{width:15px;height:15px}
 #v-music .ms-chart-song:disabled{opacity:.55}
 
-.mio-chat-dialog{box-sizing:border-box;width:min(330px,calc(100% - 42px));max-height:calc(100% - 30px);overflow:auto;border:1px solid var(--line);border-radius:27px;padding:21px;background:var(--bg);color:var(--ink);box-shadow:0 16px 54px #0003}
+.mio-chat-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(330px,calc(100% - 42px));height:fit-content;max-height:calc(100% - 30px);max-height:calc(100dvh - 30px);overflow:auto;border:1px solid var(--line);border-radius:27px;padding:21px;background:var(--bg);color:var(--ink);box-shadow:0 16px 54px #0003}
 .mio-chat-dialog::backdrop{background:var(--shade)}
 .mio-chat-dialog h2{font-size:17px;margin:0 0 10px;line-height:1.35}
 .mio-chat-dialog-body p{margin:0;line-height:1.55;overflow-wrap:anywhere}
@@ -8566,7 +8566,7 @@ function chatActionDialog(title){
  const dialog=document.createElement('dialog');
  dialog.className='mio-chat-dialog';
  dialog.setAttribute('aria-label',title);
- dialog.innerHTML='<h2></h2><div class="mio-chat-dialog-body"></div><div class="mio-chat-dialog-actions"></div>';
+ dialog.innerHTML='<h2 tabindex="-1" autofocus></h2><div class="mio-chat-dialog-body"></div><div class="mio-chat-dialog-actions"></div>';
  dialog.querySelector('h2').textContent=title;
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  document.body.appendChild(dialog);
