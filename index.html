@@ -1553,6 +1553,7 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 .reply-mode-set legend{padding:0 5px;color:var(--ink);font-size:13px;font-weight:650}
 #settings-api .reply-mode-option{display:flex;align-items:center;gap:8px;min-height:38px;margin:0;color:var(--ink);font-size:14px}
 .reply-mode-option input{flex:none;width:17px;height:17px;margin:0}
+.reply-mode-formats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line)}
 
 @media(min-width:520px){.storage-summary{grid-template-columns:176px 1fr;padding:22px;gap:24px}.storage-ring{width:176px}}
 
@@ -3431,7 +3432,7 @@ setTimeout(function(){finish(false)},7600);
       <label class="chk" style="margin-top:16px"><input type="checkbox" id="c-stream">流式输出</label>
       <div class="cap" style="margin-top:16px">回复方式</div>
       <div id="reply-mode-settings" class="reply-mode-settings"></div>
-      <p class="note">工具模式开启后，模型提交的正文会直接显示为最终回复。</p>
+      <p class="note">后台处理可同时开启，处理结果随回复生成。译文按聊天或线下的翻译设置显示。</p>
       <label class="chk" style="margin-top:10px"><input type="checkbox" id="c-rsn">普通回复显示思维链</label>
 </div>
       <button class="btn fill" id="test">测试连接</button><p class="note" id="tres">浏览器直连接口需要服务端允许跨域请求（CORS）。不支持时可使用自己的中转地址。</p>
@@ -3773,7 +3774,7 @@ function usableTranslation(source,translation,target='简体中文'){
 }
 const ofZh=t=>String(t||'').split('\n').map(l=>{const k=l.indexOf('|||');return k<0?l:(l.slice(k+3).trim()||l.slice(0,k).trim())}).join('\n');
 function ofFmt(t){t=String(t||'');let r='',i=0,m;const re=/「[^」]*」|『[^』]*』|“[^”]*”|"[^"]*"/g;while((m=re.exec(t))){r+=esc(t.slice(i,m.index))+'<u class="of-q">'+esc(m[0])+'</u>';i=m.index+m[0].length}return r+esc(t.slice(i))}
-function ofRich(text,pid,voice=false,showTranslation=true){
+function ofRich(text,pid,voice=false,showTranslation=true,offerRepair=true){
  const t=String(text||'');
  if(!showTranslation){
   const original=storyOriginal(t);
@@ -3785,7 +3786,7 @@ function ofRich(text,pid,voice=false,showTranslation=true){
  const rows=plan.rows.map(row=>row.original
   ?'<div class="of-zh">'+ofFmt(row.original)+(voice?ofVoiceButton(row.original,voice):'')+'</div>'+(show?storyTranslationSlot(row,plan.lang,ofFmt,'div'):'')
   :'<br>');
- return rows.join('')+(show?storyRepairButton(plan):'');
+ return rows.join('')+(show&&offerRepair?storyRepairButton(plan):'');
 }
 function roleDialogueLanguage(p){
  const chat=p&&CC(p.id),languages=chat?.trOn?(chat.trOut||[]):[];
@@ -3866,7 +3867,7 @@ function storyParagraphs(text,pid,paragraph,format=esc){
 }
 function savedReplyTranslation(record,field='content',offline=false){
  const job=record.replyViews;
- if(record.finalBodyOnly||record.recalled||!job?.formats?.includes('translation')||typeof job.translation!=='string')return '';
+ if(record.recalled||!job?.formats?.includes('translation')||typeof job.translation!=='string')return '';
  const raw=String(record[field]||''),source=offline?storyOriginal(raw):raw,translation=job.translation.trim();
  if(!translation||!source.trim()||translation===source.trim())return '';
  // Match translations saved by the earlier reply conversion feature to the original text.
@@ -4029,7 +4030,7 @@ function ofReplyRich(record,pid,voice=false,field='content'){
  const content=record[field]||'',split=field==='content'?Number(record.readFrom)||0:0;
  const saved=ofD()?.showTr!==false?savedReplyTranslation(record,field,true):'';
  const fallback=saved&&!storyTranslationPlan(content,pid).rows.some(row=>row.translation)?saved:'';
- const rich=text=>ofRich(text,pid,voice,!record.finalBodyOnly&&!fallback);
+ const rich=text=>ofRich(text,pid,voice,!fallback,!record.finalBodyOnly);
  const body=split>0&&split<content.length?rich(content.slice(0,split))+'<div data-of-cont-start>'+rich(content.slice(split))+'</div>':rich(content);
  return body+(fallback?storyTranslationSlot({translation:fallback},generatedTranslationTarget(pid),ofFmt,'div'):'');
 }
@@ -4188,6 +4189,7 @@ async function ofGen(mode,note,idx){
       d.msgs.push({role:'assistant',content:out,t:Date.now(),npcActors:present,npcLeft:left,npcNext:next,npcKey:uid(),npcBadges:true,voiceLines,...(toolMode?{finalBodyOnly:true}:{})});
     }
     const reply=d.msgs.at(-1);
+    queueReplyProcessing([reply],'offline',p.id,'content',d);
     ofReadingSet(readKey,{index:d.msgs.length-1,time:reply.t,continued:joined,delta:0,top:0});
     ofReadingFlush();
     if(d.npcInvite===invite)delete d.npcInvite;
@@ -4459,7 +4461,7 @@ function ofWbView(cb){
 }
 function ofFanView(){
   const d=ofD(),o=ofS(),sub=o.fanSub==='fav'?'fav':'gen',box=$('#of-body');
-  const card=(x,fav)=>`<div class="of-card" data-id="${x.id}"><h3>${esc(x.titleOr||x.title||'无题')}</h3>${x.titleOr&&x.title&&d.showTr!==false&&!x.finalBodyOnly?`<small>${esc(x.title)}</small><br>`:''}<small>${x.createdAt?new Date(x.createdAt).toLocaleString('zh-CN',{hour12:false}):''}${x.theme?' · '+esc(x.theme):''}</small><div class="of-b">${ofReplyRich(x,o.char||'',false,'body')}</div><div class="of-ops"><button class="of-mini" data-a="fav" type="button">${d.fav.some(f=>f.id===x.id)?'取消收藏':'收藏'}</button><button class="of-mini" data-a="copy" type="button">复制</button>${fav?'':'<button class="of-mini" data-a="redo" type="button">重回</button><button class="of-mini" data-a="del" type="button">删除</button>'}</div></div>`;
+  const card=(x,fav)=>`<div class="of-card" data-id="${x.id}"><h3>${esc(x.titleOr||x.title||'无题')}</h3>${x.titleOr&&x.title&&d.showTr!==false?`<small>${esc(x.title)}</small><br>`:''}<small>${x.createdAt?new Date(x.createdAt).toLocaleString('zh-CN',{hour12:false}):''}${x.theme?' · '+esc(x.theme):''}</small><div class="of-b">${ofReplyRich(x,o.char||'',false,'body')}</div><div class="of-ops"><button class="of-mini" data-a="fav" type="button">${d.fav.some(f=>f.id===x.id)?'取消收藏':'收藏'}</button><button class="of-mini" data-a="copy" type="button">复制</button>${fav?'':'<button class="of-mini" data-a="redo" type="button">重回</button><button class="of-mini" data-a="del" type="button">删除</button>'}</div></div>`;
   const favItem=x=>`<button class="of-fi" type="button" data-fid="${x.id}"><i class="of-fi-i"><b></b></i><span class="of-fi-t"><b>${esc(x.titleOr||x.title||'无题')}</b><small>${x.createdAt?new Date(x.createdAt).toLocaleDateString('zh-CN'):''}　·　${x.theme?esc(String(x.theme).slice(0,16)):'自由发挥'}　·　${ofZh(x.body).replace(/\s/g,'').length}字</small></span><span class="of-fi-c">›</span></button>`;
   const openFav=id=>{const x=d.fav.find(i=>i.id===id),w=$('#v-offline .of-wrap');if(!x||!w)return;const ov=document.createElement('div');ov.className='of-ov';
     ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">番外</button></h1></div><div class="of-fan">${card(x,1)}</div>`;
@@ -4500,7 +4502,7 @@ async function ofFanGen(theme,redoId,note){
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     const lines=out.split('\n'),t0=(lines.shift()||'').replace(/^[#\s《「"“]+|[》」"”\s]+$/g,''),k0=t0.indexOf('|||'),titleOr=k0<0?'':t0.slice(0,k0).trim().slice(0,60),title=(k0<0?t0:(t0.slice(k0+3).trim()||t0.slice(0,k0).trim())).slice(0,60),body=lines.join('\n').trim();
     if(!body)throw new Error('模型没有返回正文');
-    {const nx={id:uid(),title,titleOr,body,theme:theme||'',createdAt:Date.now(),...(toolMode?{finalBodyOnly:true}:{})},k=redoId?d.fan.findIndex(i=>i.id===redoId):-1;if(k>=0)d.fan[k]=nx;else d.fan.unshift(nx)}if(!redoId)OF.theme='';save();toast('番外已生成');
+    {const nx={id:uid(),title,titleOr,body,theme:theme||'',createdAt:Date.now(),...(toolMode?{finalBodyOnly:true}:{})},k=redoId?d.fan.findIndex(i=>i.id===redoId):-1;if(k>=0)d.fan[k]=nx;else d.fan.unshift(nx);queueReplyProcessing([nx],'offline',p.id,'body',d)}if(!redoId)OF.theme='';save();toast('番外已生成');
   }catch(e){toast(OF.stopped||(e&&e.name==='AbortError')?'已终止':'番外生成失败：'+e.message)}finally{OF.busy=0;OF.ctl=null;OF.stopped=0;ofRender()}
 }
 
@@ -4711,18 +4713,23 @@ async function chatCompletionRequest(config,body,signal){
  return send(await vertexToken(key,record));
 }
 const REPLY_MODE_SCOPES=[['online','线上聊天'],['offline','线下剧情与番外']];
+const REPLY_PROCESSING_OPTIONS=[['translation','翻译'],['image','图片'],['phonetic','注音'],['unicode','码点']];
 function replyToolEnabled(scope,cfg=S.cfg){
   const value=cfg.replyModes?.[scope]?.tool;
   return typeof value==='boolean'?value:!!cfg.replyToolEnabled;
 }
 function bindReplyModeSettings(root){
-  root.innerHTML=REPLY_MODE_SCOPES.map(([scope,title])=>`<fieldset class="reply-mode-set"><legend>${title}</legend><label class="reply-mode-option"><input type="checkbox" data-reply-scope="${scope}" ${replyToolEnabled(scope)?'checked':''}><span>工具调用提交回复</span></label></fieldset>`).join('');
+  const toggle=(scope,key,label,checked)=>`<label class="reply-mode-option"><input type="checkbox" data-reply-scope="${scope}" data-reply-option="${key}" ${checked?'checked':''}><span>${label}</span></label>`;
+  root.innerHTML=REPLY_MODE_SCOPES.map(([scope,title])=>{
+    const settings=S.cfg.replyModes?.[scope];
+    return `<fieldset class="reply-mode-set"><legend>${title}</legend>${toggle(scope,'tool','工具调用提交回复',replyToolEnabled(scope))}<div class="reply-mode-formats">${REPLY_PROCESSING_OPTIONS.map(([key,label])=>toggle(scope,key,label,settings?.[key]===true)).join('')}</div></fieldset>`;
+  }).join('');
   root.onchange=event=>{
-    const scope=event.target.dataset.replyScope;
-    if(!REPLY_MODE_SCOPES.some(([id])=>id===scope))return;
+    const {replyScope:scope,replyOption:key}=event.target.dataset;
+    if(!REPLY_MODE_SCOPES.some(([id])=>id===scope)||!(key==='tool'||REPLY_PROCESSING_OPTIONS.some(([id])=>id===key)))return;
     const modes=S.cfg.replyModes||={};
     const settings=modes[scope]||={};
-    settings.tool=event.target.checked;
+    settings[key]=event.target.checked;
     save();
   };
 }
@@ -4797,7 +4804,7 @@ async function ask(msgs,onD,opt,configOverride,signal,responseMeta){
       return readSubmittedTool(mg,responseMeta.outputTool);
     }
     const sp=rsnSplit(mg.content,mg.reasoning_content||mg.reasoning||mg.thinking||mg.reasoning_text);
-    window.__rsn=sp.r;
+    if(!responseMeta?.ignoreReasoning)window.__rsn=sp.r;
     return sp.c.trim();
   }
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',all='',rs0='';window.__rsn='';
@@ -7974,7 +7981,7 @@ function bub(m,i,first,last){
   r.innerHTML=`<div class="av" ${!me&&i>=0?'data-thought-i="'+i+'" title="查看角色内心想法"':''}>${av(u)}</div><div class="col">${first&&!me?`<div class="nm">${esc((CC(cur).roleNote||'').trim()||u.name)}</div>`:''}${quoteHTML(m,me)}<div class="bw"><div class="m"></div>${last&&m.t&&CC(cur).tsMode!=='wx'?`<span class="tm">${hm(m.t)}</span>`:''}</div></div>`;
   if(!me&&m.reasoning&&S.cfg.showRsn===true&&!m.finalBodyOnly){const w=document.createElement('div');w.className='rsn';w.innerHTML='<button type="button" class="rsn-h">思维链<i>›</i></button><div class="rsn-b">'+esc(m.reasoning)+'</div>';w.querySelector('.rsn-h').onclick=ev=>{ev.stopPropagation();w.classList.toggle('on')};const bw=r.querySelector('.bw');bw.parentNode.insertBefore(w,bw)}
   const el=r.querySelector('.m'),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);
-  if(m.offlineInvite){renderOfflineInvite(el,m)}else if(m.clip){clipRender(el,m)}else if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.photoText){el.classList.add('photo-text-msg');el.innerHTML='<div class="pt-card">'+esc(m.photoText)+'</div>'}else if(m.image){renderChatImage(el,m)}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio||m.voiceMessage){el.classList.add('voice-msg');const voiceTranslation=!m.finalBodyOnly&&((CC(cur).trOn&&m.tr)||savedTranslation);el.innerHTML=`<div class="voice-controls"><button type="button" class="voice-play" data-play-audio="${i}" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span></button><button type="button" class="voice-toggle" aria-label="展开或收起语音文字" aria-expanded="false"><span class="voice-wave" aria-hidden="true">${Array.from({length:48},(_,n)=>`<i${n>=9?' class="voice-wave-extra"':''} style="--wave-height:${[6,11,15,9,19,9,15,11,6,9,14,18,13,8,12,16][n%16]}px"></i>`).join('')}</span></button><span class="voice-duration"></span></div><span class="voice-transcript">${esc(m.content||'语音消息')}${voiceTranslation?'<span class="voice-translation">'+esc(voiceTranslation)+'</span>':''}</span>`;showVoiceDuration(m,el.querySelector('.voice-duration'));el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();const button=ev.target.closest('.voice-play');if(button){playChatVoice(m,button);return}const toggle=ev.target.closest('.voice-toggle');if(toggle)toggle.setAttribute('aria-expanded',String(el.classList.toggle('show-text')))})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(!m.finalBodyOnly&&(CC(cur).trOn||savedTranslation)&&(m.trOpen??!!savedTranslation)&&m.role==='assistant'&&!m.image&&!m.audio&&!m.voiceMessage&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m,savedTranslation));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
+  if(m.offlineInvite){renderOfflineInvite(el,m)}else if(m.clip){clipRender(el,m)}else if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.photoText){el.classList.add('photo-text-msg');el.innerHTML='<div class="pt-card">'+esc(m.photoText)+'</div>'}else if(m.image){renderChatImage(el,m)}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio||m.voiceMessage){el.classList.add('voice-msg');const voiceTranslation=chatVoiceTranslation(m,CC(cur),savedTranslation);el.innerHTML=`<div class="voice-controls"><button type="button" class="voice-play" data-play-audio="${i}" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span></button><button type="button" class="voice-toggle" aria-label="展开或收起语音文字" aria-expanded="false"><span class="voice-wave" aria-hidden="true">${Array.from({length:48},(_,n)=>`<i${n>=9?' class="voice-wave-extra"':''} style="--wave-height:${[6,11,15,9,19,9,15,11,6,9,14,18,13,8,12,16][n%16]}px"></i>`).join('')}</span></button><span class="voice-duration"></span></div><span class="voice-transcript">${esc(m.content||'语音消息')}${voiceTranslation?'<span class="voice-translation">'+esc(voiceTranslation)+'</span>':''}</span>`;showVoiceDuration(m,el.querySelector('.voice-duration'));el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();const button=ev.target.closest('.voice-play');if(button){playChatVoice(m,button);return}const toggle=ev.target.closest('.voice-toggle');if(toggle)toggle.setAttribute('aria-expanded',String(el.classList.toggle('show-text')))})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(chatTranslationIsOpen(m,CC(cur),savedTranslation)&&m.role==='assistant'&&!m.image&&!m.audio&&!m.voiceMessage&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m,savedTranslation));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
 }
 function renderChatImage(el,message){
  el.classList.add('image-msg');
@@ -8298,7 +8305,7 @@ $('#msgs').onclick=e=>{
  const photo=e.target.closest('.mio-photo-card');if(photo){flipChatImage(photo);return}
  const mm=S.chats[cur][i],cc=CC(cur),target=cc.trTo||'简体中文';
  const savedTranslation=mm?savedReplyTranslation(mm):'';
- if((cc.trOn||savedTranslation)&&mm&&mm.role==='assistant'&&!mm.finalBodyOnly&&!mm.narr&&!mm.recalled&&!mm.image&&!mm.stk&&!mm.audio&&!mm.voiceMessage&&!mm.call
+ if((cc.trOn||savedTranslation)&&mm&&mm.role==='assistant'&&!mm.narr&&!mm.recalled&&!mm.image&&!mm.stk&&!mm.audio&&!mm.voiceMessage&&!mm.call
   &&!mm.fcard&&!mm.xj&&!mm.yt&&!mm.transfer&&mm.content&&e.target.closest('.m')
   &&(mm.trOpen||savedTranslation||(mm.trLang===target&&usableTranslation(mm.content,mm.tr,target))||needsTextTranslation(mm.content,target))){trToggle(i);return}
  const on=r.classList.contains('sel');$$('.r.sel').forEach(x=>x.classList.remove('sel'));if(!on)r.classList.add('sel');
@@ -8816,7 +8823,7 @@ async function gen(){
     let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],replyVoice=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('');replyVoice[replies.length-1]=isO&&x.voice===true}})}if(toolReply&&!replies.length&&!_stkDrop&&!_rcLast)throw new Error('工具没有提交可显示的正文');if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i]);replyVoice=_k.flatMap((keep,i)=>keep?[replyVoice[i]]:[])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null,voiceUsed=false;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}
       const voiceMessage=!npc&&!voiceUsed&&!_rc&&!isN&&!replyStk[idx]&&replyVoice[idx]&&!!_tx.trim();
       if(voiceMessage)voiceUsed=true;
-      h.push({role:'assistant',content:_tx,...(toolReply?{finalBodyOnly:true}:{}),...(voiceMessage?{voiceMessage:true}:{}),...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);if(!npc){try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{profApplyAI(h,data,gid)}catch(_){}try{blkApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}}if(!npc&&S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,imgFail:{prompt:String(data.image_prompt).trim()},t:Date.now()})}}if(npc||!S.cfg.imageEnabled){const _pt=String(data.photo_text||'').trim().slice(0,300);if(_pt){h.push({role:'assistant',content:'',photoText:_pt,t:Date.now()});if(cur===gid)draw()}}if(S.activeUserProfile===account&&_lastA)rnCommitAction(gid,data.world,_lastA);
+      h.push({role:'assistant',content:_tx,...(toolReply?{finalBodyOnly:true}:{}),...(voiceMessage?{voiceMessage:true}:{}),...(_rc&&!isN&&!replyStk[idx]?{recalled:true}:{}),...(replyStk[idx]?{stk:replyStk[idx]}:{}),...(isN?{narr:1}:((!thoughtDone&&(thoughtDone=1))?{thought:String(data.thought||'').trim(),...(thoughtTr&&thoughtTr!==String(data.thought||'').trim()?{thoughtTr}:{}),...(songObj?{song:songObj}:{}),...(voiceObj?{voice:voiceObj}:{})}:{thought:''})),t:Date.now(),...((!isN&&_rsn&&!_rsnU&&(_rsnU=1))?{reasoning:_rsn}:{}),...(isN?{}:findQuote(h,replyQuotes[idx])),...(!isN&&replyTr[idx]?{tr:replyTr[idx],trLang:CC(gid).trTo||'简体中文'}:{})});_lastA=h[h.length-1];save();if(cur===gid)draw();}if(S.activeUserProfile===account)queueReplyProcessing(h.slice(_n0),'online',gid);try{thkBackfill(h,_n0,gid,data)}catch(_){}trfApplyAI(h,data,gid);if(!npc){try{kinApplyAI(h,data,gid)}catch(_){}try{lifeApplyAI(h,data,gid)}catch(_){}try{avApplyAI(gid,data)}catch(_){}try{profApplyAI(h,data,gid)}catch(_){}try{blkApplyAI(gid,data)}catch(_){}try{window.__callApplyAI&&window.__callApplyAI(gid,data)}catch(_){}}if(!npc&&S.cfg.imageEnabled&&String(data.image_prompt||'').trim()){try{const im=await generateImage(String(data.image_prompt).trim(),{pid:gid});h.push({role:'assistant',content:'',image:im,thought:'我把刚才描述的画面生成出来了。',t:Date.now()})}catch(imgErr){h.push({role:'assistant',content:'图片生成失败：'+imgErr.message,imgFail:{prompt:String(data.image_prompt).trim()},t:Date.now()})}}if(npc||!S.cfg.imageEnabled){const _pt=String(data.photo_text||'').trim().slice(0,300);if(_pt){h.push({role:'assistant',content:'',photoText:_pt,t:Date.now()});if(cur===gid)draw()}}if(S.activeUserProfile===account&&_lastA)rnCommitAction(gid,data.world,_lastA);
     if(canInvite&&S.activeUserProfile===account&&S.chats[gid]===h&&offlineInviteAvailable(gid,h)){
       const invite=parseOfflineInvite(data.offline_invite);
       if(invite){inviteMessage={role:'assistant',content:invite.text,offlineInvite:{...invite,pid:gid},t:Date.now()};h.push(inviteMessage)}
@@ -10984,6 +10991,7 @@ async function proSend(id){
     if(!rs.length){const t=String(data.reply||'').trim();if(t)rs=[{t,tr:''}]}
     if(!rs.length){try{profApplyAI(h,data,id)}catch(_){}return}for(const r of rs)if(r.narr)r.t=await narrCN(r.t);const batch=uid(),th=String(data.thought||'').trim(),base=Date.now(),_vo=vcOn(p.id)?vcParse(data.voice):null;
     let _th=0,_ru=0;rs.forEach((r,i)=>h.push({role:'assistant',content:r.t,...(toolReply?{finalBodyOnly:true}:{}),...((!r.narr&&_rsn&&!_ru&&(_ru=1))?{reasoning:_rsn}:{}),...(r.narr?{narr:1}:(()=>{const f=!_th&&(_th=1);return {thought:f?th:'',...(f&&_vo?{voice:_vo}:{})}})()),t:base+i,pro:batch,...(r.tr?{tr:r.tr,trLang:cc.trTo||'简体中文'}:{})}));
+    if(S.activeUserProfile===profile)queueReplyProcessing(h.slice(-rs.length),'online',id);
     try{profApplyAI(h,data,id)}catch(_){}save();if(stack[stack.length-1]==='chat'&&cur===id)draw();try{if(stack[stack.length-1]==='msgs')msgRender()}catch(_){}
     try{notifyMsg(id,{content:rs[0].t})}catch(_){}
   }catch(e){}finally{PRO.busy.delete(id)}
@@ -12474,7 +12482,7 @@ function translationConfig(){
  return cfg;
 }
 async function translateMsg(text,lang){
- return await ask([{role:'system',content:'你是一个只输出译文的翻译引擎。把用户给出的文本翻译成「'+lang+'」。保留原有的语气、表情符号和换行；原文里已经是'+translationLanguageName(lang)+'的部分保持原样；不要解释，不要添加引号或任何额外内容。'+cantoneseTranslationRule(lang)},{role:'user',content:text}],null,{},translationConfig());
+ return await ask([{role:'system',content:'你是一个只输出译文的翻译引擎。把用户给出的文本翻译成「'+lang+'」。保留原有的语气、表情符号和换行；原文里已经是'+translationLanguageName(lang)+'的部分保持原样；不要解释，不要添加引号或任何额外内容。'+cantoneseTranslationRule(lang)},{role:'user',content:text}],null,{},translationConfig(),undefined,{ignoreReasoning:true});
 }
 const generatedTranslationTarget=pid=>S.cc?.[pid]?.trTo||'简体中文';
 const generatedTranslationKey=(source,lang)=>JSON.stringify([lang,source]);
@@ -12525,7 +12533,7 @@ const generatedTranslationPending=new Set();
 async function translateStoryParts(parts,lang){
  if(parts.length===1)return [await translateMsg(parts[0],lang)];
  const raw=await ask([{role:'system',content:'将 JSON 数组里的对白逐项翻译为'+translationLanguageName(lang)+'。每项独立翻译，不合并、不拆分、不重排。只输出同顺序、同长度的 JSON 字符串数组。'+cantoneseTranslationRule(lang)},
-  {role:'user',content:JSON.stringify(parts)}],null,{},translationConfig());
+  {role:'user',content:JSON.stringify(parts)}],null,{},translationConfig(),undefined,{ignoreReasoning:true});
  const translated=JSON.parse(String(raw).trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,''));
  if(!Array.isArray(translated)||translated.length!==parts.length)throw new Error('译文条数与对白不一致');
  return translated;
@@ -12582,13 +12590,156 @@ document.addEventListener('click',e=>{
  e.preventDefault();e.stopImmediatePropagation();
  showGeneratedTranslation(b);
 },true);
-function trBoxHTML(m,saved=''){return '<div class="tr-box">'+(m.trLoading?'翻译中…':m.trErr?'翻译失败：'+esc(m.trErr):esc(m.tr||saved))+'</div>'}
-function trRender(i){const m=(S.chats[cur]||[])[i],row=$('#msgs .r[data-i="'+i+'"]');if(!row||!m)return;const old=row.querySelector('.tr-box');if(old)old.remove();if(!m.finalBodyOnly&&m.trOpen)row.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m,savedReplyTranslation(m)))}
+const replyBackgroundResults=new Map();
+function replyCodePoints(text){
+  return Array.from(text,ch=>'U+'+ch.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')).join(' ');
+}
+function replyTextImage(text){
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  if(!ctx)throw new Error('当前浏览器无法生成图片');
+  const width=680,pad=30,lineHeight=32;
+  const font='22px system-ui, sans-serif';
+  ctx.font=font;
+  const lines=[],segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+  for(const paragraph of text.replace(/\r\n?/g,'\n').split('\n')){
+    let line='';
+    const chars=segmenter?Array.from(segmenter.segment(paragraph),item=>item.segment):Array.from(paragraph);
+    for(const ch of chars){
+      if(line&&ctx.measureText(line+ch).width>width-2*pad){lines.push(line);line=''}
+      line+=ch;
+    }
+    lines.push(line);
+  }
+  const height=2*pad+lines.length*lineHeight;
+  if(height>8192)throw new Error('这段正文太长，无法生成一张图片');
+  canvas.width=width;canvas.height=height;
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
+  ctx.font=font;ctx.fillStyle='#171820';ctx.textBaseline='top';
+  for(const [i,line] of lines.entries())ctx.fillText(line,pad,pad+i*lineHeight);
+  return canvas;
+}
+async function replyPhonetics(parts){
+ const raw=await ask([
+  {role:'system',content:'为数组中的每段文本标注读音，只输出同顺序、同长度的 JSON 字符串数组。普通话用带声调的注音，粤语用粤拼，其他语言用相应的注音方案。只处理文本的读音。'},
+  {role:'user',content:JSON.stringify(parts)}
+ ],null,{},translationConfig(),undefined,{ignoreReasoning:true});
+ const rows=JSON.parse(raw.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,''));
+ if(!Array.isArray(rows)||rows.length!==parts.length)throw new Error('注音条数不匹配');
+ return rows;
+}
+async function processReplyTranslations(jobs,pid,story,active,settings){
+ const lang=generatedTranslationTarget(pid),cc=CC(pid),targets=new Map();
+ for(const job of jobs){
+  if(!settings.translation&&!(job.record.finalBodyOnly&&(story?story.showTr!==false:cc.trOn)))continue;
+  const parts=story?storyTranslationPlan(job.raw,pid).rows.filter(row=>row.source&&!row.translation).map(row=>row.source):[job.raw];
+  for(const source of parts){
+   const existing=story?'':chatNativeTranslation(job.record,cc);
+   if(!needsTextTranslation(source,lang)||hasDistinctTranslation(source,existing,lang))continue;
+   if(!targets.has(source))targets.set(source,[]);
+   targets.get(source).push(job);
+  }
+ }
+ const ready=new Map(),missing=[];
+ for(const source of targets.keys()){
+  const cached=availableGeneratedTranslation(source,lang);
+  if(cached)ready.set(source,cached);else missing.push(source);
+ }
+ if(missing.length&&translationConfig().key){
+  const results=await translateStoryParts(missing,lang);
+  missing.forEach((source,i)=>{if(hasDistinctTranslation(source,results[i],lang))ready.set(source,results[i].trim())});
+ }
+ let changed=false;
+ if(story){
+  const pairs=Array.from(ready).filter(([source])=>targets.get(source).some(active));
+  if(!pairs.length)return;
+  changed=rememberStoryTranslations(pairs,lang);
+  if(story===ofD()&&story.showTr!==false&&stack.at(-1)==='offline'){
+   const translated=new Map(pairs);
+   document.querySelectorAll('#v-offline .of-b [data-mio-story-source]').forEach(slot=>{
+    const text=slot.dataset.mioLang===lang&&translated.get(slot.dataset.mioStorySource);
+    if(text){slot.innerHTML=ofFmt(text);delete slot.dataset.mioStorySource}
+   });
+  }
+ }else{
+  for(const [source,translation] of ready){
+   for(const job of targets.get(source)){
+    if(!active(job)||job.record.trLang===lang&&hasDistinctTranslation(source,job.record.tr,lang))continue;
+    job.record.tr=translation;
+    job.record.trLang=lang;
+    job.record.trErr='';
+    changed=true;
+    if(cur===pid&&stack.at(-1)==='chat')trRender(S.chats[pid].indexOf(job.record));
+   }
+  }
+ }
+ if(changed)save();
+}
+function queueReplyProcessing(records,scope,pid,field='content',story=null){
+ const state=S,profile=S.activeUserProfile,settings={...S.cfg.replyModes?.[scope]};
+ const jobs=records.filter(record=>!record.recalled&&!record.narr&&!record.sysnote&&!record.stk&&!record.image&&typeof record[field]==='string'&&record[field].trim())
+  .map(record=>({record,raw:record[field],source:story?storyOriginal(record[field]):record[field]}));
+ if(!jobs.length)return;
+ const active=job=>S===state&&S.activeUserProfile===profile&&job.record[field]===job.raw&&!job.record.recalled&&
+  (story?story[field==='body'?'fan':'msgs']:S.chats[pid])?.includes(job.record);
+ const report=error=>console.warn('回复后台处理失败',error?.message);
+ processReplyTranslations(jobs,pid,story,active,settings).catch(report);
+ if(!(settings.image||settings.phonetic||settings.unicode))return;
+ for(const job of jobs){
+  const results={};
+  job.results=results;
+  replyBackgroundResults.delete(job.record);
+  replyBackgroundResults.set(job.record,results);
+  if(replyBackgroundResults.size>8)replyBackgroundResults.delete(replyBackgroundResults.keys().next().value);
+  if(settings.unicode)results.unicode=replyCodePoints(job.source);
+  if(settings.image){
+   Promise.resolve().then(()=>{
+    if(!active(job))return;
+    replyTextImage(job.source).toBlob(image=>{
+     if(image&&active(job))results.image=image;
+    },'image/png');
+   }).catch(report);
+  }
+ }
+ if(settings.phonetic&&translationConfig().key){
+  replyPhonetics(jobs.map(job=>job.source)).then(rows=>{
+   jobs.forEach((job,i)=>{if(active(job)&&typeof rows[i]==='string')job.results.phonetic=rows[i].trim()});
+  }).catch(report);
+ }
+}
+function chatNativeTranslation(m,cc){
+ return (!m.trLang||m.trLang===(cc.trTo||'简体中文'))&&m.tr||'';
+}
+function chatTranslationIsOpen(m,cc,saved){
+ const native=chatNativeTranslation(m,cc);
+ const auto=m.finalBodyOnly&&hasDistinctTranslation(m.content,native,cc.trTo||'简体中文');
+ return !!(cc.trOn||saved)&&(m.trOpen??!!(saved||auto));
+}
+function chatVoiceTranslation(m,cc,saved){
+ return (cc.trOn&&chatNativeTranslation(m,cc))||saved;
+}
+function trBoxHTML(m,saved=''){
+ const text=chatNativeTranslation(m,CC(cur))||saved;
+ return '<div class="tr-box">'+(m.trLoading?'翻译中…':m.trErr?'翻译失败：'+esc(m.trErr):esc(text))+'</div>';
+}
+function trRender(i){
+ const m=(S.chats[cur]||[])[i],row=$('#msgs .r[data-i="'+i+'"]');
+ if(!row||!m)return;
+ const cc=CC(cur),saved=savedReplyTranslation(m);
+ if(m.voiceMessage){
+  const transcript=row.querySelector('.voice-transcript');
+  const translation=chatVoiceTranslation(m,cc,saved);
+  transcript?.querySelector('.voice-translation')?.remove();
+  if(translation)transcript?.insertAdjacentHTML('beforeend','<span class="voice-translation">'+esc(translation)+'</span>');
+  return;
+ }
+ row.querySelector('.tr-box')?.remove();
+ if(chatTranslationIsOpen(m,cc,saved))row.querySelector('.col')?.insertAdjacentHTML('beforeend',trBoxHTML(m,saved));
+}
 async function trToggle(i){
  const cc=CC(cur),m=S.chats[cur][i],lang=cc.trTo||'简体中文',pid=cur;
- if(!m||m.finalBodyOnly)return;
+ if(!m)return;
  const saved=savedReplyTranslation(m);
- if(m.trOpen??!!saved){m.trOpen=false;trRender(i);save();return}
+ if(chatTranslationIsOpen(m,cc,saved)){m.trOpen=false;trRender(i);save();return}
  m.trOpen=true;
  if(m.trLoading){trRender(i);return}
  if(saved||(m.trLang===lang&&usableTranslation(m.content,m.tr,lang))){m.trErr='';trRender(i);save();return}
