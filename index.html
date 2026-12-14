@@ -3870,9 +3870,9 @@ function storyRepairButton(plan){
  const parts=[...new Set(plan.rows.filter(row=>row.source&&!row.translation).map(row=>row.source))];
  return parts.length?replacementTranslationButton(parts,plan.lang,true):'';
 }
-function storyParagraphs(text,pid,paragraph,format=esc){
+function storyParagraphs(text,pid,paragraph,format=esc,offerRepair=true){
  const plan=storyTranslationPlan(text,pid);
- return plan.rows.filter(row=>row.original).map((row,i)=>paragraph(format(row.original)+storyTranslationSlot(row,plan.lang,format),i)).join('')+storyRepairButton(plan);
+ return plan.rows.filter(row=>row.original).map((row,i)=>paragraph(format(row.original)+storyTranslationSlot(row,plan.lang,format),i)).join('')+(offerRepair?storyRepairButton(plan):'');
 }
 function savedReplyTranslation(record,field='content',offline=false){
  const job=record.replyViews;
@@ -11544,8 +11544,8 @@ const iffSu=s=>s.uid||S.activeUserProfile;
 const iffCur=()=>iffD().stories.find(s=>s.id===IFQ.id);
 const iffDate=t=>{const d=t?new Date(t):new Date(),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'.'+z(d.getMonth()+1)+'.'+z(d.getDate())};
 const iffTm=t=>{if(!t)return'';const d=new Date(t),z=n=>String(n).padStart(2,'0');return z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())};
-const iffP=(t,generated=false,pid)=>generated
- ?storyParagraphs(t,pid,content=>'<p>'+content+'</p>')
+const iffP=(t,generated=false,pid,offerRepair=true)=>generated
+ ?storyParagraphs(t,pid,content=>'<p>'+content+'</p>',esc,offerRepair)
  :String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('');
 const iffCtx=(s,un)=>{const a=s.paras.map(x=>x.by==='me'?'【'+un+'的行动】'+x.t:storyOriginal(x.t)).join('\n\n');return a.length>7000?a.slice(0,600)+'\n……\n'+a.slice(-6000):a};
 const IF_STR='引语：（此刻角色心里浮现的一句文艺的话，像题记或短诗，12–28字，不加引号）\n好感：（角色此刻对「你」的好感度，0–100整数，要随剧情有升降）\n心跳：（角色此刻每分钟心率，整数；平静60–80，紧张或心动可到100–140）\n想做：（角色此刻最想对「你」做的事，30字内；可以是日常小事，也可以是暧昧、带欲望的念头，措辞含蓄克制、不写露骨描写；仅当设定里两人都是成年人时才可偏成人向）\n内心：（角色没说出口的其他想法，60–120字，第一人称）';
@@ -11577,8 +11577,22 @@ async function iffGen(s,watch,reroll){
    const i=t.search(/【选择】|【状态】/);
    l.innerHTML=iffP(i>=0?t.slice(0,i):t,true)+(i>=0?'<p class="iff-wait">选项与状态排版中……</p>':'');
   };
-  const out=await ask([{role:'system',content:sys},{role:'user',content:um+rdTxt}],preview,undefined,rdCfg,undefined,meta);
-  const r=iffParse(out);if(!r.t)throw new Error('没有返回内容');
+  const messages=[{role:'system',content:sys},{role:'user',content:um+rdTxt}];
+  const toolMode=replyToolEnabled('offline',baseCfg||S.cfg);
+  let r;
+  if(toolMode){
+   const name='submit_if_reply',parameters={type:'object',required:['body','choices','status'],additionalProperties:false,properties:{
+    body:{type:'string',description:'IF 线正文，保留原有对白及译文格式'},
+    choices:{type:'array',items:{type:'string'},description:'依次列出三个行动或台词'},
+    status:{type:'string',description:'按原有格式逐行填写状态，不包含状态标题'}
+   }};
+   const args=await callOutputTool([...messages,{role:'system',content:'请调用 submit_if_reply 一次。正文、选择、状态分别填入对应字段，省略【选择】和【状态】分隔标题。保留正文中的对白译文。'}],name,'提交 IF 线的一轮回复',parameters,rdCfg);
+   if(typeof args.body!=='string'||!Array.isArray(args.choices)||args.choices.some(x=>typeof x!=='string')||typeof args.status!=='string')throw new Error('IF 线工具回复格式不完整');
+   r={t:args.body.trim(),ch:args.choices.map(x=>x.trim()).filter(Boolean).slice(0,4),st:iffSt(args.status)};
+  }else{
+   r=iffParse(await ask(messages,preview,undefined,rdCfg,undefined,meta));
+  }
+  r.finalBodyOnly=toolMode;if(!r.t)throw new Error('没有返回内容');
   if(!iffD().stories.includes(s))return;
   if(reroll){
    if(['length','max_tokens','content_filter'].includes(meta.finishReason))throw new Error('模型未返回完整回复');
@@ -11591,6 +11605,7 @@ async function iffGen(s,watch,reroll){
    s.paras.push({id:uid(),...r,by:'ai',at:Date.now()});
    IFQ.redo=null;s.upd=Date.now();save();
   }
+  queueReplyProcessing([reroll?s.paras[index]:s.paras.at(-1)],'offline',p.id,'t',s);
  }catch(e){
   const error=e.message||'未知错误';
   if(!reroll&&IFQ.id===s.id)IFQ.err=error;
@@ -11647,7 +11662,7 @@ function iffDraw(keepDraft=false){
   h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="sset" type="button">保存</button></div><div class="iff-hd"><div><h1 data-a="read">故事设定</h1><small>点标题返回，不保存；改完之后每一段都按新设定写</small></div></div><div class="iff-form"><label>标题</label><input id="iff-sti" value="${esc(s.title)}"><label>关系线</label><input id="iff-srel" value="${esc(s.rel)}"><label>你在故事里是</label><input id="iff-sur" value="${esc(s.ur||'')}" placeholder="留空则不设定"><label>TA 在故事里是</label><input id="iff-scr" value="${esc(s.cr||'')}" placeholder="留空则不设定"><label>背景设定</label><textarea id="iff-sbg" rows="9">${esc(s.bg||'')}</textarea><label>开篇方向（只在重新生成开篇时用）</label><input id="iff-sdir" value="${esc(s.dir||'')}"><label>每段大约多少字（80–3000）</label><input id="iff-slen" type="number" inputmode="numeric" value="${iffLen(s)}"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="s"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(s)}</b></button></div></div>`;
  }else{
   const s=iffCur();if(!s){IFQ.view='home';return iffDraw()}const p=P(s.cid),u=iffU(iffSu(s)),un=u.name||'我',last=s.paras[s.paras.length-1],cf=D.folders.find(x=>x.id===s.fid);let k=0;
-  const body=s.paras.length?s.paras.map((x,i)=>x.by==='me'?`<div class="iff-card me"><div class="iff-chd"><span>▍${esc(un)} 的回应</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx">${iffP(x.t)}</div></div>`:`<div class="iff-card"><div class="iff-chd"><span>快讯 ${String(++k).padStart(2,'0')}</span><span class="iff-chd-end"><span>${iffTm(x.at)}</span><button type="button" data-a="reroll" data-i="${i}" aria-label="重新生成第 ${k} 轮回复"${IFQ.busy?' disabled':''}>${IFQ.reroll===x?'重写中…':'重新生成'}</button></span></div><div class="iff-cb iff-tx${i===0?' first':''}">${iffP(x.t,true,s.cid||'')}</div></div>`).join(''):(IFQ.busy?'':`<div class="iff-card"><div class="iff-cb iff-tx"><p class="iff-wait" style="text-indent:0">还没有开篇。${IFQ.err?'上次生成失败：'+esc(IFQ.err)+'。':''}点下面的「生成开篇」重新来过，也可以先在输入框写下开篇方向再点发送。</p></div></div>`);
+  const body=s.paras.length?s.paras.map((x,i)=>x.by==='me'?`<div class="iff-card me"><div class="iff-chd"><span>▍${esc(un)} 的回应</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx">${iffP(x.t)}</div></div>`:`<div class="iff-card"><div class="iff-chd"><span>快讯 ${String(++k).padStart(2,'0')}</span><span class="iff-chd-end"><span>${iffTm(x.at)}</span><button type="button" data-a="reroll" data-i="${i}" aria-label="重新生成第 ${k} 轮回复"${IFQ.busy?' disabled':''}>${IFQ.reroll===x?'重写中…':'重新生成'}</button></span></div><div class="iff-cb iff-tx${i===0?' first':''}">${iffP(x.t,true,s.cid||'',!x.finalBodyOnly)}</div></div>`).join(''):(IFQ.busy?'':`<div class="iff-card"><div class="iff-cb iff-tx"><p class="iff-wait" style="text-indent:0">还没有开篇。${IFQ.err?'上次生成失败：'+esc(IFQ.err)+'。':''}点下面的「生成开篇」重新来过，也可以先在输入框写下开篇方向再点发送。</p></div></div>`);
   const ch=(!IFQ.busy||IFQ.reroll)&&last&&last.by==='ai'&&last.ch&&last.ch.length?last.ch.map((c,i)=>`<button type="button" class="iff-pk" data-a="pick" data-i="${i}"${IFQ.busy?' disabled':''}><i>${IF_KJ[i]}</i>${esc(c)}</button>`).join(''):'';
   const lb=!s.paras.length?'生成开篇':(last.by==='me'?'重新生成':'旁观'),err=!IFQ.busy&&IFQ.err&&s.paras.length?`<div class="iff-err">上次生成失败：${esc(IFQ.err)}</div>`:'';
   h=`<div class="iff"><div class="iff-nav iff-sticky"><button class="tx" data-a="menu" type="button" aria-label="故事菜单">···</button></div><div class="iff-hd"><div><h1 data-a="home">${esc(s.title)}</h1><small>${esc((p?p.name:'已删除')+' × '+un+' · '+s.rel)}</small></div><button class="iff-av" data-a="st" type="button" aria-label="本轮状态">${av(p)}</button></div><div class="iff-info top"><span>记者 ${esc(p?p.name:'已删除')} · 读者 ${esc(un)}</span><span>${esc(cf?cf.name:'未归档')}</span></div><div style="height:14px"></div>${body}${IFQ.busy===s.id&&!IFQ.reroll?'<div class="iff-card"><div class="iff-chd"><span>执笔中</span><span></span></div><div class="iff-cb iff-tx" id="iff-live"><p class="iff-wait">……</p></div></div>':''}<div class="iff-bar">${err}${ch}<div class="iff-io"><textarea id="iff-in" rows="1" placeholder="${s.paras.length?'说点什么，或做点什么…':'（可选）开篇方向'}"${IFQ.busy?' disabled':''}></textarea><button data-a="watch" type="button"${IFQ.busy?' disabled':''}>${lb}</button><button data-a="send" type="button"${IFQ.busy?' disabled':''}>发送</button></div></div></div>`;
@@ -12672,11 +12687,14 @@ async function processReplyTranslations(jobs,pid,story,active,settings){
   const pairs=Array.from(ready).filter(([source])=>targets.get(source).some(active));
   if(!pairs.length)return;
   changed=rememberStoryTranslations(pairs,lang);
-  if(story===ofD()&&story.showTr!==false&&stack.at(-1)==='offline'){
+  const offline=story.showTr!==false&&stack.at(-1)==='offline'&&story===ofD();
+  const iff=stack.at(-1)==='iff'&&IFQ.view==='read'&&story===iffCur();
+  if(offline||iff){
    const translated=new Map(pairs);
-   document.querySelectorAll('#v-offline .of-b [data-mio-story-source]').forEach(slot=>{
+   const container=iff?'#iff-root .iff-tx':'#v-offline .of-b';
+   document.querySelectorAll(container+' [data-mio-story-source]').forEach(slot=>{
     const text=slot.dataset.mioLang===lang&&translated.get(slot.dataset.mioStorySource);
-    if(text){slot.innerHTML=ofFmt(text);delete slot.dataset.mioStorySource}
+    if(text){if(iff)slot.textContent=text;else slot.innerHTML=ofFmt(text);delete slot.dataset.mioStorySource}
    });
   }
  }else{
@@ -12699,7 +12717,8 @@ function queueReplyProcessing(records,scope,pid,field='content',story=null){
   .map(record=>({record,raw:record[field],source:story?storyOriginal(record[field]):record[field]}));
  if(!jobs.length)return;
  const active=job=>S===state&&S.activeUserProfile===profile&&job.record[field]===job.raw&&!job.record.recalled&&
-  (story?story[field==='body'?'fan':'msgs']:S.chats[pid])?.includes(job.record);
+  (field==='t'?iffD().stories.includes(story)&&story.paras.includes(job.record):
+   (story?story[field==='body'?'fan':'msgs']:S.chats[pid])?.includes(job.record));
  const report=error=>console.warn('回复后台处理失败',error?.message);
  processReplyTranslations(jobs,pid,story,active,settings).catch(report);
  if(!(settings.image||settings.phonetic||settings.unicode))return;
