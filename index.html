@@ -1910,6 +1910,17 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 .mio-chat-dialog-body label{display:grid;gap:7px;font-size:13px;margin-top:14px}
 .mio-chat-dialog-body textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:56px;border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--p);color:var(--ink);font:inherit;font-size:16px}
 .mio-photo-preview{display:block;max-width:100%;max-height:min(30dvh,200px);margin:auto;object-fit:contain;border-radius:12px}
+.mio-photo-card{display:block;width:min(220px,58vw);padding:0;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;perspective:700px;cursor:pointer}
+.mio-photo-card:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.mio-photo-card-inner{display:grid;min-height:106px;transform-style:preserve-3d;transition:transform .34s ease}
+.mio-photo-card[aria-expanded=true] .mio-photo-card-inner{transform:rotateY(180deg)}
+.mio-photo-card-front,.mio-photo-card-back{grid-area:1/1;min-width:0;border-radius:12px;backface-visibility:hidden}
+.mio-photo-card-front{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--p)}
+.mio-photo-card-front img{display:block;width:100%;max-height:320px;object-fit:contain}
+.mio-photo-card-tag{position:absolute;bottom:7px;right:7px;padding:3px 7px;border-radius:9px;background:#161616cc;color:white;font-size:11px}
+.mio-photo-card-back{box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:13px;background:var(--p);transform:rotateY(180deg);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.mio-photo-card-back strong{font-size:11px;color:var(--sub)}
+@media(prefers-reduced-motion:reduce){.mio-photo-card-inner{transition:none}}
 .mio-chat-dialog-actions{display:flex;gap:9px;margin-top:17px}
 .mio-chat-dialog-actions button{flex:1;min-height:44px;border:0;border-radius:18px;background:var(--p);color:var(--ink);font:inherit;font-size:15px;font-weight:650}
 .mio-chat-dialog-actions button:last-child{background:var(--me);color:var(--me-ink)}
@@ -7812,7 +7823,40 @@ function bub(m,i,first,last){
   r.innerHTML=`<div class="av" ${!me&&i>=0?'data-thought-i="'+i+'" title="查看角色内心想法"':''}>${av(u)}</div><div class="col">${first&&!me?`<div class="nm">${esc((CC(cur).roleNote||'').trim()||u.name)}</div>`:''}${quoteHTML(m,me)}<div class="bw"><div class="m"></div>${last&&m.t&&CC(cur).tsMode!=='wx'?`<span class="tm">${hm(m.t)}</span>`:''}</div></div>`;
   if(!me&&m.reasoning&&S.cfg.showRsn!==false){const w=document.createElement('div');w.className='rsn';w.innerHTML='<button type="button" class="rsn-h">思维链<i>›</i></button><div class="rsn-b">'+esc(m.reasoning)+'</div>';w.querySelector('.rsn-h').onclick=ev=>{ev.stopPropagation();w.classList.toggle('on')};const bw=r.querySelector('.bw');bw.parentNode.insertBefore(w,bw)}
   const el=r.querySelector('.m'),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);
-  if(m.offlineInvite){renderOfflineInvite(el,m)}else if(m.clip){clipRender(el,m)}else if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.photoText){el.classList.add('photo-text-msg');el.innerHTML='<div class="pt-card">'+esc(m.photoText)+'</div>'}else if(m.image){el.classList.add('image-msg');el.innerHTML=`${m.content?`<div>${esc(m.content)}</div>`:''}<img src="${m.image}" alt="聊天图片" style="display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px;margin-top:${m.content?'6px':'0'}">`}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio||m.voiceMessage){el.classList.add('voice-msg');el.innerHTML=`<div class="voice-controls"><button type="button" class="voice-play" data-play-audio="${i}" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span></button><button type="button" class="voice-toggle" aria-label="展开或收起语音文字" aria-expanded="false"><span class="voice-wave" aria-hidden="true">${Array.from({length:48},(_,n)=>`<i${n>=9?' class="voice-wave-extra"':''} style="--wave-height:${[6,11,15,9,19,9,15,11,6,9,14,18,13,8,12,16][n%16]}px"></i>`).join('')}</span></button><span class="voice-duration"></span></div><span class="voice-transcript">${esc(m.content||'语音消息')}${CC(cur).trOn&&m.tr?'<span class="voice-translation">'+esc(m.tr)+'</span>':''}</span>`;showVoiceDuration(m,el.querySelector('.voice-duration'));el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();const button=ev.target.closest('.voice-play');if(button){playChatVoice(m,button);return}const toggle=ev.target.closest('.voice-toggle');if(toggle)toggle.setAttribute('aria-expanded',String(el.classList.toggle('show-text')))})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(CC(cur).trOn&&m.trOpen&&m.role==='assistant'&&!m.image&&!m.audio&&!m.voiceMessage&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
+  if(m.offlineInvite){renderOfflineInvite(el,m)}else if(m.clip){clipRender(el,m)}else if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.photoText){el.classList.add('photo-text-msg');el.innerHTML='<div class="pt-card">'+esc(m.photoText)+'</div>'}else if(m.image){renderChatImage(el,m)}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio||m.voiceMessage){el.classList.add('voice-msg');el.innerHTML=`<div class="voice-controls"><button type="button" class="voice-play" data-play-audio="${i}" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span></button><button type="button" class="voice-toggle" aria-label="展开或收起语音文字" aria-expanded="false"><span class="voice-wave" aria-hidden="true">${Array.from({length:48},(_,n)=>`<i${n>=9?' class="voice-wave-extra"':''} style="--wave-height:${[6,11,15,9,19,9,15,11,6,9,14,18,13,8,12,16][n%16]}px"></i>`).join('')}</span></button><span class="voice-duration"></span></div><span class="voice-transcript">${esc(m.content||'语音消息')}${CC(cur).trOn&&m.tr?'<span class="voice-translation">'+esc(m.tr)+'</span>':''}</span>`;showVoiceDuration(m,el.querySelector('.voice-duration'));el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();const button=ev.target.closest('.voice-play');if(button){playChatVoice(m,button);return}const toggle=ev.target.closest('.voice-toggle');if(toggle)toggle.setAttribute('aria-expanded',String(el.classList.toggle('show-text')))})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(CC(cur).trOn&&m.trOpen&&m.role==='assistant'&&!m.image&&!m.audio&&!m.voiceMessage&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
+}
+function renderChatImage(el,message){
+ el.classList.add('image-msg');
+ if(message.content){
+  const caption=document.createElement('div');
+  caption.textContent=message.content;el.appendChild(caption);
+ }
+ const image=document.createElement('img');
+ image.src=message.image;image.alt='聊天图片';
+ const imageHint=message.role==='user'&&String(message.imageHint||'').trim();
+ if(!imageHint){
+  image.style.cssText='display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px';
+  if(message.content)image.style.marginTop='6px';
+  el.appendChild(image);return;
+ }
+ const card=document.createElement('button');
+ card.type='button';card.className='mio-photo-card';
+ if(message.content)card.style.marginTop='6px';
+ card.setAttribute('aria-expanded','false');
+ card.setAttribute('aria-label','查看图片暗示');
+ card.innerHTML='<span class="mio-photo-card-inner"><span class="mio-photo-card-front"><span class="mio-photo-card-tag">看暗示</span></span><span class="mio-photo-card-back" aria-hidden="true"><strong>图片暗示</strong><span></span></span></span>';
+ card.querySelector('.mio-photo-card-front').prepend(image);
+ card.querySelector('.mio-photo-card-back span').textContent=imageHint;
+ el.appendChild(card);
+}
+function flipChatImage(card){
+ const open=card.getAttribute('aria-expanded')!=='true';
+ card.setAttribute('aria-expanded',String(open));
+ card.setAttribute('aria-label',open?'返回原图':'查看图片暗示');
+ if(open)card.setAttribute('aria-description',card.querySelector('.mio-photo-card-back span').textContent);
+ else card.removeAttribute('aria-description');
+ card.querySelector('.mio-photo-card-front').setAttribute('aria-hidden',String(open));
+ card.querySelector('.mio-photo-card-back').setAttribute('aria-hidden',String(!open));
 }
 function applyChatWall(){const v=$('#v-chat');if(!v)return;const u=(CC(cur).wall||S.chatWall||'');v.style.backgroundImage=u?`url("${String(u).replace(/"/g,'%22')}")`:'';v.style.backgroundSize='cover';v.style.backgroundPosition='center';v.classList.toggle('has-wall',!!u)}
 function pickWall(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',.82))};im.src=URL.createObjectURL(f)};i.click()}
@@ -8054,7 +8098,7 @@ function chatImageContext(m){
 function qc0(m){if(m.narr)return '[旁白] '+(m.content||'');if(m.photoText)return '[你发了一张照片，照片内容：'+m.photoText+']';const c0=(m.clip&&m.role==='user')?clipNote(m):(m.audio&&m.role==='user'&&m.content)?'[用户发来一条语音消息（你听到的是TA的声音，不是文字），语音里说的是：「'+m.content+'」]':m.content;if(m.quote&&m.quote.text&&m.role==='user')return '[用户引用了'+(m.quote.role==='user'?'用户自己':'你')+(m.quote.t?'在'+tsAI(m.quote.t):'')+'发的消息：「'+liveQuote(m.quote)+'」。被引用的是已经发出的旧消息，不是漏回；请针对TA现在说的内容回应，不要为回复时间道歉]\n'+(c0||'');return c0}
 function showRecalled(m){const me=m.role==='user',old=document.getElementById('rcv');if(old)old.remove();const sk=m.stk&&S.stickers.find(x=>x.id===m.stk);let body;if(sk)body='<img src="'+sk.src+'" alt="">';else if(m.image)body=(m.content?'<div class="rc-body">'+esc(m.content)+'</div>':'')+'<img src="'+m.image+'" alt="">';else body='<div class="rc-body">'+esc(m.content||'（空消息）')+'</div>';const d=document.createElement('div');d.id='rcv';d.innerHTML='<div><small>'+(me?'你':esc((P(cur)||{}).name||'对方'))+' 撤回的消息'+(m.t?' · '+hm(m.t):'')+'</small>'+body+'<button type="button">关闭</button></div>';d.onclick=e=>{if(e.target===d||e.target.tagName==='BUTTON')d.remove()};document.body.appendChild(d)}
 function recalledMenu(i){const h=S.chats[cur],m=h&&h[i];if(!m)return;showMsgMenu([[{label:'查看被撤回的内容',icon:'eye',run:()=>showRecalled(m)}],[{label:'删除这条撤回提示',icon:'trash',danger:1,run:()=>{h.splice(i,1);save();draw()}}]])}
-$('#msgs').addEventListener('pointerdown',e=>{const r=e.target.closest('.r,.recalled-row');if(!r||r.dataset.i===undefined||e.target.closest('.av')||(e.target.closest('button')&&!e.target.closest('.voice-msg')))return;msgLongPressed=false;const i=+r.dataset.i,isRc=r.classList.contains('recalled-row');msgPressTimer=setTimeout(()=>{msgLongPressed=true;isRc?recalledMenu(i):messageMenu(i)},520)});
+$('#msgs').addEventListener('pointerdown',e=>{const r=e.target.closest('.r,.recalled-row');if(!r||r.dataset.i===undefined||e.target.closest('.av')||(e.target.closest('button')&&!e.target.closest('.voice-msg,.mio-photo-card')))return;msgLongPressed=false;const i=+r.dataset.i,isRc=r.classList.contains('recalled-row');msgPressTimer=setTimeout(()=>{msgLongPressed=true;isRc?recalledMenu(i):messageMenu(i)},520)});
 ['pointerup','pointercancel','pointerleave'].forEach(ev=>$('#msgs').addEventListener(ev,()=>{if(msgPressTimer)clearTimeout(msgPressTimer);msgPressTimer=null}));
 
 (function(){
@@ -8062,7 +8106,7 @@ $('#msgs').addEventListener('pointerdown',e=>{const r=e.target.closest('.r,.reca
   box.addEventListener('touchstart',e=>{
     if(multiSelectMode||e.touches.length!==1){st=null;return}
     const r=e.target.closest('.r');
-    if(!r||r.dataset.i===undefined||r.classList.contains('recalled-row')||e.target.closest('button,input,textarea,[data-thought-i]')){st=null;return}
+    if(!r||r.dataset.i===undefined||r.classList.contains('recalled-row')||e.target.closest('button:not(.mio-photo-card),input,textarea,[data-thought-i]')){st=null;return}
     st={r,x:e.touches[0].clientX,y:e.touches[0].clientY,lock:0,ready:false,ic:null,pos:r.style.position}
   },{passive:true});
   box.addEventListener('touchmove',e=>{
@@ -8100,6 +8144,7 @@ $('#msgs').onclick=e=>{
  const rcRow=e.target.closest('.recalled-row');if(rcRow){if(multiSelectMode)return;const rm=(S.chats[cur]||[])[+rcRow.dataset.i];if(rm)showRecalled(rm);return}
  const r=e.target.closest('.r');if(!r)return;const i=+r.dataset.i;if(!Number.isFinite(i))return;
  if(multiSelectMode){if(selectedMsgIndices.has(i))selectedMsgIndices.delete(i);else selectedMsgIndices.add(i);draw();return}
+ const photo=e.target.closest('.mio-photo-card');if(photo){flipChatImage(photo);return}
  const mm=S.chats[cur][i],cc=CC(cur),target=cc.trTo||'简体中文';
  if(cc.trOn&&mm&&mm.role==='assistant'&&!mm.narr&&!mm.recalled&&!mm.image&&!mm.stk&&!mm.audio&&!mm.voiceMessage&&!mm.call
   &&!mm.fcard&&!mm.xj&&!mm.yt&&!mm.transfer&&mm.content&&e.target.closest('.m')
