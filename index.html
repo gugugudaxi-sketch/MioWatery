@@ -1665,6 +1665,7 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 .of-zh{margin-top:6px}.of-zh:first-child{margin-top:0}.of-or{font-size:12.5px;line-height:1.6;color:var(--sub);margin-top:2px}
 .of-wb{display:flex;align-items:center;gap:10px;padding:12px 14px}.of-wb small{margin-left:auto}.of-sub .of-mini{margin-left:auto}
 .of-b{font-size:15px;line-height:1.85;color:var(--ink);word-break:break-word}
+.of-reply-count{margin-top:4px;text-align:right;color:var(--sub);font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums}
 .of-m.me .of-b{display:inline-block;text-align:left;background:var(--p);border-radius:14px;padding:10px 14px}
 .of-empty{color:var(--sub);text-align:center;font-size:14px;margin:40px 24px;line-height:1.7}
 .of-bar{display:flex;gap:8px;padding:6px 20px;flex:none}
@@ -4042,11 +4043,17 @@ function ofReplyRich(record,pid,voice=false,field='content'){
  const body=split>0&&split<content.length?rich(content.slice(0,split))+'<div data-of-cont-start>'+rich(content.slice(split))+'</div>':rich(content);
  return body+(fallback?storyTranslationSlot({translation:fallback},generatedTranslationTarget(pid),ofFmt,'div'):'');
 }
+function ofReplyCount(message){
+ const text=String(message.content||''),start=Number(message.readFrom);
+ const reply=start>0&&start<text.length?text.slice(start):text;
+ return (storyOriginal(reply).match(/[\p{L}\p{N}]/gu)||[]).length;
+}
 function ofMsgHtml(m,i){
  const me=m.role==='user',p=P(ofS().char)||{},text=m.content||'';
  const voice=!me&&ofD()?.voiceDialogue&&(m.voiceLines||(!m.npcActors?.length));
  const body=me?ofFmt(text).replace(/\n/g,'<br>'):ofReplyRich(m,p.id||'',voice);
- return `<div class="of-m ${me?'me':'ta'}" data-i="${i}" data-of-time="${esc(String(m.t??''))}"><div class="of-n">${ofNameHtml(me,p)}${me?'':ofNpcAvatars(m,p)}</div><div class="of-b">${body}</div></div>`;
+ const count=m.role==='assistant'&&text?`<div class="of-reply-count">${ofReplyCount(m)} 字</div>`:'';
+ return `<div class="of-m ${me?'me':'ta'}" data-i="${i}" data-of-time="${esc(String(m.t??''))}"><div class="of-n">${ofNameHtml(me,p)}${me?'':ofNpcAvatars(m,p)}</div><div class="of-b">${body}${count}</div></div>`;
 }
 function ofMainView(){
   const d=ofD(),box=$('#of-body');
