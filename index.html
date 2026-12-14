@@ -1910,16 +1910,13 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 .mio-chat-dialog-body label{display:grid;gap:7px;font-size:13px;margin-top:14px}
 .mio-chat-dialog-body textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:56px;border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--p);color:var(--ink);font:inherit;font-size:16px}
 .mio-photo-preview{display:block;max-width:100%;max-height:min(30dvh,200px);margin:auto;object-fit:contain;border-radius:12px}
-.mio-photo-card{display:block;width:min(220px,58vw);padding:0;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;perspective:700px;cursor:pointer}
+.mio-photo-card{display:block;padding:0;border:0;background:none;color:var(--ink);font:inherit;perspective:700px;cursor:pointer}
 .mio-photo-card:focus-visible{outline:2px solid currentColor;outline-offset:3px}
-.mio-photo-card-inner{display:grid;min-height:106px;transform-style:preserve-3d;transition:transform .34s ease}
+.mio-photo-card-inner{position:relative;display:block;transform-style:preserve-3d;transition:transform .34s ease}
 .mio-photo-card[aria-expanded=true] .mio-photo-card-inner{transform:rotateY(180deg)}
-.mio-photo-card-front,.mio-photo-card-back{grid-area:1/1;min-width:0;border-radius:12px;backface-visibility:hidden}
-.mio-photo-card-front{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--p)}
-.mio-photo-card-front img{display:block;width:100%;max-height:320px;object-fit:contain}
-.mio-photo-card-tag{position:absolute;bottom:7px;right:7px;padding:3px 7px;border-radius:9px;background:#161616cc;color:white;font-size:11px}
-.mio-photo-card-back{box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:13px;background:var(--p);transform:rotateY(180deg);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
-.mio-photo-card-back strong{font-size:11px;color:var(--sub)}
+.mio-photo-card-front,.mio-photo-card-back{display:block;backface-visibility:hidden}
+.mio-photo-card-back{position:absolute;inset:0;display:flex;flex-direction:column;overflow:auto;padding:8px;border-radius:12px;background:var(--p);transform:rotateY(180deg);text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.mio-photo-card-back span{display:block;margin:auto}
 @media(prefers-reduced-motion:reduce){.mio-photo-card-inner{transition:none}}
 .mio-chat-dialog-actions{display:flex;gap:9px;margin-top:17px}
 .mio-chat-dialog-actions button{flex:1;min-height:44px;border:0;border-radius:18px;background:var(--p);color:var(--ink);font:inherit;font-size:15px;font-weight:650}
@@ -7834,8 +7831,8 @@ function renderChatImage(el,message){
  const image=document.createElement('img');
  image.src=message.image;image.alt='聊天图片';
  const imageHint=message.role==='user'&&String(message.imageHint||'').trim();
+ image.style.cssText='display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px';
  if(!imageHint){
-  image.style.cssText='display:block;max-width:min(240px,62vw);max-height:320px;object-fit:contain;border-radius:12px';
   if(message.content)image.style.marginTop='6px';
   el.appendChild(image);return;
  }
@@ -7844,7 +7841,7 @@ function renderChatImage(el,message){
  if(message.content)card.style.marginTop='6px';
  card.setAttribute('aria-expanded','false');
  card.setAttribute('aria-label','查看图片暗示');
- card.innerHTML='<span class="mio-photo-card-inner"><span class="mio-photo-card-front"><span class="mio-photo-card-tag">看暗示</span></span><span class="mio-photo-card-back" aria-hidden="true"><strong>图片暗示</strong><span></span></span></span>';
+ card.innerHTML='<span class="mio-photo-card-inner"><span class="mio-photo-card-front"></span><span class="mio-photo-card-back" aria-hidden="true"><span></span></span></span>';
  card.querySelector('.mio-photo-card-front').prepend(image);
  card.querySelector('.mio-photo-card-back span').textContent=imageHint;
  el.appendChild(card);
