@@ -1906,7 +1906,7 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 .mio-chat-dialog::backdrop{background:var(--shade)}
 .mio-chat-dialog h2{font-size:17px;margin:0 0 10px;line-height:1.35}
 .mio-chat-dialog-body p{margin:0;line-height:1.55;overflow-wrap:anywhere}
-.mio-chat-dialog-body .mio-invite-place{margin-top:14px;padding:10px 12px;border-radius:13px;background:var(--p);color:var(--sub);font-size:13px}
+.mio-invite-place{margin-top:14px;padding:10px 12px;border-radius:13px;background:var(--p);color:var(--sub);font-size:13px}
 .mio-chat-dialog-body label{display:grid;gap:7px;font-size:13px;margin-top:14px}
 .mio-chat-dialog-body textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:56px;border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--p);color:var(--ink);font:inherit;font-size:16px}
 .mio-photo-preview{display:block;max-width:100%;max-height:min(30dvh,200px);margin:auto;object-fit:contain;border-radius:12px}
@@ -1921,8 +1921,15 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 .mio-chat-dialog-actions{display:flex;gap:9px;margin-top:17px}
 .mio-chat-dialog-actions button{flex:1;min-height:44px;border:0;border-radius:18px;background:var(--p);color:var(--ink);font:inherit;font-size:15px;font-weight:650}
 .mio-chat-dialog-actions button:last-child{background:var(--me);color:var(--me-ink)}
-.mio-invite-link{display:block;margin-top:8px;padding:0;border:0;background:transparent;color:inherit;text-decoration:underline;font:inherit;font-size:12px}
-.mio-invite-link:disabled{text-decoration:none;opacity:.65}
+#msgs .r .m.mio-invite-card{box-sizing:border-box;width:min(256px,62vw);max-width:100%;padding:14px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);box-shadow:0 3px 14px #0000000c;white-space:normal}
+#msgs .m.mio-invite-card::before,#msgs .m.mio-invite-card::after{content:none}
+.mio-invite-card h3{font-size:14px;font-weight:700;margin:0 0 6px}
+.mio-invite-card-body p{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.mio-invite-card .mio-invite-place{margin-top:9px}
+.mio-invite-card-action,.mio-invite-card-status{display:block;width:100%;margin-top:11px;padding:7px 8px;border:0;border-radius:13px;font:inherit;font-size:12px;text-align:center}
+.mio-invite-card-action{min-height:38px;background:var(--me);color:var(--me-ink)}
+.mio-invite-card-status{background:var(--p);color:var(--sub)}
+.mio-invite-card-status[data-status=accepted]{color:var(--ink)}
 </style>
 <style id="ucss"></style>
 
@@ -8590,16 +8597,35 @@ function parseOfflineInvite(value){
  const place=typeof value.place==='string'?value.place.trim().slice(0,60):'';
  return {text,place,status:'pending'};
 }
+function renderOfflineInviteBody(body,invite){
+ const text=document.createElement('p');
+ text.textContent=invite.text;body.appendChild(text);
+ if(invite.place){
+  const detail=document.createElement('p');
+  detail.className='mio-invite-place';detail.textContent='见面地点 · '+invite.place;body.appendChild(detail);
+ }
+}
 function renderOfflineInvite(el,message){
- const invite=message.offlineInvite,button=document.createElement('button');
- button.type='button';button.className='mio-invite-link';
- button.textContent=({pending:'查看线下邀约',accepted:'已接受线下邀约',declined:'已婉拒线下邀约'})[invite.status]||'线下邀约';
- button.disabled=invite.status!=='pending'||invite.pid!==cur;
- button.onclick=event=>{
-  event.stopPropagation();
-  if(!multiSelectMode)showOfflineInvite(cur,S.activeUserProfile,message);
- };
- el.append(document.createTextNode(invite.text),button);
+ const invite=message.offlineInvite;
+ el.classList.add('mio-invite-card');
+ el.innerHTML='<h3>线下邀约</h3><div class="mio-invite-card-body"></div>';
+ renderOfflineInviteBody(el.querySelector('.mio-invite-card-body'),invite);
+ if(invite.status==='pending'&&invite.pid===cur){
+  const button=document.createElement('button');
+  button.type='button';button.className='mio-invite-card-action';button.textContent='查看邀约';
+  button.onclick=event=>{
+   if(multiSelectMode)return;
+   event.stopPropagation();
+   showOfflineInvite(cur,S.activeUserProfile,message);
+  };
+  el.appendChild(button);
+  return;
+ }
+ const status=document.createElement('div');
+ status.className='mio-invite-card-status';
+ status.dataset.status=invite.status;
+ status.textContent=({accepted:'已接受',declined:'已婉拒'})[invite.status]||'待回应';
+ el.appendChild(status);
 }
 function showOfflineInvite(pid,account,message){
  const invite=message.offlineInvite;
@@ -8607,13 +8633,7 @@ function showOfflineInvite(pid,account,message){
   (S.chats[pid]||[]).includes(message)&&!message.recalled&&invite.status==='pending';
  if(!current()||document.querySelector('.mio-chat-dialog[open]'))return;
  const dialog=chatActionDialog((P(pid)?.name||'对方')+'发来线下邀约');
- const body=dialog.querySelector('.mio-chat-dialog-body');
- const text=document.createElement('p');
- text.textContent=invite.text;body.appendChild(text);
- if(invite.place){
-  const detail=document.createElement('p');
-  detail.className='mio-invite-place';detail.textContent='见面地点 · '+invite.place;body.appendChild(detail);
- }
+ renderOfflineInviteBody(dialog.querySelector('.mio-chat-dialog-body'),invite);
  chatDialogButtons(dialog,'婉拒','接受',()=>{
   if(!current())return dialog.close();
   if(OF.busy||OF.mem)return toast('线下剧情正在处理中，请稍等');
