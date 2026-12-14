@@ -3436,8 +3436,8 @@ setTimeout(function(){finish(false)},7600);
       <label>随机度（温度）</label><input id="c-temp" type="number" step="0.1" min="0" max="2">
       <label>携带的历史消息条数</label><input id="c-hist" type="number" min="0" max="100">
       <label class="chk" style="margin-top:16px"><input type="checkbox" id="c-stream">流式输出</label>
-      <label class="chk" style="margin-top:10px"><input type="checkbox" id="c-reply-tool">工具调用提交聊天回复</label>
-      <p class="note">开启后，模型通过指定工具提交正文，再由水汪汪显示为聊天气泡。需要模型和接口支持强制工具调用。</p>
+      <label class="chk" style="margin-top:10px"><input type="checkbox" id="c-reply-tool">工具调用提交回复</label>
+      <p class="note">开启后，线上聊天、线下剧情和番外都通过指定工具提交正文。需要模型和接口支持强制工具调用。</p>
       <label class="chk" style="margin-top:10px"><input type="checkbox" id="c-rsn">显示思维链（模型返回时才有）</label>
 </div>
       <button class="btn fill" id="test">测试连接</button><p class="note" id="tres">浏览器直连接口需要服务端允许跨域请求（CORS）。不支持时可使用自己的中转地址。</p>
@@ -4024,6 +4024,12 @@ function ofMsgHtml(m,i){
   split>0&&split<text.length?ofRich(text.slice(0,split),p.id||'',voice)+'<div data-of-cont-start>'+ofRich(text.slice(split),p.id||'',voice)+'</div>':ofRich(text,p.id||'',voice);
  return `<div class="of-m ${me?'me':'ta'}" data-i="${i}" data-of-time="${esc(String(m.t??''))}"><div class="of-n">${ofNameHtml(me,p)}${me?'':ofNpcAvatars(m,p)}</div><div class="of-b">${body}</div></div>`;
 }
+function ofConvertText(text,pid){
+ const source=storyOriginal(text),plan=storyTranslationPlan(text,pid);
+ const translated=plan.rows.some(row=>row.translation)&&plan.rows.every(row=>!row.source||row.translation)?
+   plan.rows.map(row=>row.translation||row.original).join('\n'):'';
+ openReplyConversion({content:source,tr:translated,trLang:plan.lang},pid);
+}
 function ofMainView(){
   const d=ofD(),box=$('#of-body');
   box.innerHTML=`<div class="of-list" id="of-list">${d.msgs.length?d.msgs.map(ofMsgHtml).join(''):'<p class="of-empty">线下场景还没开始。<br>写下你的动作或第一句话，或直接点发送，让 TA 先开场。</p>'}</div><div class="of-bar"><button id="of-re" type="button">重回</button><button id="of-cont" type="button">继续</button><button id="of-memb" type="button">记忆 ${d.mem.length}</button><button id="of-scn" type="button">第${d.sceneNo+1}幕</button><button id="of-set" type="button">设置</button></div><div class="of-in"><textarea id="of-ta" rows="1" placeholder="写下你的动作或对白…"></textarea><button id="of-send" type="button">${OF.busy&&OF.kind==='main'?'终止':'发送'}</button></div>`;
@@ -4031,7 +4037,7 @@ function ofMainView(){
   if(OF.busy&&OF.kind==='main'&&OF.draw&&OF.dch===ofS().char){OF.draw(OF.lt);['#of-re','#of-cont'].forEach(q=>{const b=$(q);if(b)b.disabled=true})}
   const ta=$('#of-ta');ta.oninput=()=>{ta.style.height='auto';ta.style.height=Math.min(120,ta.scrollHeight)+'px'};
   $('#of-send').onclick=ofSend;$('#of-re').onclick=()=>ofRedoDlg();$('#of-cont').onclick=()=>ofGen('cont');$('#of-memb').onclick=ofMemMenu;$('#of-scn').onclick=ofSceneMenu;$('#of-set').onclick=ofSettings;
-  l.onclick=e=>{const m=e.target.closest('.of-m[data-i]');if(!m||OF.busy)return;const i=+m.dataset.i;iosSheet({title:'这条消息',items:[{label:'复制',run:()=>ofCopy(ofZh(d.msgs[i].content))},...(d.msgs[i].role==='assistant'?[{label:'重回',run:()=>ofRedoDlg(i)}]:[]),{label:'删除',red:true,run:()=>{d.msgs.splice(i,1);save();ofRender()}}]})};
+  l.onclick=e=>{const m=e.target.closest('.of-m[data-i]');if(!m||OF.busy)return;const i=+m.dataset.i;iosSheet({title:'这条消息',items:[{label:'复制',run:()=>ofCopy(ofZh(d.msgs[i].content))},...(d.msgs[i].role==='assistant'?[{label:'转换正文',run:()=>ofConvertText(d.msgs[i].content,ofS().char)},{label:'重回',run:()=>ofRedoDlg(i)}]:[]),{label:'删除',red:true,run:()=>{d.msgs.splice(i,1);save();ofRender()}}]})};
 }
 function ofStop(){if(OF.ctl){OF.stopped=1;OF.ctl.abort()}}
 function ofSend(){if(OF.busy){if(OF.kind==='main'&&OF.ctl)ofStop();else toast('番外正在生成中，请稍等');return}const d=ofD(),ta=$('#of-ta');if(!d)return;const t=(ta&&ta.value||'').trim();if(t){d.msgs.push({role:'user',content:t,t:Date.now()});ta.value='';save()}ofGen('reply')}
@@ -4045,7 +4051,7 @@ function ofNpcTurn(p,d){
  const chosen=new Set([d.npcInvite,...allowed.filter(n=>n.name&&recent.includes(n.name)).map(n=>n.id),...(last?.npcNext||[]),...(last?.npcActors||[]).filter(id=>!(last?.npcLeft||[]).includes(id))]);
  return {allowed,loaded:allowed.filter(n=>chosen.has(n.id)),invite:allowed.find(n=>n.id===d.npcInvite)?.id};
 }
-function ofNpcPrompt(turn){
+function ofNpcPrompt(turn,toolMode=false){
  if(!turn.allowed.length)return '';
  const describe=n=>{
   const cc=CC(n.id);
@@ -4055,7 +4061,7 @@ function ofNpcPrompt(turn){
     .map(m=>'['+(m.t?tsAI(m.t):'时间未记录')+'] '+(m.role==='user'?(S.me.name||'用户'):n.name)+'：'+String(m.content).slice(0,220)).join('\n');
   return {id:n.id,name:n.name,bio:n.bio,persona:String(n.prompt||'').slice(0,2400),memories,history};
  };
- return '\n\n【线下 NPC】按剧情决定是否出场，可一位也不出场。若明确点名邀请，优先安排该人出场。没有载入资料的人只可提到或安排下轮出场；已经载入的人也只有在实际在场、参与或亲历时才算出场。线上时间戳供角色接续已有约定，不等于本幕剧情时间。每份线上私聊和记忆只属于对应 NPC，不得让 Char 或其他人凭空知道。换场或离场要随场景调整，结束时只给当事人记录亲历和明确获知的事。正文保持原格式。末尾另起一行输出 <npc-scene>{"present":["本轮实际在场或亲历的NPC ID，包括本轮中途离开的人"],"left":["本轮退场且结束时已离开的NPC ID"],"next":["下轮实际可能出场的NPC ID"]}</npc-scene>。数组可以留空。已经退场且这轮没再次入场的人不要写进 present 或 next。正文里用完整名字明确标识每个 present 的 NPC。\n可出场名单：'+JSON.stringify(turn.allowed.map(n=>({id:n.id,name:n.name,bio:n.bio})))+'\n本轮已经载入：'+JSON.stringify(turn.loaded.map(describe))+(turn.invite?'\n用户手动邀请这位 NPC 下轮出场：'+JSON.stringify(turn.invite):'');
+ return '\n\n【线下 NPC】按剧情决定是否出场，可一位也不出场。若明确点名邀请，优先安排该人出场。没有载入资料的人只可提到或安排下轮出场；已经载入的人也只有在实际在场、参与或亲历时才算出场。线上时间戳供角色接续已有约定，不等于本幕剧情时间。每份线上私聊和记忆只属于对应 NPC，不得让 Char 或其他人凭空知道。换场或离场要随场景调整，结束时只给当事人记录亲历和明确获知的事。正文保持原格式。'+(toolMode?'把 NPC 的 ID 清单放进工具参数 npc_scene，不要把清单写入正文。present 包含本轮实际出场或亲历的人，left 包含本轮退场且结束时已离开的人，next 包含下轮实际可能出场的人。':"末尾另起一行输出 <npc-scene>{\"present\":[\"本轮实际在场或亲历的NPC ID，包括本轮中途离开的人\"],\"left\":[\"本轮退场且结束时已离开的NPC ID\"],\"next\":[\"下轮实际可能出场的NPC ID\"]}</npc-scene>。")+'数组可以留空。已经退场且这轮没再次入场的人不要写进 present 或 next。正文里用完整名字明确标识每个 present 的 NPC。\n可出场名单：'+JSON.stringify(turn.allowed.map(n=>({id:n.id,name:n.name,bio:n.bio})))+'\n本轮已经载入：'+JSON.stringify(turn.loaded.map(describe))+(turn.invite?'\n用户手动邀请这位 NPC 下轮出场：'+JSON.stringify(turn.invite):'');
 }
 function ofNpcSplit(raw,turn){
  const text=String(raw||'');
@@ -4090,10 +4096,45 @@ function ofSys(p){
   if(online)sys+='\n\n【最近的线上聊天】线上和线下是同一条时间线，下面是线上刚发生的事，你都记得；线下场景自然承接这些（聊过的话题、约定、情绪），但本次线下剧情往哪走仍以线下对话为准，不要被线上的旧话题拖着走。\n'+online;
   return sys;
 }
+const OFFLINE_REPLY_TOOL='submit_story_reply';
+const OFFLINE_NPC_SCHEMA={
+  type:'object',additionalProperties:false,required:['present','left','next'],
+  properties:{present:{type:'array',items:{type:'string'}},left:{type:'array',items:{type:'string'}},next:{type:'array',items:{type:'string'}}}
+};
+function offlineToolText(args,kind){
+  if(typeof args.body!=='string'||!args.body.trim())throw new Error('工具参数 body 没有正文');
+  if(kind==='fan'){
+    if(typeof args.title!=='string'||!args.title.trim()||/[\r\n]/.test(args.title.trim()))throw new Error('工具参数 title 必须是一行标题');
+    return args.title.trim()+'\n\n'+args.body.trim();
+  }
+  const body=args.body.split(/<npc-scene(?:>|$)/i,1)[0].trim();
+  if(!body)throw new Error('工具参数 body 没有正文');
+  const scene=args.npc_scene;
+  if(scene===undefined)return body;
+  if(!scene||!['present','left','next'].every(key=>Array.isArray(scene[key])&&scene[key].every(id=>typeof id==='string'))){
+    throw new Error('工具参数 npc_scene 里的 NPC 清单格式无效');
+  }
+  const {present,left,next}=scene;
+  return body+'\n<npc-scene>'+JSON.stringify({present,left,next})+'</npc-scene>';
+}
+async function askOfflineStory(messages,onChunk,signal,toolMode,kind){
+  if(!toolMode)return ask(messages,onChunk,undefined,undefined,signal);
+  const fan=kind==='fan';
+  const properties={body:{type:'string',description:'完整的线下故事正文，保留段落、对白、译文及语音标记。'}};
+  const required=['body'];
+  if(fan){properties.title={type:'string',description:'单行番外标题'};required.push('title')}
+  else properties.npc_scene=OFFLINE_NPC_SCHEMA;
+  const detail=fan?'标题放进 title，正文放进 body。':'只把正文放进 body，NPC 清单另填 npc_scene。';
+  const prompt={role:'system',content:'【线下回复提交】调用 submit_story_reply 恰好一次。'+detail+' 原有正文格式规则仍然适用。'};
+  const params={type:'object',properties,required,additionalProperties:false};
+  const args=await callOutputTool([...messages,prompt],OFFLINE_REPLY_TOOL,'向线下故事提交正文',params,undefined,signal);
+  if(signal?.aborted)throw new Error('已终止');
+  return offlineToolText(args,kind);
+}
 async function ofGen(mode,note,idx){
   if(OF.busy)return toast('正在生成中，请稍等');
   const p=P(ofS().char),d=ofD();if(!p||!d)return;if(!S.cfg.key)return toast('请先在设置里填写 API Key');
-  const profile=S.activeUserProfile,readKey=ofReadingKey(d),markVoice=!!d.voiceDialogue;
+  const profile=S.activeUserProfile,readKey=ofReadingKey(d),markVoice=!!d.voiceDialogue,toolMode=!!S.cfg.replyToolEnabled;
   const removed=[],sep='\n\n';let base='';
   if(mode==='redo'){if(typeof idx==='number'&&idx>=0&&idx<d.msgs.length){d.msgs.splice(idx).reverse().forEach(m=>removed.push(m))}while(d.msgs.length&&d.msgs[d.msgs.length-1].role==='assistant')removed.push(d.msgs.pop())}
   if(mode==='cont'){const l=d.msgs[d.msgs.length-1];if(l&&l.role==='assistant')base=l.content;else mode='reply'}
@@ -4125,9 +4166,9 @@ async function ofGen(mode,note,idx){
     const weather=await chatWeatherPrompt(p,profile,true);
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     if(OF.ctl.signal.aborted)throw new Error('已终止');
-    const raw=await ask([{role:'system',content:ofSys(p)+weather+ofNpcPrompt(turn)+(markVoice?'\n\n【线下语音】只在 Char 本人说出口的独立对白行开头加 [CHAR]，例如 [CHAR] “你回来啦。”。若需要译文，照常用 ||| 接在引号后。旁白、用户和 NPC 的对白都不要加 [CHAR]。':'')},...hist],t=>{
+    const raw=await askOfflineStory([{role:'system',content:ofSys(p)+weather+ofNpcPrompt(turn,toolMode)+(markVoice?'\n\n【线下语音】只在 Char 本人说出口的独立对白行开头加 [CHAR]，例如 [CHAR] “你回来啦。”。若需要译文，照常用 ||| 接在引号后。旁白、用户和 NPC 的对白都不要加 [CHAR]。':'')},...hist],t=>{
       const visible=ofMarkedVoice(ofNpcSplit(t,turn).body).body;OF.lt=base?base+sep+visible:visible;draw(OF.lt);
-    },undefined,undefined,OF.ctl.signal);
+    },OF.ctl.signal,toolMode,'scene');
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     const valid=new Set(ofNpcRoster(p).map(n=>n.id));
     const parsed=ofNpcSplit(raw,turn),present=parsed.present.filter(id=>valid.has(id)),next=parsed.next.filter(id=>valid.has(id));
@@ -4316,7 +4357,14 @@ function ofScenesView(openId){const d=ofD(),w=$('#v-offline .of-wrap');if(!d||!w
   ov.querySelectorAll('[data-sc]').forEach(c=>c.onclick=()=>read(c.dataset.sc))};
  const read=id=>{const s=d.scenes.find(x=>x.id===id);if(!s)return list();
   ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">第${s.no}幕</button></h1></div><div class="of-list">${s.msgs.map(ofMsgHtml).join('')}</div><div class="of-bar"><button id="of-scd" type="button">删除这一幕</button></div>`;
-  ofBindVoice(ov.querySelector('.of-list'),s.msgs,d,P(ofS().char));
+  const messages=ov.querySelector('.of-list');
+  ofBindVoice(messages,s.msgs,d,P(ofS().char));
+  messages.onclick=e=>{
+    if(e.target.closest('button,a'))return;
+    const row=e.target.closest('.of-m[data-i]'),message=row&&s.msgs[Number(row.dataset.i)];
+    if(message?.role!=='assistant')return;
+    iosSheet({title:'这条消息',items:[{label:'转换正文',run:()=>ofConvertText(message.content,ofS().char)}]});
+  };
   ov.querySelector('#of-ovx').onclick=()=>{ofStopVoice();list()};
   ov.querySelector('#of-scd').onclick=()=>{if(!confirm('删除第'+s.no+'幕？删除后无法恢复（已生成的记忆会保留）。'))return;d.scenes=d.scenes.filter(x=>x.id!==id);save();list()}};
  w.appendChild(ov);openId?read(openId):list()}
@@ -4415,12 +4463,12 @@ function ofWbView(cb){
 }
 function ofFanView(){
   const d=ofD(),o=ofS(),sub=o.fanSub==='fav'?'fav':'gen',box=$('#of-body');
-  const card=(x,fav)=>`<div class="of-card" data-id="${x.id}"><h3>${esc(x.titleOr||x.title||'无题')}</h3>${x.titleOr&&x.title&&d.showTr!==false?`<small>${esc(x.title)}</small><br>`:''}<small>${x.createdAt?new Date(x.createdAt).toLocaleString('zh-CN',{hour12:false}):''}${x.theme?' · '+esc(x.theme):''}</small><div class="of-b">${ofRich(x.body,o.char||'')}</div><div class="of-ops"><button class="of-mini" data-a="fav" type="button">${d.fav.some(f=>f.id===x.id)?'取消收藏':'收藏'}</button><button class="of-mini" data-a="copy" type="button">复制</button>${fav?'':'<button class="of-mini" data-a="redo" type="button">重回</button><button class="of-mini" data-a="del" type="button">删除</button>'}</div></div>`;
+  const card=(x,fav)=>`<div class="of-card" data-id="${x.id}"><h3>${esc(x.titleOr||x.title||'无题')}</h3>${x.titleOr&&x.title&&d.showTr!==false?`<small>${esc(x.title)}</small><br>`:''}<small>${x.createdAt?new Date(x.createdAt).toLocaleString('zh-CN',{hour12:false}):''}${x.theme?' · '+esc(x.theme):''}</small><div class="of-b">${ofRich(x.body,o.char||'')}</div><div class="of-ops"><button class="of-mini" data-a="fav" type="button">${d.fav.some(f=>f.id===x.id)?'取消收藏':'收藏'}</button><button class="of-mini" data-a="copy" type="button">复制</button><button class="of-mini" data-a="convert" type="button">转换正文</button>${fav?'':'<button class="of-mini" data-a="redo" type="button">重回</button><button class="of-mini" data-a="del" type="button">删除</button>'}</div></div>`;
   const favItem=x=>`<button class="of-fi" type="button" data-fid="${x.id}"><i class="of-fi-i"><b></b></i><span class="of-fi-t"><b>${esc(x.titleOr||x.title||'无题')}</b><small>${x.createdAt?new Date(x.createdAt).toLocaleDateString('zh-CN'):''}　·　${x.theme?esc(String(x.theme).slice(0,16)):'自由发挥'}　·　${ofZh(x.body).replace(/\s/g,'').length}字</small></span><span class="of-fi-c">›</span></button>`;
   const openFav=id=>{const x=d.fav.find(i=>i.id===id),w=$('#v-offline .of-wrap');if(!x||!w)return;const ov=document.createElement('div');ov.className='of-ov';
     ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">番外</button></h1></div><div class="of-fan">${card(x,1)}</div>`;
     ov.querySelector('#of-ovx').onclick=()=>ov.remove();
-    ov.querySelector('.of-fan').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='copy')ofCopy((x.title?x.title+'\n\n':'')+ofZh(x.body));else if(b.dataset.a==='fav'){const k=d.fav.findIndex(f=>f.id===id);if(k>=0)d.fav.splice(k,1);save();ov.remove();ofRender();toast('已取消收藏')}};
+    ov.querySelector('.of-fan').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='copy')ofCopy((x.title?x.title+'\n\n':'')+ofZh(x.body));else if(b.dataset.a==='convert')ofConvertText(x.body,o.char);else if(b.dataset.a==='fav'){const k=d.fav.findIndex(f=>f.id===id);if(k>=0)d.fav.splice(k,1);save();ov.remove();ofRender();toast('已取消收藏')}};
     w.appendChild(ov)};
   const head=`<div class="of-sub"><button id="of-s1" class="${sub==='gen'?'on':''}" type="button">生成</button><button id="of-s2" class="${sub==='fav'?'on':''}" type="button">收藏夹（${d.fav.length}）</button><button class="of-mini" id="of-fset" type="button">设置</button></div>`;
   const gen=`<textarea id="of-theme" rows="3" placeholder="想看什么番外？例如：下雨天的便利店、平行世界、后日谈。留空则由 TA 自由发挥">${esc(OF.theme)}</textarea><button class="of-gen" id="of-fgen" type="button">${OF.busy&&OF.kind==='fan'?'终止':'生成番外'}</button><div class="of-card" id="of-flive" style="${OF.busy&&OF.kind==='fan'?'display:block':'display:none'}"><div class="of-b">${OF.busy&&OF.kind==='fan'?(OF.live?ofRich(OF.live):'<span style="color:var(--sub)">…</span>'):''}</div></div>`;
@@ -4430,6 +4478,7 @@ function ofFanView(){
   box.querySelector('.of-fan').onclick=e=>{const fi=e.target.closest('[data-fid]');if(fi){openFav(fi.dataset.fid);return}const b=e.target.closest('[data-a]'),c=e.target.closest('.of-card[data-id]');if(!b||!c)return;const id=c.dataset.id,x=d.fan.find(i=>i.id===id)||d.fav.find(i=>i.id===id);if(!x)return;const a=b.dataset.a;
     if(a==='copy')ofCopy((x.title?x.title+'\n\n':'')+ofZh(x.body));
     else if(a==='fav'){const k=d.fav.findIndex(f=>f.id===id);if(k>=0)d.fav.splice(k,1);else d.fav.unshift({...x,favAt:Date.now()});save();ofRender();toast(k>=0?'已取消收藏':'已收藏')}
+    else if(a==='convert')ofConvertText(x.body,o.char);
     else if(a==='redo')ofFanRedoDlg(id);
     else if(a==='del'){if(!confirm('删除这篇番外？（已收藏的副本不受影响）'))return;d.fan=d.fan.filter(i=>i.id!==id);save();ofRender()}};
 }
@@ -4447,11 +4496,13 @@ function ofFanRedoDlg(id){
 }
 async function ofFanGen(theme,redoId,note){
   if(OF.busy)return toast('正在生成中，请稍等');const p=P(ofS().char),d=ofD();if(!p||!d)return;if(!S.cfg.key)return toast('请先在设置里填写 API Key');
+  const profile=S.activeUserProfile,toolMode=!!S.cfg.replyToolEnabled;
   OF.busy=1;OF.kind='fan';OF.live='';OF.stopped=0;OF.ctl=new AbortController();const btn=$('#of-fgen'),live=$('#of-flive');if(btn)btn.textContent='终止';if(live){live.style.display='block';live.querySelector('.of-b').innerHTML='<span style="color:var(--sub)">…</span>'}
   try{
     const redoTip=redoId?'\n\n（重回要求：上一版已丢弃，请重新写一篇，不要沿用上一版的情节和措辞。'+(note?'上一版的问题与改进方向：'+note+'。':'')+'不要提及这条说明。）':'';
-    const sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...d.msgs.slice(-6)],false,{noTr:true,wbIds:d.wb||undefined})[0].content+storyLanguageRule(p,CC(p.id).trTo||'简体中文')+'\n\n【番外创作】请用小说笔法写。'+ofPov(d)+'对白放进引号里（日语用「」，其他语言用“”），为你（'+p.name+'）和用户「'+(S.me.name||'用户')+'」写一篇番外（日常、平行世界、后日谈或某个未被写出的片段都可以），贴合人设和你们已有的关系与共同经历，可自然参考线上聊天和线下记忆，但不要照抄。第一行只写标题（不加书名号、引号、井号），空一行后是正文，正文 500-1000 字。不输出 JSON 和 Markdown，不替用户做过多决定。\n\n'+OFF_RULE;
-    const out=ofScrub(String(await ask([{role:'system',content:sys},{role:'user',content:(theme?('番外主题：'+theme):'（请自由发挥，写一篇番外。）')+redoTip}],t=>{OF.live=t;const l=$('#of-flive .of-b');if(l)l.innerHTML=ofRich(t)},undefined,undefined,OF.ctl.signal)||'').trim());
+    const sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...d.msgs.slice(-6)],false,{noTr:true,wbIds:d.wb||undefined})[0].content+storyLanguageRule(p,CC(p.id).trTo||'简体中文')+'\n\n【番外创作】请用小说笔法写。'+ofPov(d)+'对白放进引号里（日语用「」，其他语言用“”），为你（'+p.name+'）和用户「'+(S.me.name||'用户')+'」写一篇番外（日常、平行世界、后日谈或某个未被写出的片段都可以），贴合人设和你们已有的关系与共同经历，可自然参考线上聊天和线下记忆，但不要照抄。'+(toolMode?'标题和正文分别提交。':'第一行只写标题（不加书名号、引号、井号），空一行后写正文。')+'正文 500-1000 字。正文不写 JSON 或 Markdown，不替用户做过多决定。\n\n'+OFF_RULE;
+    const out=ofScrub(String(await askOfflineStory([{role:'system',content:sys},{role:'user',content:(theme?('番外主题：'+theme):'（请自由发挥，写一篇番外。）')+redoTip}],t=>{OF.live=t;const l=$('#of-flive .of-b');if(l)l.innerHTML=ofRich(t)},OF.ctl.signal,toolMode,'fan')||'').trim());
+    if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     const lines=out.split('\n'),t0=(lines.shift()||'').replace(/^[#\s《「"“]+|[》」"”\s]+$/g,''),k0=t0.indexOf('|||'),titleOr=k0<0?'':t0.slice(0,k0).trim().slice(0,60),title=(k0<0?t0:(t0.slice(k0+3).trim()||t0.slice(0,k0).trim())).slice(0,60),body=lines.join('\n').trim();
     if(!body)throw new Error('模型没有返回正文');
     {const nx={id:uid(),title,titleOr,body,theme:theme||'',createdAt:Date.now()},k=redoId?d.fan.findIndex(i=>i.id===redoId):-1;if(k>=0)d.fan[k]=nx;else d.fan.unshift(nx)}if(!redoId)OF.theme='';save();toast('番外已生成');
@@ -4692,11 +4743,11 @@ function readSubmittedTool(message,name){
   if(!args||typeof args!=='object'||Array.isArray(args))throw new Error('工具参数格式无效');
   return args;
 }
-function callOutputTool(messages,name,description,parameters,cfg){
+function callOutputTool(messages,name,description,parameters,cfg,signal){
   return ask(messages,null,{
     tools:[{type:'function',function:{name,description,parameters}}],
     tool_choice:{type:'function',function:{name}},
-  },cfg,undefined,{outputTool:name});
+  },cfg,signal,{outputTool:name});
 }
 function toolReplyEnvelope(args){
   const {body,meta}=args;
