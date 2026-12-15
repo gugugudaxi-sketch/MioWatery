@@ -1642,6 +1642,46 @@ button.storage-line{width:100%;text-align:left;background:none;color:inherit}
 .pr-ops{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .pr-mod{gap:12px}
 .pr-mod .of-wbt b,.pr-row .of-wbt b{white-space:normal;overflow:visible;word-break:break-word}
+
+#v-preset .pr-surface{padding:8px clamp(12px,4vw,20px) 24px}
+#v-preset .pr-surface .of-g{margin:0 0 14px;border-radius:14px}
+#v-preset .pr-surface .of-gh{margin:14px 2px 7px;font-size:12px;line-height:1.3}
+#v-preset .pr-surface .of-r{min-height:50px;padding:9px 12px;gap:8px}
+#v-preset .pr-surface .of-wbt{min-width:0;flex:1}
+#v-preset .pr-surface .of-wbt b{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+#v-preset .pr-surface .of-wbt small{font-size:12px;line-height:1.35}
+#v-preset .pr-surface .of-mini{min-height:34px;padding:5px 10px;border-radius:9px;white-space:nowrap}
+#v-preset .pr-surface .of-hint{margin:8px 2px 0;font-size:12px;line-height:1.55}
+#v-preset .pr-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 14px}
+#v-preset .pr-toolbar .pr-primary,.pr-password .pr-primary{background:var(--ink);color:var(--bg);border-color:transparent}
+#v-preset .pr-row .pr-choose{border:0;background:none;color:inherit;display:block;padding:3px 0;text-align:left;min-height:36px}
+#v-preset .pr-choose:focus-visible,#v-preset .pr-form :is(input,select,textarea):focus-visible,.pr-password :is(input,button):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#v-preset .pr-row .pr-ck{flex:none;display:grid;place-items:center;width:20px;height:20px}
+#v-preset .pr-row .pr-ck svg{width:15px;height:15px}
+#v-preset .pr-empty{padding:14px 12px;color:var(--sub);font-size:13px}
+#v-preset .pr-editor .of-bk::before,#v-preset .pr-home .of-bk::before{content:'';display:inline-block;width:7px;height:7px;margin:0 8px 3px 2px;border-bottom:1.6px solid currentColor;border-left:1.6px solid currentColor;transform:rotate(45deg)}
+#v-preset .pr-form{display:grid;gap:12px}
+#v-preset .pr-form-card{background:var(--p);border-radius:14px;margin:0;padding:12px;display:grid;gap:10px;min-width:0}
+#v-preset .pr-form-card > b{color:var(--ink);font-size:14px;line-height:1.35}
+#v-preset .pr-form-card > label,#v-preset .pr-form-cols > label,#v-preset .pr-text-field{display:grid;gap:5px;min-width:0;margin:0;color:var(--sub);font-size:12px;line-height:1.3}
+#v-preset .pr-form :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;width:100%;min-width:0;height:38px;min-height:0;margin:0;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+#v-preset .pr-form textarea{height:auto;min-height:62px;line-height:1.5;resize:vertical}
+#v-preset .pr-form textarea.pr-code{font-family:monospace;overflow-wrap:anywhere}
+#v-preset .pr-form select{appearance:auto}
+#v-preset .pr-form-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#v-preset .pr-regex-actions{display:flex;flex-wrap:wrap;gap:6px}
+#v-preset .pr-regex-actions label{display:inline-flex;gap:5px;align-items:center;margin:0;background:var(--bg);color:var(--ink)}
+#v-preset .pr-regex-actions input{margin:0;accent-color:var(--ink)}
+#v-preset .pr-regex-result{min-height:44px;padding:9px;border-radius:8px;background:var(--bg);color:var(--ink);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+#v-preset .pr-editor textarea.pr-module-text{min-height:clamp(180px,32dvh,320px);margin:0 0 10px}
+#v-preset .pr-editor textarea.pr-module-tip{min-height:74px;margin:0 0 10px}
+dialog.pr-password{position:fixed;inset:0;margin:auto;height:fit-content;max-height:90dvh;box-sizing:border-box;width:min(320px,calc(100vw - 32px));padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);box-shadow:0 14px 38px rgb(0 0 0 / .18)}
+dialog.pr-password::backdrop{background:rgb(0 0 0 / .30)}
+.pr-password form{display:grid;gap:12px;margin:0}
+.pr-password strong{font-size:16px;line-height:1.35}
+.pr-password input{box-sizing:border-box;width:100%;height:42px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--p);color:var(--ink);font:inherit;font-size:16px}
+.pr-password .pr-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pr-password button{min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
 /* ===== 线下 ===== */
 #v-offline{background:var(--bg)}
 .of-wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;width:100%}
@@ -13149,29 +13189,36 @@ function prTip(p){
  return ('【线上预设·重点提醒】下面几条优先级最高。如果上面聊天记录里你以前的说话方式和它们冲突，以这里为准，从这一条回复开始改，不要沿用旧习惯。\n'+t).replace(/\{\{user\}\}/g,()=>S.me.name||'用户').replace(/\{\{char\}\}/g,()=>(p&&p.name)||'角色')}
 function prRender(){
  const root=$('#v-preset');if(!root)return;const st=prS(),m=st.tab==='off'?'off':'on';
- root.innerHTML=`<div class="of-wrap"><div class="of-top"><h1><button class="of-bk" data-back type="button" aria-label="返回">预设</button></h1></div><div class="of-seg"><i class="of-pill" id="pr-pill" style="${m==='off'?'transform:translateX(100%)':''}"></i><button id="pr-t1" class="${m==='on'?'on':''}" type="button">线上</button><button id="pr-t2" class="${m==='off'?'on':''}" type="button">线下</button></div><div class="of-fan" id="pr-body"></div></div>`;
+ root.innerHTML=`<div class="of-wrap pr-home"><div class="of-top"><h1><button class="of-bk" data-back type="button" aria-label="返回">预设</button></h1></div><div class="of-seg"><i class="of-pill" id="pr-pill" style="${m==='off'?'transform:translateX(100%)':''}"></i><button id="pr-t1" class="${m==='on'?'on':''}" type="button">线上</button><button id="pr-t2" class="${m==='off'?'on':''}" type="button">线下</button></div><div class="of-fan pr-surface" id="pr-body"></div></div>`;
  const sw=t=>{if(st.tab===t)return;st.tab=t;save();$('#pr-pill').style.transform=t==='off'?'translateX(100%)':'';$('#pr-t1').classList.toggle('on',t==='on');$('#pr-t2').classList.toggle('on',t==='off');prBody()};
  $('#pr-t1').onclick=()=>sw('on');$('#pr-t2').onclick=()=>sw('off');prBody()}
 function prBody(){
  const st=prS(),m=st.tab==='off'?'off':'on',b=$('#pr-body');if(!b)return;
  const act=prAct(m).id,sys=PRE_SYS[m],mine=prList(m).slice(1);
- const row=x=>{const ms=prMods(x),on=ms.filter(k=>k.on!==false);return `<div class="of-r of-tap pr-row" data-id="${esc(x.id)}"><div class="of-wbt"><b>${esc(x.name)}</b><small>${esc(on.map(k=>k.name||'未命名').join(' · ').slice(0,40)||'没有启用的模块')}</small></div>${x.id===act?'<span class="pr-ck">'+rpSvg('ck')+'</span>':''}<button class="of-mini" data-pv="${esc(x.id)}" type="button">${x.sys?'查看':'编辑'}</button></div>`};
- b.innerHTML=`<div class="of-gh">${m==='on'?'线上：手机聊天时发给 AI 的扮演规则（原设置里的全局提示词也在这里）':'线下：面对面小说式叙述的规则'}</div><div class="of-gh">系统默认</div><div class="of-g">${row(sys)}</div><div class="of-gh">我的预设</div><div class="of-g">${mine.map(row).join('')||'<div class="of-r"><span class="v">还没有自己的预设</span></div>'}</div><button class="of-gen" id="pr-new" type="button">＋ 新建预设</button><div class="of-ops"><button class="of-mini" id="pr-imp" type="button">导入预设</button><button class="of-mini" id="pr-exp" type="button">导出预设</button></div><p class="of-hint">一个预设由若干模块组成，每个模块可以单独开关、排序。点一行启用，右侧按钮查看或编辑。系统默认只读，可复制成自己的预设再改。</p>`;
- b.onclick=e=>{const v=e.target.closest('[data-pv]');if(v){const x=prList(m).find(i=>i.id===v.dataset.pv);if(x)prEdit(m,x);return}
-  const r=e.target.closest('.pr-row');if(r){st[m]=r.dataset.id===PRE_SYS[m].id?'':r.dataset.id;save();prBody();toast('已启用：'+prAct(m).name+(m==='on'?'（线上）':'（线下）'))}};
+ const row=x=>{
+  const ms=prMods(x),on=ms.filter(k=>k.on!==false),active=x.id===act;
+  return `<div class="of-r pr-row"><button class="of-wbt pr-choose" type="button" data-pr-choose="${esc(x.id)}" aria-pressed="${active}"><b>${esc(x.name)}</b><small>${on.length} / ${ms.length} 个模块已启用</small></button>${active?'<span class="pr-ck" title="当前预设" aria-hidden="true">'+rpSvg('ck')+'</span>':''}<button class="of-mini" data-pv="${esc(x.id)}" type="button">${x.sys?'查看':'编辑'}</button></div>`;
+ };
+ b.innerHTML=`<div class="pr-toolbar"><button class="of-mini pr-primary" id="pr-new" type="button">＋ 新建预设</button><button class="of-mini" id="pr-imp" type="button">导入</button><button class="of-mini" id="pr-exp" type="button">导出</button></div><div class="of-gh">系统默认</div><div class="of-g">${row(sys)}</div><div class="of-gh">我的预设</div><div class="of-g">${mine.map(row).join('')||'<div class="pr-empty">还没有自建预设</div>'}</div>`;
+ b.onclick=e=>{
+  const v=e.target.closest('[data-pv]');
+  if(v){const x=prList(m).find(i=>i.id===v.dataset.pv);if(x)prEdit(m,x);return}
+  const choice=e.target.closest('[data-pr-choose]');
+  if(choice){st[m]=choice.dataset.prChoose===sys.id?'':choice.dataset.prChoose;save();prBody();b.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});toast('已启用：'+prAct(m).name)}
+ };
  $('#pr-new').onclick=()=>{const n={id:uid(),mode:m,name:'新预设',mods:prMods(PRE_SYS[m]).map(k=>({...k,id:uid()}))};st.list.push(n);save();prBody();prEdit(m,n)};
  $('#pr-imp').onclick=()=>xrImportFiles('preset');$('#pr-exp').onclick=()=>xrExportPick('preset','选择要导出的预设')}
 function prEdit(m,x){
  const w=$('#v-preset .of-wrap');if(!w)return;const st=prS(),sys=!!x.sys;
- const ov=document.createElement('div');ov.className='of-ov';
+ const ov=document.createElement('div');ov.className='of-ov pr-editor';
  const close=()=>{if(!sys&&!String(x.name||'').trim())x.name='未命名预设';save();ov.remove();prBody()};
  const draw=()=>{const ms=prMods(x);
-  ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="pr-x" type="button">${sys?'系统默认':'编辑预设'}</button></h1></div><div class="of-fan"><div class="of-g"><div class="of-r"><input id="pr-n" class="pr-in" placeholder="预设名称" autocomplete="off" value="${esc(x.name||'')}" ${sys?'readonly':''}></div></div><div class="of-gh">模块（按顺序拼接，关掉的不发送）</div><div class="of-g">${ms.map((k,i)=>`<div class="of-r of-tap pr-mod" data-i="${i}"><div class="of-wbt"><b>${esc(k.name||'未命名模块')}</b><small>${prPri(k)==='high'?'优先级：高 · ':prPri(k)==='low'?'优先级：低 · ':''}${m==='on'?(k.all?'所有场景 · ':'仅聊天 · '):''}${esc(String(k.text||'').replace(/\s+/g,' ').slice(0,26))}</small></div><span class="of-sw"><input type="checkbox" data-mi="${i}" ${k.on!==false?'checked':''} ${sys?'disabled':''}><i></i></span></div>`).join('')||'<div class="of-r"><span class="v">还没有模块</span></div>'}</div><div class="of-g"><div class="of-r"><div class="of-wbt"><b>正则规则</b><small>${(x.regex||[]).length} 条规则</small></div><button class="of-mini" id="pr-regex" type="button">查看</button></div></div><div class="pr-ops">${sys?'<button class="of-mini" id="pr-cp" type="button">复制为我的预设</button>':'<button class="of-mini" id="pr-add" type="button">＋ 新模块</button><button class="of-mini" id="pr-lib" type="button">模块库</button><button class="of-mini" id="pr-ex1" type="button">导出</button><button class="of-mini" id="pr-del" type="button" style="color:#ff3b30">删除预设</button>'}</div><p class="of-hint">${sys?'系统默认只读。':'点模块进入编辑，右侧开关控制是否发送。'}${m==='on'?'每个模块可选「仅聊天」或「所有场景」。':'线下预设只用于线下模式。'}</p></div>`;
+  ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="pr-x" type="button">${sys?'系统默认':'编辑预设'}</button></h1></div><div class="of-fan pr-surface"><div class="of-g"><div class="of-r"><input id="pr-n" class="pr-in" placeholder="预设名称" autocomplete="off" value="${esc(x.name||'')}" ${sys?'readonly':''}></div></div><div class="of-g"><div class="of-r"><div class="of-wbt"><b>正则规则</b><small>${(x.regex||[]).length} 条规则</small></div><button class="of-mini" id="pr-regex" type="button">查看</button></div></div><div class="pr-toolbar">${sys?'<button class="of-mini" id="pr-cp" type="button">复制为我的预设</button>':'<button class="of-mini pr-primary" id="pr-add" type="button">＋ 新模块</button><button class="of-mini" id="pr-lib" type="button">模块库</button><button class="of-mini" id="pr-ex1" type="button">导出</button><button class="of-mini" id="pr-del" type="button" style="color:#ff3b30">删除预设</button>'}</div><div class="of-gh" data-pr-module-summary>模块 · ${ms.filter(k=>k.on!==false).length} / ${ms.length} 已启用</div><div class="of-g">${ms.map((k,i)=>`<div class="of-r of-tap pr-mod" data-i="${i}"><div class="of-wbt"><b>${esc(k.name||'未命名模块')}</b><small>${prPri(k)==='high'?'优先级：高 · ':prPri(k)==='low'?'优先级：低 · ':''}${m==='on'?(k.all?'所有场景 · ':'仅聊天 · '):''}${esc(String(k.text||'').replace(/\s+/g,' ').slice(0,26))}</small></div><span class="of-sw"><input type="checkbox" aria-label="${esc(k.name||'模块')}" data-mi="${i}" ${k.on!==false?'checked':''} ${sys?'disabled':''}><i></i></span></div>`).join('')||'<div class="of-r"><span class="v">还没有模块</span></div>'}</div><p class="of-hint">${sys?'系统默认只读。':'点模块进入编辑，右侧开关控制是否发送。'}${m==='on'?'每个模块可选「仅聊天」或「所有场景」。':'线下预设只用于线下模式。'}</p></div>`;
   const g=s=>ov.querySelector(s);
   g('#pr-x').onclick=close;
   g('#pr-regex').onclick=()=>prRegexPage(w,x,draw);
   if(!sys)g('#pr-n').oninput=e=>{x.name=e.target.value};
-  ov.querySelectorAll('[data-mi]').forEach(c=>c.onchange=()=>{ms[+c.dataset.mi].on=c.checked;save()});
+  ov.querySelectorAll('[data-mi]').forEach(c=>c.onchange=()=>{ms[+c.dataset.mi].on=c.checked;g('[data-pr-module-summary]').textContent='模块 · '+ms.filter(k=>k.on!==false).length+' / '+ms.length+' 已启用';save()});
   ov.querySelectorAll('.pr-mod').forEach(r=>r.onclick=e=>{if(e.target.closest('.of-sw'))return;prMod(m,x,+r.dataset.i,draw)});
   if(sys){g('#pr-cp').onclick=()=>{const n={id:uid(),mode:m,name:'我的预设',mods:ms.map(k=>({...k,id:uid()})),regex:(x.regex||[]).map(prRuleData)};st.list.push(n);save();ov.remove();prBody();prEdit(m,n)};return}
   g('#pr-add').onclick=()=>{ms.push({id:uid(),name:'新模块',text:'',on:true,all:false});save();prMod(m,x,ms.length-1,draw)};
@@ -13180,10 +13227,10 @@ function prEdit(m,x){
   g('#pr-del').onclick=()=>{if(!confirm('删除预设「'+x.name+'」？'))return;st.list=st.list.filter(i=>i.id!==x.id);if(st[m]===x.id)st[m]='';save();ov.remove();prBody();toast('已删除')}};
  w.appendChild(ov);draw()}
 function prRegexPage(w,preset,done){
- const page=document.createElement('div');page.className='of-ov';
+ const page=document.createElement('div');page.className='of-ov pr-editor';
  const rules=preset.regex||(preset.regex=[]);
  const draw=()=>{
-  page.innerHTML=`<div class="of-top"><h1><button class="of-bk" type="button" data-pr-return>正则规则</button></h1></div><div class="of-fan"><div class="of-g">${rules.map((r,i)=>`<div class="of-r"><div class="of-wbt"><b>${esc(r.name||'未命名规则')}</b><small>${r.targets.map(n=>n===1?'用户':'角色').join(' · ')} ${r.prompt?' · 发给模型':''}${r.display?' · 显示':''}${!r.prompt&&!r.display?' · 模型和显示':''}</small></div><label class="of-sw"><input type="checkbox" data-pr-enable="${i}" aria-label="启用规则" ${r.enabled?'checked':''} ${preset.sys?'disabled':''}><i></i></label><button class="of-mini" type="button" data-pr-rule="${i}">预览</button></div>`).join('')||'<div class="of-r"><span class="v">还没有正则规则</span></div>'}</div>${preset.sys?'':'<button class="of-gen" type="button" data-pr-new>＋ 新建规则</button>'}</div>`;
+  page.innerHTML=`<div class="of-top"><h1><button class="of-bk" type="button" data-pr-return>正则规则</button></h1></div><div class="of-fan pr-surface">${preset.sys?'':'<div class="pr-toolbar"><button class="of-mini pr-primary" type="button" data-pr-new>＋ 新建规则</button></div>'}<div class="of-g">${rules.map((r,i)=>`<div class="of-r"><div class="of-wbt"><b>${esc(r.name||'未命名规则')}</b><small>${r.targets.map(n=>n===1?'用户':'角色').join(' · ')} ${r.prompt?' · 发给模型':''}${r.display?' · 显示':''}${!r.prompt&&!r.display?' · 模型和显示':''}</small></div><label class="of-sw"><input type="checkbox" data-pr-enable="${i}" aria-label="启用规则" ${r.enabled?'checked':''} ${preset.sys?'disabled':''}><i></i></label><button class="of-mini" type="button" data-pr-rule="${i}">预览</button></div>`).join('')||'<div class="of-r"><span class="v">还没有正则规则</span></div>'}</div></div>`;
   page.querySelector('[data-pr-return]').onclick=()=>{page.remove();done()};
   page.querySelectorAll('[data-pr-enable]').forEach(el=>el.onchange=()=>{rules[Number(el.dataset.prEnable)].enabled=el.checked;save()});
   page.querySelectorAll('[data-pr-rule]').forEach(el=>el.onclick=()=>editor(Number(el.dataset.prRule)));
@@ -13191,9 +13238,22 @@ function prRegexPage(w,preset,done){
  };
  function editor(i){
   const r=rules[i]||prRuleData({enabled:true,targets:[2],display:true}),view=document.createElement('div');
-  view.className='of-ov';
+  view.className='of-ov pr-editor';
   const check=(key,label,value)=>`<label class="of-mini"><input name="${key}" type="checkbox" ${value?'checked':''}> ${label}</label>`;
-  view.innerHTML=`<div class="of-top"><h1><button class="of-bk" type="button" data-pr-back>规则预览</button></h1></div><div class="of-fan"><form style="display:grid;gap:12px"><label>规则名称<input class="pr-in" name="name" value="${esc(r.name)}"></label><label>匹配表达式<textarea class="pr-ta" name="pattern" style="min-height:64px">${esc(r.pattern)}</textarea></label><label>替换内容<textarea class="pr-ta" name="replacement" style="min-height:84px">${esc(r.replacement)}</textarea></label><label>捕获内容中要移除的字串（每行一项）<textarea class="pr-ta" name="trim" style="min-height:54px">${esc(r.trim.join('\n'))}</textarea></label><div class="of-ops">${check('user','用户',r.targets.includes(1))}${check('assistant','角色',r.targets.includes(2))}${check('prompt','发给模型',r.prompt)}${check('display','显示',r.display)}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><label>最小深度<input class="pr-in" name="min" type="number" min="0" value="${r.min??''}"></label><label>最大深度<input class="pr-in" name="max" type="number" min="0" value="${r.max??''}"></label></div><label>匹配表达式里的宏<select name="substitute"><option value="0">按原文字匹配</option><option value="1">展开宏</option><option value="2">展开并转义</option></select></label><div class="of-gh">测试预览</div><textarea class="pr-ta" name="test" style="min-height:90px" placeholder="粘贴一段测试文字"></textarea><button class="of-mini" type="button" data-pr-test>运行预览</button><div class="of-g" style="padding:12px;min-height:50px;white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite" data-pr-result></div>${preset.sys?'':'<button class="of-gen" type="submit">保存规则</button>'}</form></div>`;
+  view.innerHTML=`<div class="of-top"><h1><button class="of-bk" type="button" data-pr-back>${i<0?'新建正则':'正则规则'}</button></h1></div>
+  <div class="of-fan pr-surface"><form class="pr-form">
+   <section class="pr-form-card"><label>名称<input name="name" value="${esc(r.name)}"></label>
+   <label>匹配表达式<textarea class="pr-code" name="pattern" rows="2" spellcheck="false">${esc(r.pattern)}</textarea></label>
+   <label>替换为<textarea class="pr-code" name="replacement" rows="2" spellcheck="false">${esc(r.replacement)}</textarea></label></section>
+   <section class="pr-form-card"><b>样式预览</b><label>测试文本<textarea name="test" rows="2" placeholder="输入一段用于匹配的文本"></textarea></label>
+   <div class="pr-toolbar" style="margin:0"><button class="of-mini" type="button" data-pr-test>运行预览</button></div>
+   <div class="pr-regex-result" aria-live="polite" data-pr-result>预览结果会显示在这里</div></section>
+   <details class="pr-form-card"><summary>作用范围与高级设置</summary>
+   <div class="pr-regex-actions">${check('user','用户',r.targets.includes(1))}${check('assistant','角色',r.targets.includes(2))}${check('prompt','发给模型',r.prompt)}${check('display','显示',r.display)}</div>
+   <div class="pr-form-cols"><label>最小深度<input name="min" type="number" inputmode="numeric" min="0" value="${r.min??''}"></label><label>最大深度<input name="max" type="number" inputmode="numeric" min="0" value="${r.max??''}"></label></div>
+   <label>匹配表达式里的宏<select name="substitute"><option value="0">按原文字匹配</option><option value="1">展开宏</option><option value="2">展开并转义</option></select></label>
+   <label>捕获内容中要移除的字串<textarea name="trim" rows="2" placeholder="每行一项">${esc(r.trim.join('\n'))}</textarea></label></details>
+   ${preset.sys?'':'<div class="pr-toolbar"><button class="of-mini pr-primary" type="submit">保存规则</button></div>'}</form></div>`;
   const form=view.querySelector('form'),f=form.elements;
   f.substitute.value=String(r.substitute);
   const read=()=>prRuleData({name:f.name.value,pattern:f.pattern.value,replacement:f.replacement.value,trim:f.trim.value.split(/\r?\n/).filter(Boolean),enabled:r.enabled,targets:[...(f.user.checked?[1]:[]),...(f.assistant.checked?[2]:[])],prompt:f.prompt.checked,display:f.display.checked,min:f.min.value===''?null:Number(f.min.value),max:f.max.value===''?null:Number(f.max.value),substitute:Number(f.substitute.value)});
@@ -13213,8 +13273,8 @@ function prRegexPage(w,preset,done){
 }
 function prMod(m,x,i,done){
  const w=$('#v-preset .of-wrap'),sys=!!x.sys,ms=prMods(x),k=ms[i];if(!w||!k)return;
- const ov=document.createElement('div');ov.className='of-ov';
- ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="pm-x" type="button">模块</button></h1></div><div class="of-fan"><div class="of-g"><div class="of-r"><input id="pm-n" class="pr-in" placeholder="模块名称，如：活人感" autocomplete="off" value="${esc(k.name||'')}" ${sys?'readonly':''}></div>${m==='on'?`<div class="of-r"><div class="of-m3" id="pm-sc">${[[0,'仅聊天'],[1,'所有场景']].map(([v,l])=>`<button data-v="${v}" class="${(k.all?1:0)===v?'on':''}" type="button">${l}</button>`).join('')}</div></div>`:''}<div class="of-r"><b style="font-weight:600;flex:none;margin-right:14px">优先级</b><div class="of-m3" id="pm-pri" style="flex:1;width:auto">${[['low','低'],['mid','中'],['high','高']].map(([v,l])=>`<button data-v="${v}" class="${prPri(k)===v?'on':''}" type="button" ${sys?'disabled':''}>${l}</button>`).join('')}</div></div></div><div class="of-g pr-placement${k.position==='history'?' has-depth':''}"><label>消息角色<select id="pm-role" ${sys?'disabled':''}>${[['system','系统'],['user','用户'],['assistant','角色']].map(([v,l])=>`<option value="${v}" ${(k.role||'system')===v?'selected':''}>${l}</option>`).join('')}</select></label><label>插入位置<select id="pm-pos" ${sys?'disabled':''}><option value="" ${!k.position?'selected':''}>预设正文</option><option value="before" ${k.position==='before'?'selected':''}>对话前</option><option value="history" ${k.position==='history'?'selected':''}>对话中</option></select></label><label id="pm-depth-field" ${k.position==='history'?'':'hidden'}>深度<input id="pm-depth" type="number" min="0" inputmode="numeric" value="${k.depth||0}" aria-label="插入深度" ${sys||k.position!=='history'?'disabled':''}></label></div><textarea id="pm-t" class="pr-ta" placeholder="在这里写这个模块的内容…" ${sys?'readonly':''}>${esc(k.text||'')}</textarea><div class="of-gh">${m==='on'?'重点提醒（可选）：放在对话最后再强调一次':'重点提醒（线下暂不使用）'}</div><textarea id="pm-tip" class="pr-ta" style="min-height:84px" placeholder="用一两句话概括这个模块最关键的要求，模型更不容易忘" ${sys?'readonly':''}>${esc(k.tip||'')}</textarea>${sys?'':'<div class="pr-ops"><button class="of-mini" id="pm-im" type="button">导入文件</button><button class="of-mini" id="pm-up" type="button">上移</button><button class="of-mini" id="pm-dn" type="button">下移</button><button class="of-mini" id="pm-del" type="button" style="color:#ff3b30">删除模块</button></div>'}<p class="of-hint">优先级：多个模块的要求冲突时，高优先于中，低最弱；设了不同优先级时，会按高、中、低排列并标注。${m==='on'?'「仅聊天」只在和角色聊天时发送；「所有场景」连朋友圈评论、共读、情侣空间等也会带上。':''}占位符：{{user}} 用户名、{{char}} 角色名${m==='off'?'、{{pov}} 叙述人称、{{len}} 字数要求（整个预设都没写时，会自动补上线下设置里的人称和字数）':''}。</p></div>`;
+ const ov=document.createElement('div');ov.className='of-ov pr-editor';
+ ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="pm-x" type="button">模块</button></h1></div><div class="of-fan pr-surface"><div class="of-g"><div class="of-r"><input id="pm-n" class="pr-in" placeholder="模块名称，如：活人感" autocomplete="off" value="${esc(k.name||'')}" ${sys?'readonly':''}></div>${m==='on'?`<div class="of-r"><div class="of-m3" id="pm-sc">${[[0,'仅聊天'],[1,'所有场景']].map(([v,l])=>`<button data-v="${v}" class="${(k.all?1:0)===v?'on':''}" type="button">${l}</button>`).join('')}</div></div>`:''}<div class="of-r"><b style="font-weight:600;flex:none;margin-right:14px">优先级</b><div class="of-m3" id="pm-pri" style="flex:1;width:auto">${[['low','低'],['mid','中'],['high','高']].map(([v,l])=>`<button data-v="${v}" class="${prPri(k)===v?'on':''}" type="button" ${sys?'disabled':''}>${l}</button>`).join('')}</div></div></div><div class="of-g pr-placement${k.position==='history'?' has-depth':''}"><label>消息角色<select id="pm-role" ${sys?'disabled':''}>${[['system','系统'],['user','用户'],['assistant','角色']].map(([v,l])=>`<option value="${v}" ${(k.role||'system')===v?'selected':''}>${l}</option>`).join('')}</select></label><label>插入位置<select id="pm-pos" ${sys?'disabled':''}><option value="" ${!k.position?'selected':''}>预设正文</option><option value="before" ${k.position==='before'?'selected':''}>对话前</option><option value="history" ${k.position==='history'?'selected':''}>对话中</option></select></label><label id="pm-depth-field" ${k.position==='history'?'':'hidden'}>深度<input id="pm-depth" type="number" min="0" inputmode="numeric" value="${k.depth||0}" aria-label="插入深度" ${sys||k.position!=='history'?'disabled':''}></label></div><label class="pr-text-field">模块正文<textarea id="pm-t" class="pr-ta pr-module-text" placeholder="在这里写这个模块的内容…" ${sys?'readonly':''}>${esc(k.text||'')}</textarea></label><div class="of-gh">${m==='on'?'重点提醒（可选）':'重点提醒（线下暂不使用）'}</div><textarea id="pm-tip" class="pr-ta pr-module-tip" placeholder="用一两句话概括这个模块最关键的要求，模型更不容易忘" ${sys?'readonly':''}>${esc(k.tip||'')}</textarea>${sys?'':'<div class="pr-ops"><button class="of-mini" id="pm-im" type="button">导入文件</button><button class="of-mini" id="pm-up" type="button">上移</button><button class="of-mini" id="pm-dn" type="button">下移</button><button class="of-mini" id="pm-del" type="button" style="color:#ff3b30">删除模块</button></div>'}<p class="of-hint">优先级：多个模块的要求冲突时，高优先于中，低最弱；设了不同优先级时，会按高、中、低排列并标注。${m==='on'?'「仅聊天」只在和角色聊天时发送；「所有场景」连朋友圈评论、共读、情侣空间等也会带上。':''}占位符：{{user}} 用户名、{{char}} 角色名${m==='off'?'、{{pov}} 叙述人称、{{len}} 字数要求（整个预设都没写时，会自动补上线下设置里的人称和字数）':''}。</p></div>`;
  w.appendChild(ov);
  const g=s=>ov.querySelector(s),ta=g('#pm-t'),tp=g('#pm-tip'),nm=g('#pm-n'),fin=()=>{if(!sys){k.name=nm.value.trim()||'未命名模块';k.text=ta.value;k.tip=tp.value.trim()}save();ov.remove();done()};
  g('#pm-x').onclick=fin;
@@ -15394,8 +15454,9 @@ const PR_FILE_LIMIT=3*1024*1024;
 function prFilePassword(label){
  return new Promise(resolve=>{
   const dialog=document.createElement('dialog');
-  dialog.style.cssText='position:fixed;inset:0;margin:auto;height:fit-content;max-height:90dvh;box-sizing:border-box;width:min(320px,calc(100vw - 32px));padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--card,#fff);color:var(--ink)';
-  dialog.innerHTML='<form method="dialog"><strong>'+esc(label)+'</strong><input type="password" required autofocus autocomplete="off" aria-label="预设文件密码" style="display:block;width:100%;box-sizing:border-box;margin:14px 0;padding:10px;border:1px solid var(--line);border-radius:8px"><div class="of-ops"><button class="of-mini" type="button">取消</button><button class="of-mini" type="submit" value="ok">继续</button></div></form>';
+  dialog.className='pr-password';
+  dialog.setAttribute('aria-labelledby','pr-password-title');
+  dialog.innerHTML='<form method="dialog"><strong id="pr-password-title">'+esc(label)+'</strong><input type="password" required autofocus autocomplete="off" aria-label="预设文件密码"><div class="pr-toolbar"><button type="button">取消</button><button class="pr-primary" type="submit" value="ok">继续</button></div></form>';
   document.body.appendChild(dialog);
   const input=dialog.querySelector('input');
   dialog.querySelector('button[type="button"]').onclick=()=>dialog.close();
