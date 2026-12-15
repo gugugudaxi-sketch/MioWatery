@@ -2821,6 +2821,7 @@ setTimeout(function(){finish(false)},7600);
       <div class="mio-health-connection"><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path d="M10.046 14c-1.506-1.512-1.37-4.1.303-5.779l4.848-4.866c1.673-1.68 4.25-1.816 5.757-.305s1.37 4.1-.303 5.78l-2.424 2.433"/><path d="M13.954 10c1.506 1.512 1.37 4.1-.303 5.779l-2.424 2.433l-2.424 2.433c-1.673 1.68-4.25 1.816-5.757.305s-1.37-4.1.303-5.78l2.424-2.433"/></g></svg></span><div class="mio-health-title"><strong>华为运动健康</strong><small>WATCH GT 6</small></div><span class="mio-health-state" id="mio-health-state">未连接</span></div>
       <form class="mio-health-setup" id="mio-health-setup" autocomplete="off">
         <label>服务地址<input name="server" type="url" required placeholder="https://health.example.com"></label>
+        <details class="mio-health-login"><summary>在私有服务登录</summary><label>登录页地址<input name="login" type="url" placeholder="https://health.example.com/"></label><div class="mio-health-actions"><button type="button" data-health-login>打开登录页</button></div><small>此入口适用于已开放网页登录的私有服务。登录成功后，回到这里填写只读 Key。</small></details>
         <label>绑定手机号<input name="phone" type="tel" inputmode="tel" required placeholder="与服务器绑定的号码一致"></label>
         <label>只读查询 Key<input name="key" type="password" required autocomplete="off"></label>
         <div class="mio-health-actions"><button type="submit">查询近 1 天</button><button type="button" data-health-clear>清除连接</button></div>
@@ -2866,6 +2867,10 @@ setTimeout(function(){finish(false)},7600);
 .mio-health-data li > span:last-child{margin-inline-start:auto;text-align:right;font-size:12px;color:var(--sub)}
 .mio-health-setup{margin-top:14px;display:grid;gap:9px}
 .mio-health-setup label{display:grid;gap:4px;color:var(--sub);font-size:12px;margin:0}
+.mio-health-login{background:var(--p);border-radius:9px;padding:8px 10px;color:var(--sub);font-size:12px}
+.mio-health-login summary{color:var(--ink);cursor:pointer;font-size:13px}
+.mio-health-login label,.mio-health-login small,.mio-health-login .mio-health-actions{margin-top:8px}
+.mio-health-login small{display:block;line-height:1.45}
 .mio-health-setup input{min-width:0;width:100%;box-sizing:border-box;min-height:38px;margin:0;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--p);color:var(--ink);font:inherit;font-size:14px}
 .mio-health-actions{display:flex;gap:8px;flex-wrap:wrap}
 .mio-health-actions button{min-height:38px;padding:5px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
@@ -7013,11 +7018,25 @@ async function linksPrefetch(h){
 }
 const mioHealthTabKey='mio.health.connection.v1';
 let mioHealthRequest;
+function mioHealthPublicUrl(address){
+ let u;
+ try{u=new URL(address)}catch(_){throw new Error('请输入完整的 HTTPS 地址。')}
+ if(['localhost','127.0.0.1','[::1]','0.0.0.0'].includes(u.hostname)){
+  throw new Error('这是本机地址。请填写能从水汪汪访问的服务器 HTTPS 地址。');
+ }
+ if(u.protocol!=='https:'||u.username||u.password)throw new Error('请输入不包含用户名和密码的 HTTPS 地址。');
+ return u;
+}
 function mioHealthEndpoint(address){
- const u=new URL(address);
- if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw new Error('请输入服务的 HTTPS 地址');
- const base=u.pathname.replace(/\/+$/,'');
+ const u=mioHealthPublicUrl(address);
+ if(u.search||u.hash)throw new Error('服务地址请去掉查询参数和页内定位。');
+ const base=u.pathname.replace(/\/+$/,'').replace(/\/healthz$/,'');
  u.pathname=base.endsWith('/api/v1/health')?base:base+'/api/v1/health';
+ return u;
+}
+function mioHealthLoginUrl(address){
+ const u=mioHealthPublicUrl(address);
+ if(/\/(?:healthz|api\/v1\/health)\/?$/.test(u.pathname))throw new Error('这是接口地址。请填写私有服务实际开放的登录页。');
  return u;
 }
 function mioHealthSummary(data){
@@ -7037,12 +7056,21 @@ function mioHealthView(){
   form.dataset.ready='1';
   try{
    const saved=JSON.parse(sessionStorage.getItem(mioHealthTabKey)||'null');
-   if(saved)for(const k of ['server','phone','key'])form.elements[k].value=saved[k]||'';
+   if(saved)for(const k of ['server','login','phone','key'])form.elements[k].value=saved[k]||'';
   }catch(_){}
   const state=$('#mio-health-state'),feedback=$('#mio-health-feedback'),submit=form.querySelector('[type=submit]');
   const putText=(values)=>{for(const [k,value] of Object.entries(values))form.closest('#v-health').querySelector('[data-health-metric="'+k+'"]').textContent=value};
   const clear=()=>putText({steps:'等待连接',heart:'等待连接',sleep:'等待连接'});
   const stop=()=>{mioHealthRequest?.abort();mioHealthRequest=null;submit.disabled=false};
+  form.querySelector('[data-health-login]').onclick=()=>{
+   let url;
+   try{
+    if(!form.elements.login.value.trim())throw new Error('请先填写私有服务的登录页地址。');
+    url=mioHealthLoginUrl(form.elements.login.value.trim());
+   }catch(e){feedback.textContent=e.message;return}
+   window.open(url.href,'_blank','noopener,noreferrer');
+   feedback.textContent='请在新标签页完成登录，获取只读 Key 后回来查询。';
+  };
   form.querySelector('[data-health-clear]').onclick=()=>{
    stop();try{sessionStorage.removeItem(mioHealthTabKey)}catch(_){}
    form.reset();clear();state.textContent='未连接';feedback.textContent='已清除当前标签页的连接信息。';
@@ -7051,7 +7079,7 @@ function mioHealthView(){
    e.preventDefault();stop();clear();
    const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
    let url;
-   try{url=mioHealthEndpoint(values.server)}catch(_){feedback.textContent='请输入完整的 HTTPS 服务地址。';return}
+   try{url=mioHealthEndpoint(values.server)}catch(err){feedback.textContent=err.message;return}
    if(!/^(?:\+86)?1\d{10}$/.test(values.phone)||!values.key||/[\r\n]/.test(values.key)){
     feedback.textContent='请核对绑定手机号和只读查询 Key。';return;
    }
