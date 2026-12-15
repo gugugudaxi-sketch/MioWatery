@@ -2818,14 +2818,20 @@ setTimeout(function(){finish(false)},7600);
   <header class="mio-health-head"><button type="button" data-back aria-label="返回桌面"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h1 id="mio-health-title" tabindex="-1">健康</h1></header>
   <main class="mio-health-content">
     <section class="mio-health-panel">
-      <div class="mio-health-connection"><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path d="M10.046 14c-1.506-1.512-1.37-4.1.303-5.779l4.848-4.866c1.673-1.68 4.25-1.816 5.757-.305s1.37 4.1-.303 5.78l-2.424 2.433"/><path d="M13.954 10c1.506 1.512 1.37 4.1-.303 5.779l-2.424 2.433l-2.424 2.433c-1.673 1.68-4.25 1.816-5.757.305s-1.37-4.1.303-5.78l2.424-2.433"/></g></svg></span><div class="mio-health-title"><strong>华为运动健康</strong><small>WATCH GT 6</small></div><span class="mio-health-state">未连接</span></div>
-      <p>健康数据连接尚未开通，当前无需登录。</p>
+      <div class="mio-health-connection"><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path d="M10.046 14c-1.506-1.512-1.37-4.1.303-5.779l4.848-4.866c1.673-1.68 4.25-1.816 5.757-.305s1.37 4.1-.303 5.78l-2.424 2.433"/><path d="M13.954 10c1.506 1.512 1.37 4.1-.303 5.779l-2.424 2.433l-2.424 2.433c-1.673 1.68-4.25 1.816-5.757.305s-1.37-4.1.303-5.78l2.424-2.433"/></g></svg></span><div class="mio-health-title"><strong>华为运动健康</strong><small>WATCH GT 6</small></div><span class="mio-health-state" id="mio-health-state">未连接</span></div>
+      <form class="mio-health-setup" id="mio-health-setup" autocomplete="off">
+        <label>服务地址<input name="server" type="url" required placeholder="https://health.example.com"></label>
+        <label>绑定手机号<input name="phone" type="tel" inputmode="tel" required placeholder="与服务器绑定的号码一致"></label>
+        <label>只读查询 Key<input name="key" type="password" required autocomplete="off"></label>
+        <div class="mio-health-actions"><button type="submit">查询近 1 天</button><button type="button" data-health-clear>清除连接</button></div>
+      </form>
+      <p id="mio-health-feedback" role="status">连接信息只保存在当前浏览器标签页。</p>
     </section>
     <h2>健康指标</h2>
     <section class="mio-health-panel"><ul class="mio-health-data">
-      <li><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><circle cx="12.5" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.5"/><path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="m7 22l.51-.407A7 7 0 0 0 10 17.5"/><path fill="currentColor" d="m11.158 13.418l.747.074zm.813 2.841l.594-.458zm3.836 6.2a.75.75 0 1 0 1.187-.917zM10.97 10.015l-.04-.749zm2.117.116l-.107.742zm4.11 3.169l-.123-.74zm1.926.439a.75.75 0 1 0-.246-1.48zm-3.507-1.391l.712-.237zM6.25 14.5a.75.75 0 0 0 1.5 0zm4.504-4.575l-.342 3.418l1.492.15l.342-3.418zm.624 6.792l4.429 5.741l1.187-.916l-4.429-5.741zM11.5 9.25c-.178 0-.371.006-.57.017l.08 1.498q.273-.015.49-.015zm0 1.5c.454 0 .976.051 1.48.124l.214-1.485c-.54-.077-1.14-.139-1.694-.139zm5.82 3.29l1.803-.3l-.246-1.48l-1.803.3zm-4.34-3.166c.882.127 1.617.79 1.925 1.712l1.423-.474c-.46-1.382-1.613-2.504-3.134-2.723zm-2.05-1.607c-2.766.15-4.68 2.592-4.68 5.233h1.5c0-1.976 1.416-3.635 3.26-3.735zm3.975 3.319a2.17 2.17 0 0 0 2.415 1.454l-.246-1.48a.67.67 0 0 1-.746-.448zm-4.493.757c-.072.723-.14 1.283.013 1.822l1.442-.413c-.056-.198-.047-.42.037-1.26zm2.153 2.458c-.515-.668-.64-.851-.698-1.05l-1.442.414c.154.538.508.977.952 1.552z"/></g></svg></span><span>步数</span><span>等待连接</span></li>
-      <li><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M18 12h-.801c-.83 0-1.245 0-1.589.195c-.344.194-.557.55-.984 1.261l-.03.052c-.398.663-.597.994-.886.989s-.476-.344-.849-1.022l-1.687-3.067c-.347-.632-.52-.948-.798-.963c-.277-.015-.484.28-.897.87l-.283.405c-.44.627-.659.94-.984 1.11c-.326.17-.709.17-1.474.17H6"/><path fill="currentColor" d="m8.962 19.37l.474-.58zM12 5.5l-.55.51a.75.75 0 0 0 1.1 0zm3.038 13.872l.474.581zm-5.602-.581c-1.45-1.183-3.143-2.733-4.467-4.43c-1.339-1.715-2.219-3.478-2.219-5.1h-1.5c0 2.126 1.13 4.22 2.536 6.023c1.421 1.82 3.21 3.452 4.702 4.669zM2.75 9.26c0-2.73 1.258-4.555 2.85-5.218c1.573-.654 3.753-.287 5.85 1.968l1.1-1.022c-2.403-2.581-5.223-3.289-7.526-2.331c-2.282.95-3.774 3.422-3.774 6.603zm12.762 10.692c1.493-1.217 3.28-2.848 4.702-4.67c1.407-1.803 2.536-3.896 2.536-6.022h-1.5c0 1.622-.88 3.385-2.219 5.1c-1.324 1.697-3.017 3.247-4.467 4.43zM22.75 9.26c0-3.18-1.492-5.654-3.774-6.603c-2.303-.958-5.123-.25-7.525 2.33l1.098 1.023c2.098-2.255 4.278-2.622 5.85-1.968c1.593.662 2.851 2.488 2.851 5.218zM8.488 19.952C9.758 20.988 10.64 21.75 12 21.75v-1.5c-.722 0-1.171-.325-2.564-1.46zm6.076-1.163C13.171 19.926 12.722 20.25 12 20.25v1.5c1.359 0 2.241-.762 3.512-1.798z"/></g></svg></span><span>心率</span><span>等待连接</span></li>
-      <li><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.5 8h3l-3 3h3M18 2h4l-4 4h4"/><path fill="currentColor" d="m21.067 11.857l-.642-.388zm-8.924-8.924l-.388-.642zM21.25 12A9.25 9.25 0 0 1 12 21.25v1.5c5.937 0 10.75-4.813 10.75-10.75zM12 21.25A9.25 9.25 0 0 1 2.75 12h-1.5c0 5.937 4.813 10.75 10.75 10.75zM2.75 12A9.25 9.25 0 0 1 12 2.75v-1.5C6.063 1.25 1.25 6.063 1.25 12zm12.75 2.25A5.75 5.75 0 0 1 9.75 8.5h-1.5a7.25 7.25 0 0 0 7.25 7.25zm4.925-2.781A5.75 5.75 0 0 1 15.5 14.25v1.5a7.25 7.25 0 0 0 6.21-3.505zM9.75 8.5a5.75 5.75 0 0 1 2.781-4.925l-.776-1.284A7.25 7.25 0 0 0 8.25 8.5zM12 2.75a.38.38 0 0 1-.268-.118a.3.3 0 0 1-.082-.155c-.004-.031-.002-.121.105-.186l.776 1.284c.503-.304.665-.861.606-1.299c-.062-.455-.42-1.026-1.137-1.026zm9.71 9.495c-.066.107-.156.109-.187.105a.3.3 0 0 1-.155-.082a.38.38 0 0 1-.118-.268h1.5c0-.717-.571-1.075-1.026-1.137c-.438-.059-.995.103-1.299.606z"/></g></svg></span><span>睡眠</span><span>等待连接</span></li>
+      <li><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><circle cx="12.5" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.5"/><path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="m7 22l.51-.407A7 7 0 0 0 10 17.5"/><path fill="currentColor" d="m11.158 13.418l.747.074zm.813 2.841l.594-.458zm3.836 6.2a.75.75 0 1 0 1.187-.917zM10.97 10.015l-.04-.749zm2.117.116l-.107.742zm4.11 3.169l-.123-.74zm1.926.439a.75.75 0 1 0-.246-1.48zm-3.507-1.391l.712-.237zM6.25 14.5a.75.75 0 0 0 1.5 0zm4.504-4.575l-.342 3.418l1.492.15l.342-3.418zm.624 6.792l4.429 5.741l1.187-.916l-4.429-5.741zM11.5 9.25c-.178 0-.371.006-.57.017l.08 1.498q.273-.015.49-.015zm0 1.5c.454 0 .976.051 1.48.124l.214-1.485c-.54-.077-1.14-.139-1.694-.139zm5.82 3.29l1.803-.3l-.246-1.48l-1.803.3zm-4.34-3.166c.882.127 1.617.79 1.925 1.712l1.423-.474c-.46-1.382-1.613-2.504-3.134-2.723zm-2.05-1.607c-2.766.15-4.68 2.592-4.68 5.233h1.5c0-1.976 1.416-3.635 3.26-3.735zm3.975 3.319a2.17 2.17 0 0 0 2.415 1.454l-.246-1.48a.67.67 0 0 1-.746-.448zm-4.493.757c-.072.723-.14 1.283.013 1.822l1.442-.413c-.056-.198-.047-.42.037-1.26zm2.153 2.458c-.515-.668-.64-.851-.698-1.05l-1.442.414c.154.538.508.977.952 1.552z"/></g></svg></span><span>步数</span><span data-health-metric="steps">等待连接</span></li>
+      <li><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M18 12h-.801c-.83 0-1.245 0-1.589.195c-.344.194-.557.55-.984 1.261l-.03.052c-.398.663-.597.994-.886.989s-.476-.344-.849-1.022l-1.687-3.067c-.347-.632-.52-.948-.798-.963c-.277-.015-.484.28-.897.87l-.283.405c-.44.627-.659.94-.984 1.11c-.326.17-.709.17-1.474.17H6"/><path fill="currentColor" d="m8.962 19.37l.474-.58zM12 5.5l-.55.51a.75.75 0 0 0 1.1 0zm3.038 13.872l.474.581zm-5.602-.581c-1.45-1.183-3.143-2.733-4.467-4.43c-1.339-1.715-2.219-3.478-2.219-5.1h-1.5c0 2.126 1.13 4.22 2.536 6.023c1.421 1.82 3.21 3.452 4.702 4.669zM2.75 9.26c0-2.73 1.258-4.555 2.85-5.218c1.573-.654 3.753-.287 5.85 1.968l1.1-1.022c-2.403-2.581-5.223-3.289-7.526-2.331c-2.282.95-3.774 3.422-3.774 6.603zm12.762 10.692c1.493-1.217 3.28-2.848 4.702-4.67c1.407-1.803 2.536-3.896 2.536-6.022h-1.5c0 1.622-.88 3.385-2.219 5.1c-1.324 1.697-3.017 3.247-4.467 4.43zM22.75 9.26c0-3.18-1.492-5.654-3.774-6.603c-2.303-.958-5.123-.25-7.525 2.33l1.098 1.023c2.098-2.255 4.278-2.622 5.85-1.968c1.593.662 2.851 2.488 2.851 5.218zM8.488 19.952C9.758 20.988 10.64 21.75 12 21.75v-1.5c-.722 0-1.171-.325-2.564-1.46zm6.076-1.163C13.171 19.926 12.722 20.25 12 20.25v1.5c1.359 0 2.241-.762 3.512-1.798z"/></g></svg></span><span>心率</span><span data-health-metric="heart">等待连接</span></li>
+      <li><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.5 8h3l-3 3h3M18 2h4l-4 4h4"/><path fill="currentColor" d="m21.067 11.857l-.642-.388zm-8.924-8.924l-.388-.642zM21.25 12A9.25 9.25 0 0 1 12 21.25v1.5c5.937 0 10.75-4.813 10.75-10.75zM12 21.25A9.25 9.25 0 0 1 2.75 12h-1.5c0 5.937 4.813 10.75 10.75 10.75zM2.75 12A9.25 9.25 0 0 1 12 2.75v-1.5C6.063 1.25 1.25 6.063 1.25 12zm12.75 2.25A5.75 5.75 0 0 1 9.75 8.5h-1.5a7.25 7.25 0 0 0 7.25 7.25zm4.925-2.781A5.75 5.75 0 0 1 15.5 14.25v1.5a7.25 7.25 0 0 0 6.21-3.505zM9.75 8.5a5.75 5.75 0 0 1 2.781-4.925l-.776-1.284A7.25 7.25 0 0 0 8.25 8.5zM12 2.75a.38.38 0 0 1-.268-.118a.3.3 0 0 1-.082-.155c-.004-.031-.002-.121.105-.186l.776 1.284c.503-.304.665-.861.606-1.299c-.062-.455-.42-1.026-1.137-1.026zm9.71 9.495c-.066.107-.156.109-.187.105a.3.3 0 0 1-.155-.082a.38.38 0 0 1-.118-.268h1.5c0-.717-.571-1.075-1.026-1.137c-.438-.059-.995.103-1.299.606z"/></g></svg></span><span>睡眠</span><span data-health-metric="sleep">等待连接</span></li>
     </ul></section>
   </main>
 </section>
@@ -2857,7 +2863,14 @@ setTimeout(function(){finish(false)},7600);
 .mio-health-data{list-style:none;margin:0;padding:0}
 .mio-health-data li{display:flex;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid var(--line)}
 .mio-health-data li:last-child{border-bottom:0}
-.mio-health-data li > span:last-child{margin-inline-start:auto;font-size:12px;color:var(--sub)}
+.mio-health-data li > span:last-child{margin-inline-start:auto;text-align:right;font-size:12px;color:var(--sub)}
+.mio-health-setup{margin-top:14px;display:grid;gap:9px}
+.mio-health-setup label{display:grid;gap:4px;color:var(--sub);font-size:12px;margin:0}
+.mio-health-setup input{min-width:0;width:100%;box-sizing:border-box;min-height:38px;margin:0;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--p);color:var(--ink);font:inherit;font-size:14px}
+.mio-health-actions{display:flex;gap:8px;flex-wrap:wrap}
+.mio-health-actions button{min-height:38px;padding:5px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
+.mio-health-actions button[type=submit]{background:var(--ink);color:var(--bg);border-color:transparent}
+.mio-health-actions button:disabled{opacity:.5}
 .mio-health-icon{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--p);color:var(--ink)}
 .mio-health-icon svg{width:18px;height:18px}
 </style>
@@ -6998,7 +7011,82 @@ async function linksPrefetch(h){
   const bad=list.map(u=>c[u]).filter(e=>e&&!e.ok);
   if(bad.length)toast('链接内容读取失败：'+bad[0].err);else if(list.length)toast('已读取链接内容');
 }
-const R={health:()=>$('#v-health h1').focus({preventScroll:true}),iff:()=>iffRender(),mcp:()=>mcpRender(),preset:()=>prRender(),offline:()=>ofRender(),msgs:()=>msgRender(),couple:()=>cpRender(),coread:()=>crRender(),crread:()=>crReadRender(),music:()=>msRender(),wallet:()=>wlRender(),life:()=>lifeRender(),home:rHome,app:rApp,prof:rProf,chat:draw,deco:rDeco,cset:rCset,css:rCss,personas:rPersonas,worlds:rWorlds,settings:rSettings,roleprompt:rSettings,diary:rDiary,stickers:rProfileStickers,postdetail:rPostDetail,rolephones:rolePhoneRender,desktopcustom:renderDesktopCustomizer};
+const mioHealthTabKey='mio.health.connection.v1';
+let mioHealthRequest;
+function mioHealthEndpoint(address){
+ const u=new URL(address);
+ if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw new Error('请输入服务的 HTTPS 地址');
+ const base=u.pathname.replace(/\/+$/,'');
+ u.pathname=base.endsWith('/api/v1/health')?base:base+'/api/v1/health';
+ return u;
+}
+function mioHealthSummary(data){
+ if(!data?.manifest||!data.datasets||typeof data.datasets!=='object'||!data.activity||typeof data.activity!=='object')throw new Error('返回内容与健康服务接口不符');
+ const datasets=Object.values(data.datasets);
+ const stepRows=(data.activity['steps.json']?.records||[]).filter(row=>typeof row.value==='number'&&Number.isFinite(row.value)&&row.value>=0);
+ const steps=stepRows.length===0?'暂无数据':stepRows.length===1?stepRows[0].value.toLocaleString('zh-CN')+' 步':stepRows.length+' 条来源记录';
+ const count=types=>datasets.filter(x=>types.includes(Number(x?.type))).reduce((n,x)=>n+(Array.isArray(x.records)?x.records.length:0),0);
+ const heart=count([7]),sleep=count([3,9]);
+ return {steps,heart:heart?heart+' 条记录':'暂无数据',sleep:sleep?sleep+' 条记录':'暂无数据',
+  issues:Array.isArray(data.manifest.issues)?data.manifest.issues.length:0,partial:data.manifest.status!=='complete',
+  received:stepRows.length>0||heart>0||sleep>0};
+}
+function mioHealthView(){
+ const form=$('#mio-health-setup');
+ if(!form.dataset.ready){
+  form.dataset.ready='1';
+  try{
+   const saved=JSON.parse(sessionStorage.getItem(mioHealthTabKey)||'null');
+   if(saved)for(const k of ['server','phone','key'])form.elements[k].value=saved[k]||'';
+  }catch(_){}
+  const state=$('#mio-health-state'),feedback=$('#mio-health-feedback'),submit=form.querySelector('[type=submit]');
+  const putText=(values)=>{for(const [k,value] of Object.entries(values))form.closest('#v-health').querySelector('[data-health-metric="'+k+'"]').textContent=value};
+  const clear=()=>putText({steps:'等待连接',heart:'等待连接',sleep:'等待连接'});
+  const stop=()=>{mioHealthRequest?.abort();mioHealthRequest=null;submit.disabled=false};
+  form.querySelector('[data-health-clear]').onclick=()=>{
+   stop();try{sessionStorage.removeItem(mioHealthTabKey)}catch(_){}
+   form.reset();clear();state.textContent='未连接';feedback.textContent='已清除当前标签页的连接信息。';
+  };
+  form.onsubmit=async e=>{
+   e.preventDefault();stop();clear();
+   const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
+   let url;
+   try{url=mioHealthEndpoint(values.server)}catch(_){feedback.textContent='请输入完整的 HTTPS 服务地址。';return}
+   if(!/^(?:\+86)?1\d{10}$/.test(values.phone)||!values.key||/[\r\n]/.test(values.key)){
+    feedback.textContent='请核对绑定手机号和只读查询 Key。';return;
+   }
+   const ctl=new AbortController();mioHealthRequest=ctl;submit.disabled=true;state.textContent='查询中';
+   feedback.textContent='正在查询服务，可能需要一会儿。';
+   const timer=setTimeout(()=>ctl.abort(),270000);
+   try{
+    const response=await fetch(url,{method:'POST',redirect:'error',credentials:'omit',cache:'no-store',signal:ctl.signal,
+     headers:{'Content-Type':'application/json','Authorization':'Bearer '+values.key},
+     body:JSON.stringify({phone:values.phone,days:1,types:[7,9]})});
+    if(mioHealthRequest!==ctl)return;
+    if(!response.ok){
+     const messages={401:'只读查询 Key 无效',403:'服务端拒绝此次查询',404:'接口不存在，或手机号与 Key 的绑定不一致',429:'查询太频繁，请稍后再试',503:'服务暂不可用，请检查服务器上的华为登录状态'};
+     throw new Error(messages[response.status]||'服务返回 HTTP '+response.status);
+    }
+    const result=mioHealthSummary(await response.json());
+    if(mioHealthRequest!==ctl)return;
+    try{sessionStorage.setItem(mioHealthTabKey,JSON.stringify(values))}catch(_){}
+    putText({steps:result.steps,heart:result.heart,sleep:result.sleep});
+    state.textContent='已连接';
+    feedback.textContent=(result.received?'已收到当天的健康记录。':'接口已连接，当天未返回这三项数据。')+
+     (result.partial?' 服务报告数据覆盖不完整。':'')+(result.issues?' 有 '+result.issues+' 项查询提示。':'');
+   }catch(error){
+    if(mioHealthRequest!==ctl)return;
+    state.textContent='未连接';
+    feedback.textContent=error.name==='AbortError'?'查询超时。':error instanceof TypeError?'连接失败，请检查 HTTPS、服务地址和跨域配置。':error.message||'查询失败。';
+   }finally{
+    clearTimeout(timer);
+    if(mioHealthRequest===ctl){mioHealthRequest=null;submit.disabled=false}
+   }
+  };
+ }
+ $('#v-health h1').focus({preventScroll:true});
+}
+const R={health:mioHealthView,iff:()=>iffRender(),mcp:()=>mcpRender(),preset:()=>prRender(),offline:()=>ofRender(),msgs:()=>msgRender(),couple:()=>cpRender(),coread:()=>crRender(),crread:()=>crReadRender(),music:()=>msRender(),wallet:()=>wlRender(),life:()=>lifeRender(),home:rHome,app:rApp,prof:rProf,chat:draw,deco:rDeco,cset:rCset,css:rCss,personas:rPersonas,worlds:rWorlds,settings:rSettings,roleprompt:rSettings,diary:rDiary,stickers:rProfileStickers,postdetail:rPostDetail,rolephones:rolePhoneRender,desktopcustom:renderDesktopCustomizer};
 function go(v,push=true){if(v==='chat'&&!P(cur))return;if(v==='app'&&push&&stack.at(-1)!=='app')T=MESSAGES_TAB;if(v==='chat')S.cfg.lastChat=cur;if(v==='settings'&&stack[stack.length-1]!=='settings')settingsPage='main';if(v!=='chat')$('#ucss').textContent='';if(v!=='offline'){const oe=document.getElementById('ofcss');if(oe)oe.textContent=''}
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));if(push&&v==='chat'&&stack.at(-1)==='home'){T=MESSAGES_TAB;stack.push('app')}if(push)stack.push(v);if(stack.length>1)armPwaBack();R[v]()}
 const IN_APP_LAYERS=[
