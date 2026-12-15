@@ -4053,7 +4053,7 @@ function ofMsgHtml(m,i){
  const voice=!me&&ofD()?.voiceDialogue&&(m.voiceLines||(!m.npcActors?.length));
  const body=me?ofFmt(text).replace(/\n/g,'<br>'):ofReplyRich(m,p.id||'',voice);
  const count=m.role==='assistant'&&text?`<div class="of-reply-count">${ofReplyCount(m)} 字</div>`:'';
- return `<div class="of-m ${me?'me':'ta'}" data-i="${i}" data-of-time="${esc(String(m.t??''))}"><div class="of-n">${ofNameHtml(me,p)}${me?'':ofNpcAvatars(m,p)}</div><div class="of-b">${body}${count}</div></div>`;
+ return `<div class="of-m ${me?'me':'ta'}" data-i="${i}" data-of-time="${esc(String(m.t??''))}"><div class="of-n">${ofNameHtml(me,p)}${me?'':ofNpcAvatars(m,p)}</div><div class="of-b">${prDisplay(body,text,'off',m.role,Math.max(0,(ofD()?.msgs.length||0)-1-i),p)}${count}</div></div>`;
 }
 function ofMainView(){
   const d=ofD(),box=$('#of-body');
@@ -4142,7 +4142,12 @@ function offlineToolText(args,kind){
   const {present,left,next}=scene;
   return body+'\n<npc-scene>'+JSON.stringify({present,left,next})+'</npc-scene>';
 }
-async function askOfflineStory(messages,signal,toolMode,kind){
+async function askOfflineStory(messages,signal,toolMode,kind,context){
+  if(context){
+   const {p,d}=context,lastUser=d.msgs.findLast(m=>m.role==='user')?.content;
+   if(kind==='fan'&&prUsesHistory('off'))messages=[messages[0],...d.msgs.slice(-40).map(m=>({role:m.role,content:m.role==='assistant'?storyOriginal(m.content):m.content})),...messages.slice(1)];
+   messages=await prCompose(messages,'off',p,d,lastUser);
+  }
   if(!toolMode)return ask(messages,()=>{},undefined,undefined,signal);
   const fan=kind==='fan';
   const properties={body:{type:'string',description:'完整的线下故事正文，保留段落、对白、译文及语音标记。'}};
@@ -4176,7 +4181,7 @@ async function ofGen(mode,note,idx){
   };
   OF.draw=draw;OF.dch=p.id;draw();
   try{
-    const hist=[];d.msgs.slice(-40).forEach(m=>{const l=hist[hist.length-1];const content=m.role==='assistant'?storyOriginal(m.content):m.content;if(l&&l.role===m.role)l.content+='\n'+content;else hist.push({role:m.role,content})});
+    const hist=[];d.msgs.slice(-40).forEach(m=>{const l=hist[hist.length-1];const content=m.role==='assistant'?storyOriginal(m.content):m.content;if(l&&l.role===m.role&&!prUsesHistory('off'))l.content+='\n'+content;else hist.push({role:m.role,content})});
     if(!hist.length)hist.push({role:'user',content:d.openingInvite
      ?'（用户已接受你的线下邀约。请自然承接线上剧情，从下面的见面情境开始写第一幕。不要代替用户决定行动或台词。）\n'+d.openingInvite
      :'（线下场景开始，请你先开场。）'});
@@ -4186,7 +4191,7 @@ async function ofGen(mode,note,idx){
     const weather=await chatWeatherPrompt(p,profile,true);
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     if(OF.ctl.signal.aborted)throw new Error('已终止');
-    const raw=await askOfflineStory([{role:'system',content:ofSys(p)+weather+ofNpcPrompt(turn,toolMode)+(markVoice?'\n\n【线下语音】只在 Char 本人说出口的独立对白行开头加 [CHAR]，例如 [CHAR] “你回来啦。”。若需要译文，照常用 ||| 接在引号后。旁白、用户和 NPC 的对白都不要加 [CHAR]。':'')},...hist],OF.ctl.signal,toolMode,'scene');
+    const raw=await askOfflineStory([{role:'system',content:ofSys(p)+weather+ofNpcPrompt(turn,toolMode)+(markVoice?'\n\n【线下语音】只在 Char 本人说出口的独立对白行开头加 [CHAR]，例如 [CHAR] “你回来啦。”。若需要译文，照常用 ||| 接在引号后。旁白、用户和 NPC 的对白都不要加 [CHAR]。':'')},...hist],OF.ctl.signal,toolMode,'scene',{p,d});
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     const valid=new Set(ofNpcRoster(p).map(n=>n.id));
     const parsed=ofNpcSplit(raw,turn),present=parsed.present.filter(id=>valid.has(id)),next=parsed.next.filter(id=>valid.has(id));
@@ -4476,7 +4481,7 @@ function ofWbView(cb){
 }
 function ofFanView(){
   const d=ofD(),o=ofS(),sub=o.fanSub==='fav'?'fav':'gen',box=$('#of-body');
-  const card=(x,fav)=>`<div class="of-card" data-id="${x.id}"><h3>${esc(x.titleOr||x.title||'无题')}</h3>${x.titleOr&&x.title&&d.showTr!==false?`<small>${esc(x.title)}</small><br>`:''}<small>${x.createdAt?new Date(x.createdAt).toLocaleString('zh-CN',{hour12:false}):''}${x.theme?' · '+esc(x.theme):''}</small><div class="of-b">${ofReplyRich(x,o.char||'',false,'body')}</div><div class="of-ops"><button class="of-mini" data-a="fav" type="button">${d.fav.some(f=>f.id===x.id)?'取消收藏':'收藏'}</button><button class="of-mini" data-a="copy" type="button">复制</button>${fav?'':'<button class="of-mini" data-a="redo" type="button">重回</button><button class="of-mini" data-a="del" type="button">删除</button>'}</div></div>`;
+  const card=(x,fav)=>`<div class="of-card" data-id="${x.id}"><h3>${esc(x.titleOr||x.title||'无题')}</h3>${x.titleOr&&x.title&&d.showTr!==false?`<small>${esc(x.title)}</small><br>`:''}<small>${x.createdAt?new Date(x.createdAt).toLocaleString('zh-CN',{hour12:false}):''}${x.theme?' · '+esc(x.theme):''}</small><div class="of-b">${prDisplay(ofReplyRich(x,o.char||'',false,'body'),x.body,'off','assistant',0,P(o.char))}</div><div class="of-ops"><button class="of-mini" data-a="fav" type="button">${d.fav.some(f=>f.id===x.id)?'取消收藏':'收藏'}</button><button class="of-mini" data-a="copy" type="button">复制</button>${fav?'':'<button class="of-mini" data-a="redo" type="button">重回</button><button class="of-mini" data-a="del" type="button">删除</button>'}</div></div>`;
   const favItem=x=>`<button class="of-fi" type="button" data-fid="${x.id}"><i class="of-fi-i"><b></b></i><span class="of-fi-t"><b>${esc(x.titleOr||x.title||'无题')}</b><small>${x.createdAt?new Date(x.createdAt).toLocaleDateString('zh-CN'):''}　·　${x.theme?esc(String(x.theme).slice(0,16)):'自由发挥'}　·　${ofZh(x.body).replace(/\s/g,'').length}字</small></span><span class="of-fi-c">›</span></button>`;
   const openFav=id=>{const x=d.fav.find(i=>i.id===id),w=$('#v-offline .of-wrap');if(!x||!w)return;const ov=document.createElement('div');ov.className='of-ov';
     ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="of-ovx" type="button">番外</button></h1></div><div class="of-fan">${card(x,1)}</div>`;
@@ -4513,7 +4518,7 @@ async function ofFanGen(theme,redoId,note){
   try{
     const redoTip=redoId?'\n\n（重回要求：上一版已丢弃，请重新写一篇，不要沿用上一版的情节和措辞。'+(note?'上一版的问题与改进方向：'+note+'。':'')+'不要提及这条说明。）':'';
     const sys=build(p,[...(S.chats[p.id]||[]).slice(-4),...d.msgs.slice(-6)],false,{noTr:true,wbIds:d.wb||undefined})[0].content+storyLanguageRule(p,CC(p.id).trTo||'简体中文')+'\n\n【番外创作】请用小说笔法写。'+ofPov(d)+'对白放进引号里（日语用「」，其他语言用“”），为你（'+p.name+'）和用户「'+(S.me.name||'用户')+'」写一篇番外（日常、平行世界、后日谈或某个未被写出的片段都可以），贴合人设和你们已有的关系与共同经历，可自然参考线上聊天和线下记忆，但不要照抄。'+(toolMode?'标题和正文分别提交。':'第一行只写标题（不加书名号、引号、井号），空一行后写正文。')+'正文 500-1000 字。正文不写 JSON 或 Markdown，不替用户做过多决定。\n\n'+OFF_RULE;
-    const out=ofScrub(String(await askOfflineStory([{role:'system',content:sys},{role:'user',content:(theme?('番外主题：'+theme):'（请自由发挥，写一篇番外。）')+redoTip}],OF.ctl.signal,toolMode,'fan')||'').trim());
+    const out=ofScrub(String(await askOfflineStory([{role:'system',content:sys},{role:'user',content:(theme?('番外主题：'+theme):'（请自由发挥，写一篇番外。）')+redoTip}],OF.ctl.signal,toolMode,'fan',{p,d})||'').trim());
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     const lines=out.split('\n'),t0=(lines.shift()||'').replace(/^[#\s《「"“]+|[》」"”\s]+$/g,''),k0=t0.indexOf('|||'),titleOr=k0<0?'':t0.slice(0,k0).trim().slice(0,60),title=(k0<0?t0:(t0.slice(k0+3).trim()||t0.slice(0,k0).trim())).slice(0,60),body=lines.join('\n').trim();
     if(!body)throw new Error('模型没有返回正文');
@@ -4932,6 +4937,7 @@ function build(p,h,split,opt){
   tail=tail.trim();
   const o=[],hs=h.slice(-((+cc.ctxN)||(chatPre(p.id)&&+chatPre(p.id).hist)||+S.cfg.hist||30))
     .filter(m=>!banBad(m)&&!m.sysnote);
+  const separatePresetHistory=!!opt?.pre&&prUsesHistory('on');
   hs.forEach((m,k)=>{
     const pm=hs[k-1],mark=!m.t?'':(!pm?.t?'['+tsAI(m.t)+']\n':m.t-pm.t>=TS_GAP?tsMark(m.t,pm.t)+'\n':'');
     const last=o.at(-1),text=qc(m);
@@ -4939,7 +4945,7 @@ function build(p,h,split,opt){
       {type:'text',text:[mark+text,chatImageContext(m)].filter(Boolean).join('\n')},
       {type:'image_url',image_url:{url:m.image}}
     ]:null;
-    if(last?.role!==m.role){
+    if(last?.role!==m.role||separatePresetHistory){
       o.push({role:m.role,content:parts||text});
     }else if(!parts&&!Array.isArray(last.content)){
       last.content+='\n'+mark+text;
@@ -7996,7 +8002,7 @@ function bub(m,i,first,last){
   r.innerHTML=`<div class="av" ${!me&&i>=0?'data-thought-i="'+i+'" title="查看角色内心想法"':''}>${av(u)}</div><div class="col">${first&&!me?`<div class="nm">${esc((CC(cur).roleNote||'').trim()||u.name)}</div>`:''}${quoteHTML(m,me)}<div class="bw"><div class="m"></div>${last&&m.t&&CC(cur).tsMode!=='wx'?`<span class="tm">${hm(m.t)}</span>`:''}</div></div>`;
   if(!me&&m.reasoning&&S.cfg.showRsn===true&&!m.finalBodyOnly){const w=document.createElement('div');w.className='rsn';w.innerHTML='<button type="button" class="rsn-h">思维链<i>›</i></button><div class="rsn-b">'+esc(m.reasoning)+'</div>';w.querySelector('.rsn-h').onclick=ev=>{ev.stopPropagation();w.classList.toggle('on')};const bw=r.querySelector('.bw');bw.parentNode.insertBefore(w,bw)}
   const el=r.querySelector('.m'),sk=m.stk&&S.stickers.find(x=>x.id===m.stk);
-  if(m.offlineInvite){renderOfflineInvite(el,m)}else if(m.clip){clipRender(el,m)}else if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.photoText){el.classList.add('photo-text-msg');el.innerHTML='<div class="pt-card">'+esc(m.photoText)+'</div>'}else if(m.image){renderChatImage(el,m)}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio||m.voiceMessage){el.classList.add('voice-msg');const voiceTranslation=chatVoiceTranslation(m,CC(cur),savedTranslation);el.innerHTML=`<div class="voice-controls"><button type="button" class="voice-play" data-play-audio="${i}" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span></button><button type="button" class="voice-toggle" aria-label="展开或收起语音文字" aria-expanded="false"><span class="voice-wave" aria-hidden="true">${Array.from({length:48},(_,n)=>`<i${n>=9?' class="voice-wave-extra"':''} style="--wave-height:${[6,11,15,9,19,9,15,11,6,9,14,18,13,8,12,16][n%16]}px"></i>`).join('')}</span></button><span class="voice-duration"></span></div><span class="voice-transcript">${esc(m.content||'语音消息')}${voiceTranslation?'<span class="voice-translation">'+esc(voiceTranslation)+'</span>':''}</span>`;showVoiceDuration(m,el.querySelector('.voice-duration'));el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();const button=ev.target.closest('.voice-play');if(button){playChatVoice(m,button);return}const toggle=ev.target.closest('.voice-toggle');if(toggle)toggle.setAttribute('aria-expanded',String(el.classList.toggle('show-text')))})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else el.textContent=m.content}if(chatTranslationIsOpen(m,CC(cur),savedTranslation)&&m.role==='assistant'&&!m.image&&!m.audio&&!m.voiceMessage&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m,savedTranslation));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
+  if(m.offlineInvite){renderOfflineInvite(el,m)}else if(m.clip){clipRender(el,m)}else if(m.fcard){el.classList.add('fc-msg');el.innerHTML=fmCardHTML(m.fcard)}else if(m.xj){el.classList.add('fc-msg');el.innerHTML=xjCardHTML(m.xj)}else if(m.yt&&window.ytMsgHTML){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=window.ytMsgHTML(m.yt);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();window.ytOpen(m.yt)})}else if(m.music){el.classList.add('msc-msg');r.classList.add('msc-row');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0','clip-path:none','filter:none','overflow:visible'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=musicMsgHTML(m.music);el.addEventListener('click',ev=>{if(multiSelectMode)return;ev.preventDefault();ev.stopPropagation();musicMsgOpen(m.music)})}else if(m.life){el.classList.add('lf-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=lifeCardHTML(m)}else if(m.kin){el.classList.add('kn-msg');['background:none','padding:0','border:0','border-radius:0','box-shadow:none','outline:0'].forEach(d=>{const[a,b]=d.split(':');el.style.setProperty(a,b,'important')});el.innerHTML=kinMsgHTML(m)}else if(m.transfer){el.classList.add('tf-msg');el.innerHTML=trfCardHTML(m)}else if(m.photoText){el.classList.add('photo-text-msg');el.innerHTML='<div class="pt-card">'+esc(m.photoText)+'</div>'}else if(m.image){renderChatImage(el,m)}else if(sk){el.classList.add('stk');el.innerHTML=`<img src="${sk.src}" alt="">`}else if(m.audio||m.voiceMessage){el.classList.add('voice-msg');const voiceTranslation=chatVoiceTranslation(m,CC(cur),savedTranslation);el.innerHTML=`<div class="voice-controls"><button type="button" class="voice-play" data-play-audio="${i}" aria-label="播放语音"><span class="voice-arrow" aria-hidden="true"></span></button><button type="button" class="voice-toggle" aria-label="展开或收起语音文字" aria-expanded="false"><span class="voice-wave" aria-hidden="true">${Array.from({length:48},(_,n)=>`<i${n>=9?' class="voice-wave-extra"':''} style="--wave-height:${[6,11,15,9,19,9,15,11,6,9,14,18,13,8,12,16][n%16]}px"></i>`).join('')}</span></button><span class="voice-duration"></span></div><span class="voice-transcript">${esc(m.content||'语音消息')}${voiceTranslation?'<span class="voice-translation">'+esc(voiceTranslation)+'</span>':''}</span>`;showVoiceDuration(m,el.querySelector('.voice-duration'));el.addEventListener('click',ev=>{if(multiSelectMode)return;if(msgLongPressed){msgLongPressed=false;ev.preventDefault();ev.stopPropagation();return}ev.preventDefault();ev.stopPropagation();const button=ev.target.closest('.voice-play');if(button){playChatVoice(m,button);return}const toggle=ev.target.closest('.voice-toggle');if(toggle)toggle.setAttribute('aria-expanded',String(el.classList.toggle('show-text')))})}else {const _lp=lkParts(m.content);if(_lp)lkRender(el,_lp);else if(i>=0){el.innerHTML=prDisplay(esc(m.content||''),m.content,'on',m.role,Math.max(0,(S.chats[cur]?.length||0)-1-i),P(cur))}else el.textContent=m.content}if(chatTranslationIsOpen(m,CC(cur),savedTranslation)&&m.role==='assistant'&&!m.image&&!m.audio&&!m.voiceMessage&&!sk)r.querySelector('.col').insertAdjacentHTML('beforeend',trBoxHTML(m,savedTranslation));try{imgRetryBtn(m,i,el)}catch(_){}$('#msgs').appendChild(r);$('#msgs').scrollTop=1e9;return el;
 }
 function renderChatImage(el,message){
  el.classList.add('image-msg');
@@ -8838,6 +8844,7 @@ async function gen(){
     if(!npc){const weather=await chatWeatherPrompt(p,account);if(S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');if(weather)prompt.push({role:'system',content:weather})}
     if(canInvite)prompt.push({role:'system',content:'【线下邀约】只有这轮已经聊到见面、约定或剧情自然适合转入面对面相处时，才在常规回复的 JSON 顶层附上 "offline_invite":{"text":"用角色口吻写一句简体中文邀约","place":"简体中文见面地点，可留空"}。其余情况省略该字段。不要在聊天气泡重复邀约，也不要假定用户接受或提前写见面剧情。用户刚婉拒时继续线上聊天。'});
     const {enabled:toolReply,request:requestReply}=chatReplyRequester(p.id);
+    const prepared=await prCompose(prompt,'on',p);prompt.splice(0,prompt.length,...prepared);
     window.__lastPrompt={t:Date.now(),id:p.id,msgs:prompt};let raw=await requestReply(prompt);const _rsn=takeRsn();let _rsnU=0;let data=banFilter(parseAI(raw));if(!npc){const _x=await mcxLoop(prompt,raw,data,p.id,requestReply);raw=_x.raw;data=_x.data}
     let replyQuotes=[],replies=[],replyNarr=[],replyTr=[],replyStk=[],replyVoice=[],_stkDrop=0,_rcLast=0;const _fakeStk=t=>/^\s*[\[［【(（]\s*(表情包|表情|贴纸|贴图|动图|sticker|meme|emoji)\s*[:：]/i.test(t);if(Array.isArray(data.messages)){data.messages.forEach(x=>{const isO=x&&typeof x==='object';if(isO&&x.recall_last&&!(x.text||x.content||x.narr||x.sticker)){_rcLast=1;return}if(isO&&x.sticker){const _id=(window.__stkMap||{})[String(x.sticker).trim()],_s=_id&&S.stickers.find(v=>v.id===_id);if(_s){replies.push('[表情包：'+(_s.description||_s.name||'')+']');replyQuotes.push('');replyNarr.push(false);replyTr.push('');replyStk.push(_s.id)}else _stkDrop++;return}if(!(isO&&x.narr)&&_fakeStk(String(isO?(x.text||x.content||x.reply||''):(x||'')))){_stkDrop++;return}const nr=isO&&x.narr?String(x.narr).trim():'',tx=nr||String(isO?(x.text||x.content||x.reply||''):(x||'')).trim();if(tx){replies.push(((isO&&!nr&&(x.recall===true||x.recall==='true'||x.recalled===true))?'\u0001RC':'')+tx);replyQuotes.push(isO&&!nr?String(x.quote||'').trim():'');replyNarr.push(!!nr);replyTr.push(isO&&!nr?String(x.tr||x.translation||'').trim():'');replyStk.push('');replyVoice[replies.length-1]=isO&&x.voice===true}})}if(toolReply&&!replies.length&&!_stkDrop&&!_rcLast)throw new Error('工具没有提交可显示的正文');if(!replies.length&&!_stkDrop&&!_rcLast){const out=String(data.reply||raw).trim();replies=out.split(/\n{2,}/).map(x=>x.trim()).filter(Boolean);if(replies.length===1&&out.length>180){const parts=out.match(/[^。！？!?]+[。！？!?]?/g)||[out];if(parts.length>=3)replies=parts.map(x=>x.trim()).filter(Boolean)}}if(!replies.length&&!_stkDrop&&!_rcLast)replies=[String(data.reply||raw).trim()];if(replies.some((t,i)=>!replyStk[i]&&_fakeStk(t))){const _k=replies.map((t,i)=>!(!replyStk[i]&&_fakeStk(t)));_stkDrop+=_k.filter(v=>!v).length;replies=replies.filter((_,i)=>_k[i]);replyNarr=replyNarr.filter((_,i)=>_k[i]);replyQuotes=replyQuotes.filter((_,i)=>_k[i]);replyTr=replyTr.filter((_,i)=>_k[i]);replyStk=replyStk.filter((_,i)=>_k[i]);replyVoice=_k.flatMap((keep,i)=>keep?[replyVoice[i]]:[])}if(_stkDrop)toast('已拦截 AI 编造的表情包（只能发表情包库里的）');{const _e=(THK&&THK.cid===gid&&THK.el)?THK.el:el;if(_e&&_e.parentNode)_e.remove();THK=null}const thoughtTr=String(data.thought_tr||data.thoughtTr||'').trim();const voiceObj=vcOn(gid)?vcParse(data.voice):null;const songObj=(()=>{const x=data.song;if(!x||typeof x!=='object')return null;const t=String(x.title||'').trim();return t?{title:t,artist:String(x.artist||'').trim(),lyric:String(x.lyric||'').trim(),tag:String(x.tag||'').trim()}:null})();for(let k=0;k<replies.length;k++)if(replyNarr[k])replies[k]=await narrCN(replies[k]);const replyChatId=gid;let thoughtDone=0,_lastA=null,voiceUsed=false;const _n0=h.length;if(_rcLast){for(let q=h.length-1;q>=0;q--){const z=h[q];if(z&&z.role==='assistant'&&!z.recalled&&!z.narr&&(z.content||z.image||z.stk)){z.recalled=true;break}}save();if(cur===gid)draw()}for(let idx=0;idx<replies.length;idx++){if(idx>0&&cur===replyChatId){await new Promise(resolve=>setTimeout(resolve,520+Math.floor(Math.random()*420)));}let _tx=replies[idx],_rc=false;if(_tx.charCodeAt(0)===1){_rc=true;_tx=_tx.slice(3)}if(!replyNarr[idx]&&!replyStk[idx]&&/^\s*[\[［【(（][^\]］】)）]{0,24}撤回了?(一条|1条)?(消息|信息)[^\]］】)）]{0,12}[\]］】)）]\s*$/.test(_tx)){const _t=_lastA||rcLastA(h);if(_t){_t.recalled=true;save();if(cur===gid)draw()}continue}const isN=!!replyNarr[idx];if(_rc&&!isN&&!replyStk[idx]){const _old=rcTarget(h,_tx);if(_old){_old.recalled=true;save();if(cur===gid)draw();continue}}
       const voiceMessage=!npc&&!voiceUsed&&!_rc&&!isN&&!replyStk[idx]&&replyVoice[idx]&&!!_tx.trim();
@@ -11005,6 +11012,7 @@ async function proSend(id){
     if(S.activeUserProfile!==profile)return;
     if(weather)prompt.push({role:'system',content:weather});
     const {enabled:toolReply,request:requestReply}=chatReplyRequester(id);
+    const prepared=await prCompose(prompt,'on',p);prompt.splice(0,prompt.length,...prepared);
     window.__lastPrompt={t:Date.now(),id:id,msgs:prompt};const raw=await requestReply(prompt);const _rsn=takeRsn();let data=banFilter(parseAI(raw));{const _x=await mcxLoop(prompt,raw,data,id,requestReply);data=_x.data}
     let rs=[];if(Array.isArray(data.messages))data.messages.forEach(x=>{const o=x&&typeof x==='object',nr=o&&x.narr?String(x.narr).trim():'',t=nr||String(o?(x.text||x.content||''):(x||'')).trim();if(t)rs.push({t,narr:!!nr,tr:o&&!nr?String(x.tr||x.translation||'').trim():''})});
     if(!rs.length){const t=String(data.reply||'').trim();if(t)rs=[{t,tr:''}]}
@@ -11577,7 +11585,10 @@ async function iffGen(s,watch,reroll){
    const i=t.search(/【选择】|【状态】/);
    l.innerHTML=iffP(i>=0?t.slice(0,i):t,true)+(i>=0?'<p class="iff-wait">选项与状态排版中……</p>':'');
   };
-  const messages=[{role:'system',content:sys},{role:'user',content:um+rdTxt}];
+  const active=prAct('off'),advanced=prMods(active).some(k=>k.on!==false&&prAdvanced(k))||active.regex?.some(r=>r.enabled);
+  const history=advanced?previous.slice(-40).map(x=>({role:x.by==='me'?'user':'assistant',content:x.by==='me'?x.t:storyOriginal(x.t)})):[];
+  const task=advanced&&!first?(watch?'请推进剧情一小步。':'请接续这次行动。'):um;
+  const messages=await prCompose([{role:'system',content:sys},...history,{role:'user',content:task+rdTxt}],'off',p,previous.findLast(x=>x.by==='me')?.t);
   const toolMode=replyToolEnabled('offline',baseCfg||S.cfg);
   let r;
   if(toolMode){
@@ -11662,7 +11673,7 @@ function iffDraw(keepDraft=false){
   h=`<div class="iff"><div class="iff-nav"><button class="tx" data-a="sset" type="button">保存</button></div><div class="iff-hd"><div><h1 data-a="read">故事设定</h1><small>点标题返回，不保存；改完之后每一段都按新设定写</small></div></div><div class="iff-form"><label>标题</label><input id="iff-sti" value="${esc(s.title)}"><label>关系线</label><input id="iff-srel" value="${esc(s.rel)}"><label>你在故事里是</label><input id="iff-sur" value="${esc(s.ur||'')}" placeholder="留空则不设定"><label>TA 在故事里是</label><input id="iff-scr" value="${esc(s.cr||'')}" placeholder="留空则不设定"><label>背景设定</label><textarea id="iff-sbg" rows="9">${esc(s.bg||'')}</textarea><label>开篇方向（只在重新生成开篇时用）</label><input id="iff-sdir" value="${esc(s.dir||'')}"><label>每段大约多少字（80–3000）</label><input id="iff-slen" type="number" inputmode="numeric" value="${iffLen(s)}"><label>世界书</label><button class="iff-wbr" type="button" data-a="wbp" data-t="s"><span>用世界书 APP 里的世界书</span><b id="iff-wbt">${iffWbLabel(s)}</b></button></div></div>`;
  }else{
   const s=iffCur();if(!s){IFQ.view='home';return iffDraw()}const p=P(s.cid),u=iffU(iffSu(s)),un=u.name||'我',last=s.paras[s.paras.length-1],cf=D.folders.find(x=>x.id===s.fid);let k=0;
-  const body=s.paras.length?s.paras.map((x,i)=>x.by==='me'?`<div class="iff-card me"><div class="iff-chd"><span>▍${esc(un)} 的回应</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx">${iffP(x.t)}</div></div>`:`<div class="iff-card"><div class="iff-chd"><span>快讯 ${String(++k).padStart(2,'0')}</span><span class="iff-chd-end"><span>${iffTm(x.at)}</span><button type="button" data-a="reroll" data-i="${i}" aria-label="重新生成第 ${k} 轮回复"${IFQ.busy?' disabled':''}>${IFQ.reroll===x?'重写中…':'重新生成'}</button></span></div><div class="iff-cb iff-tx${i===0?' first':''}">${iffP(x.t,true,s.cid||'',!x.finalBodyOnly)}</div></div>`).join(''):(IFQ.busy?'':`<div class="iff-card"><div class="iff-cb iff-tx"><p class="iff-wait" style="text-indent:0">还没有开篇。${IFQ.err?'上次生成失败：'+esc(IFQ.err)+'。':''}点下面的「生成开篇」重新来过，也可以先在输入框写下开篇方向再点发送。</p></div></div>`);
+  const body=s.paras.length?s.paras.map((x,i)=>x.by==='me'?`<div class="iff-card me"><div class="iff-chd"><span>▍${esc(un)} 的回应</span><span>${iffTm(x.at)}</span></div><div class="iff-cb iff-tx">${prDisplay(iffP(x.t),x.t,'off','user',s.paras.length-1-i,P(s.cid))}</div></div>`:`<div class="iff-card"><div class="iff-chd"><span>快讯 ${String(++k).padStart(2,'0')}</span><span class="iff-chd-end"><span>${iffTm(x.at)}</span><button type="button" data-a="reroll" data-i="${i}" aria-label="重新生成第 ${k} 轮回复"${IFQ.busy?' disabled':''}>${IFQ.reroll===x?'重写中…':'重新生成'}</button></span></div><div class="iff-cb iff-tx${i===0?' first':''}">${prDisplay(iffP(x.t,true,s.cid||'',!x.finalBodyOnly),x.t,'off','assistant',s.paras.length-1-i,P(s.cid))}</div></div>`).join(''):(IFQ.busy?'':`<div class="iff-card"><div class="iff-cb iff-tx"><p class="iff-wait" style="text-indent:0">还没有开篇。${IFQ.err?'上次生成失败：'+esc(IFQ.err)+'。':''}点下面的「生成开篇」重新来过，也可以先在输入框写下开篇方向再点发送。</p></div></div>`);
   const ch=(!IFQ.busy||IFQ.reroll)&&last&&last.by==='ai'&&last.ch&&last.ch.length?last.ch.map((c,i)=>`<button type="button" class="iff-pk" data-a="pick" data-i="${i}"${IFQ.busy?' disabled':''}><i>${IF_KJ[i]}</i>${esc(c)}</button>`).join(''):'';
   const lb=!s.paras.length?'生成开篇':(last.by==='me'?'重新生成':'旁观'),err=!IFQ.busy&&IFQ.err&&s.paras.length?`<div class="iff-err">上次生成失败：${esc(IFQ.err)}</div>`:'';
   h=`<div class="iff"><div class="iff-nav iff-sticky"><button class="tx" data-a="menu" type="button" aria-label="故事菜单">···</button></div><div class="iff-hd"><div><h1 data-a="home">${esc(s.title)}</h1><small>${esc((p?p.name:'已删除')+' × '+un+' · '+s.rel)}</small></div><button class="iff-av" data-a="st" type="button" aria-label="本轮状态">${av(p)}</button></div><div class="iff-info top"><span>记者 ${esc(p?p.name:'已删除')} · 读者 ${esc(un)}</span><span>${esc(cf?cf.name:'未归档')}</span></div><div style="height:14px"></div>${body}${IFQ.busy===s.id&&!IFQ.reroll?'<div class="iff-card"><div class="iff-chd"><span>执笔中</span><span></span></div><div class="iff-cb iff-tx" id="iff-live"><p class="iff-wait">……</p></div></div>':''}<div class="iff-bar">${err}${ch}<div class="iff-io"><textarea id="iff-in" rows="1" placeholder="${s.paras.length?'说点什么，或做点什么…':'（可选）开篇方向'}"${IFQ.busy?' disabled':''}></textarea><button data-a="watch" type="button"${IFQ.busy?' disabled':''}>${lb}</button><button data-a="send" type="button"${IFQ.busy?' disabled':''}>发送</button></div></div></div>`;
@@ -12969,12 +12980,158 @@ const prList=m=>[PRE_SYS[m],...(prS().list||[]).filter(x=>x.mode===m)];
 const prAct=m=>{const id=prS()[m];return prList(m).find(x=>x.id===id)||PRE_SYS[m]};
 const PRI_O={high:0,mid:1,low:2};
 const prPri=k=>PRI_O[k&&k.pri]===undefined?'mid':k.pri;
+const PR_ROLES=['system','user','assistant'];
+const prAdvanced=k=>!!k.position||/\{\{(?:setvar|getvar|random|roll|trim|macro|lastusermessage)\b/i.test(k.text||'');
+function prExpand(text,values,vars){
+ let budget=12000;
+ function expand(source,level){
+  if(level>20||budget<=0)return source;
+  let out='',start=0;
+  while(start<source.length&&budget-->0){
+   const open=source.indexOf('{{',start);
+   if(open<0)return out+source.slice(start);
+   out+=source.slice(start,open);
+   let i=open+2,depth=1;
+   for(;i<source.length-1&&depth;i++){
+    if(source.startsWith('{{',i)){depth++;i++}
+    else if(source.startsWith('}}',i)){depth--;i++}
+   }
+   if(depth)return out+source.slice(open);
+   const inner=source.slice(open+2,i-2),whole=source.slice(open,i);
+   start=i;
+   if(inner.trimStart().startsWith('//'))continue;
+   const [head,...args]=expand(inner,level+1).trim().split('::'),op=head.toLowerCase(),key=(args[0]||'').trim();
+   let value=whole;
+   if(Object.hasOwn(values,op))value=values[op];
+   else if(op==='setvar'&&key){vars.set(key,args.slice(1).join('::'));value=''}
+   else if(op==='getvar')value=vars.get(key)||'';
+   else if(op==='trim'){out=out.trimEnd();while(/\s/.test(source[start]||''))start++;value=''}
+   else if(op==='random'&&args.length){const a=args.length===1?args[0].split(','):args;value=a[Math.floor(Math.random()*a.length)].trim()}
+   else if(op==='macro'&&key==='summon_writer'&&args[1])value='写作参考：'+args[1];
+   else{
+    const roll=/^roll(?:\s+(.+))?$/i.exec(head),die=roll&&/^(\d*)d(\d+)([+-]\d+)?$/i.exec(roll[1]||key);
+    if(die){const count=Number(die[1]||1),sides=Number(die[2]);if(count<=100&&sides>0&&sides<=1000000)value=String(Array.from({length:count},()=>1+Math.floor(Math.random()*sides)).reduce((a,b)=>a+b,Number(die[3]||0)))}
+    else value=vars.get(head)??whole;
+   }
+   out+=value;
+   if(out.length>262144)return out.slice(0,262144);
+  }
+  return out+source.slice(start);
+ }
+ return expand(text,0);
+}
+function prRegexEval(jobs){
+ return jobs.map(({text,rules})=>{
+  if(text.length>65536)return {text,error:'文本过长'};
+  for(const r of rules){
+   try{
+    const slash=/^\/([\s\S]*)\/([a-z]*)$/.exec(r.pattern);
+    const pattern=slash?slash[1]:r.pattern;
+    if(!pattern)continue;
+    const re=new RegExp(pattern,slash?slash[2]:'');let size=0;
+    const next=text.replace(re,(match,...args)=>{
+     const named=typeof args.at(-1)==='object'?args.pop():null;args.pop();args.pop();
+     const groups=[match,...args],trim=value=>r.trim.reduce((out,t)=>t?out.split(t).join(''):out,String(value??''));
+     const result=r.replacement.replace(/\{\{match\}\}|\$(?:\$|&|\d{1,2}|<[^>]+>)/g,t=>{
+      if(t==='$$')return '$';
+      if(t==='$&'||t==='{{match}}')return trim(match);
+      if(t.startsWith('$<'))return named?trim(named[t.slice(2,-1)]):t;
+      const n=Number(t.slice(1));return n>0&&n<groups.length?trim(groups[n]):t;
+     });
+     size+=result.length;if(size>131072)throw Error('替换结果过长');return result;
+    });
+    if(next.length>131072)throw Error('替换结果过长');text=next;
+   }catch(e){return {text,error:e.message}}
+  }
+  return {text};
+ });
+}
+async function prRegexRun(jobs){
+ if(!jobs.length)return [];
+ const fail=()=>jobs.map(j=>({text:j.text,error:'规则未能完成'}));
+ const url=URL.createObjectURL(new Blob(['onmessage=e=>postMessage(('+prRegexEval.toString()+')(e.data))'],{type:'text/javascript'}));
+ let worker;
+ try{
+  worker=new Worker(url);
+  return await new Promise(resolve=>{
+   const timer=setTimeout(()=>resolve(fail()),1200);
+   worker.onmessage=e=>{clearTimeout(timer);resolve(e.data)};
+   worker.onerror=()=>{clearTimeout(timer);resolve(fail())};
+   worker.postMessage(jobs);
+  });
+ }catch(_){return fail()}finally{worker?.terminate();URL.revokeObjectURL(url)}
+}
+function prRegexFor(preset,role,depth,stage){
+ const target=role==='user'?1:role==='assistant'?2:0;
+ return (preset.regex||[]).filter(r=>r.enabled&&r.targets.includes(target)&&(r.min==null||depth>=r.min)&&(r.max==null||depth<=r.max)&&
+  (stage==='prompt'?r.prompt||!r.display:r.display||!r.prompt));
+}
+function prRegexVars(r,values){
+ const expand=(s,escape=false)=>s.replace(/\{\{(user|char|lastusermessage)\}\}/gi,(_,n)=>{
+  const value=values[n.toLowerCase()]||'';return escape?Array.from(value,ch=>/[\\^$.*+?()[\]{}|]/.test(ch)?'\\'+ch:ch).join(''):value;
+ });
+ return {...r,pattern:r.substitute?expand(r.pattern,r.substitute===2):r.pattern,replacement:expand(r.replacement),trim:r.trim.map(t=>expand(t))};
+}
+function prValues(p,messages=[],d){
+ return {user:S.me.name||'用户',char:p?.name||'角色',lastusermessage:messages.findLast(m=>m.role==='user'&&typeof m.content==='string')?.content||'',pov:d?ofPov(d):'',len:d?ofLen(d):''};
+}
+function prUsesHistory(mode){const preset=prAct(mode);return prMods(preset).some(k=>k.on!==false&&k.position==='history')||!!preset.regex?.some(r=>r.enabled)}
+async function prCompose(messages,mode,p,d,lastUser){
+ const preset=prAct(mode),values=prValues(p,messages,d),vars=new Map(),moves=new Map(),jobs=[];
+ if(typeof lastUser==='string')values.lastusermessage=lastUser;
+ const chat=messages.map((m,i)=>({m,i})).filter(({m})=>m.role==='user'||m.role==='assistant');
+ chat.forEach(({m,i},n)=>{
+  const rules=prRegexFor(preset,m.role,chat.length-1-n,'prompt').map(r=>prRegexVars(r,values));
+  if(rules.length&&typeof m.content==='string')jobs.push({i,text:m.content,rules});
+ });
+ const matches=await prRegexRun(jobs),changed=new Map(jobs.map((j,i)=>[j.i,matches[i].text]));
+ const modules=prMods(preset).filter(k=>k.on!==false&&prAdvanced(k)).sort((a,b)=>PRI_O[prPri(a)]-PRI_O[prPri(b)]);
+ for(const k of modules){
+  const text=prExpand(String(k.text||''),values,vars).trim();if(!text)continue;
+  const offset=k.position==='history'?Math.max(0,k.depth||0):chat.length;
+  const i=chat[Math.max(0,chat.length-offset)]?.i??messages.length;
+  if(!moves.has(i))moves.set(i,[]);
+  moves.get(i).push({role:PR_ROLES.includes(k.role)?k.role:'system',content:text,order:k.order||0});
+ }
+ const at=i=>(moves.get(i)||[]).sort((a,b)=>a.order-b.order).map(({role,content})=>({role,content}));
+ return messages.flatMap((m,i)=>[...at(i),changed.has(i)?{...m,content:changed.get(i)}:m]).concat(at(messages.length));
+}
+function prRegexResult(el,text){
+ el.replaceChildren();
+ if(!/<(?:div|span|p|style|hr|br|b|strong)\b/i.test(text)){el.textContent=text;return}
+ const template=document.createElement('template');template.innerHTML=text;
+ const tags=new Set(['STYLE','DIV','SPAN','P','HR','BR','B','STRONG','EM','I','SMALL','SECTION','DETAILS','SUMMARY','UL','OL','LI']);
+ for(const node of template.content.querySelectorAll('*')){
+  if(!tags.has(node.tagName)){node.remove();continue}
+  for(const a of [...node.attributes])if(!['class','id','style','open'].includes(a.name))node.removeAttribute(a.name);
+ }
+ const frame=document.createElement('iframe');
+ frame.title='正则样式';frame.setAttribute('sandbox','');
+ frame.style.cssText='width:100%;height:360px;border:0;display:block';
+ frame.srcdoc='<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; form-action \'none\'"><style>body{margin:0;font:14px system-ui;white-space:pre-wrap;overflow-wrap:anywhere}</style>'+template.innerHTML;
+ el.append(frame);
+}
+const prDisplayJobs=[];
+function prDisplay(html,text,mode,role,depth,p){
+ const rules=prRegexFor(prAct(mode),role,depth,'display');
+ if(!rules.length||!text)return html;
+ const job={id:'pr-reg-'+uid(),text,rules:rules.map(r=>prRegexVars(r,prValues(p)))};
+ if(!prDisplayJobs.length)queueMicrotask(async()=>{
+  const batch=prDisplayJobs.splice(0),results=await prRegexRun(batch);
+  batch.forEach((item,i)=>{
+   const el=document.getElementById(item.id);
+   if(el&&results[i].text!==item.text)prRegexResult(el,results[i].text);
+  });
+ });
+ prDisplayJobs.push(job);
+ return '<div id="'+esc(job.id)+'">'+html+'</div>';
+}
 function prPriText(list){
  const a=list.map((k,i)=>({k,i,p:PRI_O[prPri(k)]})).sort((x,y)=>x.p-y.p||x.i-y.i),multi=new Set(a.map(o=>o.p)).size>1;
  const body=a.map(o=>{const t=String(o.k.text).trim();return multi&&o.p===0?'【优先级：高】\n'+t:multi&&o.p===2?'【优先级：低】\n'+t:t}).join('\n\n');
  return (multi?'【优先级说明】下面的模块带有优先级标记（未标注的为中）。多个模块的要求互相冲突时，高优先于中，中优先于低。\n\n':'')+body}
 function prFill(m,p,d,chat){
- let t=prPriText(prMods(prAct(m)).filter(k=>k.on!==false&&String(k.text||'').trim()&&(m!=='on'||chat||k.all)));
+ let t=prPriText(prMods(prAct(m)).filter(k=>k.on!==false&&!prAdvanced(k)&&String(k.text||'').trim()&&(m!=='on'||chat||k.all)));
  const hp=/\{\{pov\}\}/.test(t),hl=/\{\{len\}\}/.test(t),un=S.me.name||'用户',cn=(p&&p.name)||'角色';
  t=t.replace(/\{\{user\}\}/g,()=>un).replace(/\{\{char\}\}/g,()=>cn);
  if(m==='off'&&d){t=t.replace(/\{\{pov\}\}/g,()=>ofPov(d)).replace(/\{\{len\}\}/g,()=>ofLen(d));if(!hp)t+='\n'+ofPov(d);if(!hl)t+='\n'+ofLen(d).replace(/，$/,'。')}
@@ -13002,26 +13159,62 @@ function prEdit(m,x){
  const ov=document.createElement('div');ov.className='of-ov';
  const close=()=>{if(!sys&&!String(x.name||'').trim())x.name='未命名预设';save();ov.remove();prBody()};
  const draw=()=>{const ms=prMods(x);
-  ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="pr-x" type="button">${sys?'系统默认':'编辑预设'}</button></h1></div><div class="of-fan"><div class="of-g"><div class="of-r"><input id="pr-n" class="pr-in" placeholder="预设名称" autocomplete="off" value="${esc(x.name||'')}" ${sys?'readonly':''}></div></div><div class="of-gh">模块（按顺序拼接，关掉的不发送）</div><div class="of-g">${ms.map((k,i)=>`<div class="of-r of-tap pr-mod" data-i="${i}"><div class="of-wbt"><b>${esc(k.name||'未命名模块')}</b><small>${prPri(k)==='high'?'优先级：高 · ':prPri(k)==='low'?'优先级：低 · ':''}${m==='on'?(k.all?'所有场景 · ':'仅聊天 · '):''}${esc(String(k.text||'').replace(/\s+/g,' ').slice(0,26))}</small></div><span class="of-sw"><input type="checkbox" data-mi="${i}" ${k.on!==false?'checked':''} ${sys?'disabled':''}><i></i></span></div>`).join('')||'<div class="of-r"><span class="v">还没有模块</span></div>'}</div><div class="pr-ops">${sys?'<button class="of-mini" id="pr-cp" type="button">复制为我的预设</button>':'<button class="of-mini" id="pr-add" type="button">＋ 新模块</button><button class="of-mini" id="pr-lib" type="button">模块库</button><button class="of-mini" id="pr-ex1" type="button">导出</button><button class="of-mini" id="pr-del" type="button" style="color:#ff3b30">删除预设</button>'}</div><p class="of-hint">${sys?'系统默认只读。':'点模块进入编辑，右侧开关控制是否发送。'}${m==='on'?'每个模块可选「仅聊天」或「所有场景」。':'线下预设只用于线下模式。'}</p></div>`;
+  ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="pr-x" type="button">${sys?'系统默认':'编辑预设'}</button></h1></div><div class="of-fan"><div class="of-g"><div class="of-r"><input id="pr-n" class="pr-in" placeholder="预设名称" autocomplete="off" value="${esc(x.name||'')}" ${sys?'readonly':''}></div></div><div class="of-gh">模块（按顺序拼接，关掉的不发送）</div><div class="of-g">${ms.map((k,i)=>`<div class="of-r of-tap pr-mod" data-i="${i}"><div class="of-wbt"><b>${esc(k.name||'未命名模块')}</b><small>${prPri(k)==='high'?'优先级：高 · ':prPri(k)==='low'?'优先级：低 · ':''}${m==='on'?(k.all?'所有场景 · ':'仅聊天 · '):''}${esc(String(k.text||'').replace(/\s+/g,' ').slice(0,26))}</small></div><span class="of-sw"><input type="checkbox" data-mi="${i}" ${k.on!==false?'checked':''} ${sys?'disabled':''}><i></i></span></div>`).join('')||'<div class="of-r"><span class="v">还没有模块</span></div>'}</div><div class="of-g"><div class="of-r"><div class="of-wbt"><b>正则规则</b><small>${(x.regex||[]).length} 条规则</small></div><button class="of-mini" id="pr-regex" type="button">查看</button></div></div><div class="pr-ops">${sys?'<button class="of-mini" id="pr-cp" type="button">复制为我的预设</button>':'<button class="of-mini" id="pr-add" type="button">＋ 新模块</button><button class="of-mini" id="pr-lib" type="button">模块库</button><button class="of-mini" id="pr-ex1" type="button">导出</button><button class="of-mini" id="pr-del" type="button" style="color:#ff3b30">删除预设</button>'}</div><p class="of-hint">${sys?'系统默认只读。':'点模块进入编辑，右侧开关控制是否发送。'}${m==='on'?'每个模块可选「仅聊天」或「所有场景」。':'线下预设只用于线下模式。'}</p></div>`;
   const g=s=>ov.querySelector(s);
   g('#pr-x').onclick=close;
+  g('#pr-regex').onclick=()=>prRegexPage(w,x,draw);
   if(!sys)g('#pr-n').oninput=e=>{x.name=e.target.value};
   ov.querySelectorAll('[data-mi]').forEach(c=>c.onchange=()=>{ms[+c.dataset.mi].on=c.checked;save()});
   ov.querySelectorAll('.pr-mod').forEach(r=>r.onclick=e=>{if(e.target.closest('.of-sw'))return;prMod(m,x,+r.dataset.i,draw)});
-  if(sys){g('#pr-cp').onclick=()=>{const n={id:uid(),mode:m,name:'我的预设',mods:ms.map(k=>({...k,id:uid()}))};st.list.push(n);save();ov.remove();prBody();prEdit(m,n)};return}
+  if(sys){g('#pr-cp').onclick=()=>{const n={id:uid(),mode:m,name:'我的预设',mods:ms.map(k=>({...k,id:uid()})),regex:(x.regex||[]).map(prRuleData)};st.list.push(n);save();ov.remove();prBody();prEdit(m,n)};return}
   g('#pr-add').onclick=()=>{ms.push({id:uid(),name:'新模块',text:'',on:true,all:false});save();prMod(m,x,ms.length-1,draw)};
   g('#pr-ex1').onclick=()=>xrExportFiles('preset',[x.id],x.name);
   g('#pr-lib').onclick=()=>iosSheet({title:'从模块库添加',items:PRE_LIB[m].map(k=>({label:k.name,run:()=>{ms.push({id:uid(),name:k.name,text:k.text,on:true,all:!!k.all});save();draw();toast('已添加：'+k.name)}}))});
   g('#pr-del').onclick=()=>{if(!confirm('删除预设「'+x.name+'」？'))return;st.list=st.list.filter(i=>i.id!==x.id);if(st[m]===x.id)st[m]='';save();ov.remove();prBody();toast('已删除')}};
  w.appendChild(ov);draw()}
+function prRegexPage(w,preset,done){
+ const page=document.createElement('div');page.className='of-ov';
+ const rules=preset.regex||(preset.regex=[]);
+ const draw=()=>{
+  page.innerHTML=`<div class="of-top"><h1><button class="of-bk" type="button" data-pr-return>正则规则</button></h1></div><div class="of-fan"><div class="of-g">${rules.map((r,i)=>`<div class="of-r"><div class="of-wbt"><b>${esc(r.name||'未命名规则')}</b><small>${r.targets.map(n=>n===1?'用户':'角色').join(' · ')} ${r.prompt?' · 发给模型':''}${r.display?' · 显示':''}${!r.prompt&&!r.display?' · 模型和显示':''}</small></div><label class="of-sw"><input type="checkbox" data-pr-enable="${i}" aria-label="启用规则" ${r.enabled?'checked':''} ${preset.sys?'disabled':''}><i></i></label><button class="of-mini" type="button" data-pr-rule="${i}">预览</button></div>`).join('')||'<div class="of-r"><span class="v">还没有正则规则</span></div>'}</div>${preset.sys?'':'<button class="of-gen" type="button" data-pr-new>＋ 新建规则</button>'}</div>`;
+  page.querySelector('[data-pr-return]').onclick=()=>{page.remove();done()};
+  page.querySelectorAll('[data-pr-enable]').forEach(el=>el.onchange=()=>{rules[Number(el.dataset.prEnable)].enabled=el.checked;save()});
+  page.querySelectorAll('[data-pr-rule]').forEach(el=>el.onclick=()=>editor(Number(el.dataset.prRule)));
+  const add=page.querySelector('[data-pr-new]');if(add)add.onclick=()=>editor(-1);
+ };
+ function editor(i){
+  const r=rules[i]||prRuleData({enabled:true,targets:[2],display:true}),view=document.createElement('div');
+  view.className='of-ov';
+  const check=(key,label,value)=>`<label class="of-mini"><input name="${key}" type="checkbox" ${value?'checked':''}> ${label}</label>`;
+  view.innerHTML=`<div class="of-top"><h1><button class="of-bk" type="button" data-pr-back>规则预览</button></h1></div><div class="of-fan"><form style="display:grid;gap:12px"><label>规则名称<input class="pr-in" name="name" value="${esc(r.name)}"></label><label>匹配表达式<textarea class="pr-ta" name="pattern" style="min-height:64px">${esc(r.pattern)}</textarea></label><label>替换内容<textarea class="pr-ta" name="replacement" style="min-height:84px">${esc(r.replacement)}</textarea></label><label>捕获内容中要移除的字串（每行一项）<textarea class="pr-ta" name="trim" style="min-height:54px">${esc(r.trim.join('\n'))}</textarea></label><div class="of-ops">${check('user','用户',r.targets.includes(1))}${check('assistant','角色',r.targets.includes(2))}${check('prompt','发给模型',r.prompt)}${check('display','显示',r.display)}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><label>最小深度<input class="pr-in" name="min" type="number" min="0" value="${r.min??''}"></label><label>最大深度<input class="pr-in" name="max" type="number" min="0" value="${r.max??''}"></label></div><label>匹配表达式里的宏<select name="substitute"><option value="0">按原文字匹配</option><option value="1">展开宏</option><option value="2">展开并转义</option></select></label><div class="of-gh">测试预览</div><textarea class="pr-ta" name="test" style="min-height:90px" placeholder="粘贴一段测试文字"></textarea><button class="of-mini" type="button" data-pr-test>运行预览</button><div class="of-g" style="padding:12px;min-height:50px;white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite" data-pr-result></div>${preset.sys?'':'<button class="of-gen" type="submit">保存规则</button>'}</form></div>`;
+  const form=view.querySelector('form'),f=form.elements;
+  f.substitute.value=String(r.substitute);
+  const read=()=>prRuleData({name:f.name.value,pattern:f.pattern.value,replacement:f.replacement.value,trim:f.trim.value.split(/\r?\n/).filter(Boolean),enabled:r.enabled,targets:[...(f.user.checked?[1]:[]),...(f.assistant.checked?[2]:[])],prompt:f.prompt.checked,display:f.display.checked,min:f.min.value===''?null:Number(f.min.value),max:f.max.value===''?null:Number(f.max.value),substitute:Number(f.substitute.value)});
+  view.querySelector('[data-pr-back]').onclick=()=>view.remove();
+  let sequence=0;
+  view.querySelector('[data-pr-test]').onclick=async()=>{
+   const ticket=++sequence,output=view.querySelector('[data-pr-result]');
+   const [result]=await prRegexRun([{text:f.test.value,rules:[prRegexVars(read(),prValues(null))]}]);
+   if(ticket!==sequence||!view.isConnected)return;
+   if(result.error)output.textContent=result.error;
+   else prRegexResult(output,result.text);
+  };
+  form.onsubmit=e=>{e.preventDefault();if(preset.sys)return;const rule=read();if(!rule.pattern)return toast('请填写匹配表达式');if(i<0)rules.push(rule);else rules[i]=rule;save();view.remove();draw()};
+  w.appendChild(view);
+ }
+ w.appendChild(page);draw();
+}
 function prMod(m,x,i,done){
  const w=$('#v-preset .of-wrap'),sys=!!x.sys,ms=prMods(x),k=ms[i];if(!w||!k)return;
  const ov=document.createElement('div');ov.className='of-ov';
- ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="pm-x" type="button">模块</button></h1></div><div class="of-fan"><div class="of-g"><div class="of-r"><input id="pm-n" class="pr-in" placeholder="模块名称，如：活人感" autocomplete="off" value="${esc(k.name||'')}" ${sys?'readonly':''}></div>${m==='on'?`<div class="of-r"><div class="of-m3" id="pm-sc">${[[0,'仅聊天'],[1,'所有场景']].map(([v,l])=>`<button data-v="${v}" class="${(k.all?1:0)===v?'on':''}" type="button">${l}</button>`).join('')}</div></div>`:''}<div class="of-r"><b style="font-weight:600;flex:none;margin-right:14px">优先级</b><div class="of-m3" id="pm-pri" style="flex:1;width:auto">${[['low','低'],['mid','中'],['high','高']].map(([v,l])=>`<button data-v="${v}" class="${prPri(k)===v?'on':''}" type="button" ${sys?'disabled':''}>${l}</button>`).join('')}</div></div></div><textarea id="pm-t" class="pr-ta" placeholder="在这里写这个模块的内容…" ${sys?'readonly':''}>${esc(k.text||'')}</textarea><div class="of-gh">${m==='on'?'重点提醒（可选）：放在对话最后再强调一次':'重点提醒（线下暂不使用）'}</div><textarea id="pm-tip" class="pr-ta" style="min-height:84px" placeholder="用一两句话概括这个模块最关键的要求，模型更不容易忘" ${sys?'readonly':''}>${esc(k.tip||'')}</textarea>${sys?'':'<div class="pr-ops"><button class="of-mini" id="pm-im" type="button">导入文件</button><button class="of-mini" id="pm-up" type="button">上移</button><button class="of-mini" id="pm-dn" type="button">下移</button><button class="of-mini" id="pm-del" type="button" style="color:#ff3b30">删除模块</button></div>'}<p class="of-hint">优先级：多个模块的要求冲突时，高优先于中，低最弱；设了不同优先级时，会按高、中、低排列并标注。${m==='on'?'「仅聊天」只在和角色聊天时发送；「所有场景」连朋友圈评论、共读、情侣空间等也会带上。':''}占位符：{{user}} 用户名、{{char}} 角色名${m==='off'?'、{{pov}} 叙述人称、{{len}} 字数要求（整个预设都没写时，会自动补上线下设置里的人称和字数）':''}。</p></div>`;
+ ov.innerHTML=`<div class="of-top"><h1><button class="of-bk" id="pm-x" type="button">模块</button></h1></div><div class="of-fan"><div class="of-g"><div class="of-r"><input id="pm-n" class="pr-in" placeholder="模块名称，如：活人感" autocomplete="off" value="${esc(k.name||'')}" ${sys?'readonly':''}></div>${m==='on'?`<div class="of-r"><div class="of-m3" id="pm-sc">${[[0,'仅聊天'],[1,'所有场景']].map(([v,l])=>`<button data-v="${v}" class="${(k.all?1:0)===v?'on':''}" type="button">${l}</button>`).join('')}</div></div>`:''}<div class="of-r"><b style="font-weight:600;flex:none;margin-right:14px">优先级</b><div class="of-m3" id="pm-pri" style="flex:1;width:auto">${[['low','低'],['mid','中'],['high','高']].map(([v,l])=>`<button data-v="${v}" class="${prPri(k)===v?'on':''}" type="button" ${sys?'disabled':''}>${l}</button>`).join('')}</div></div></div><div class="of-g" style="padding:12px;display:grid;gap:8px"><label>消息角色 <select id="pm-role" ${sys?'disabled':''}>${[['system','系统'],['user','用户'],['assistant','角色']].map(([v,l])=>`<option value="${v}" ${(k.role||'system')===v?'selected':''}>${l}</option>`).join('')}</select></label><label>插入位置 <select id="pm-pos" ${sys?'disabled':''}><option value="" ${!k.position?'selected':''}>预设正文</option><option value="before" ${k.position==='before'?'selected':''}>对话前</option><option value="history" ${k.position==='history'?'selected':''}>对话中</option></select></label><label>插入深度 <input id="pm-depth" type="number" min="0" style="width:72px" value="${k.depth||0}" aria-label="插入深度" ${sys?'disabled':''}></label></div><textarea id="pm-t" class="pr-ta" placeholder="在这里写这个模块的内容…" ${sys?'readonly':''}>${esc(k.text||'')}</textarea><div class="of-gh">${m==='on'?'重点提醒（可选）：放在对话最后再强调一次':'重点提醒（线下暂不使用）'}</div><textarea id="pm-tip" class="pr-ta" style="min-height:84px" placeholder="用一两句话概括这个模块最关键的要求，模型更不容易忘" ${sys?'readonly':''}>${esc(k.tip||'')}</textarea>${sys?'':'<div class="pr-ops"><button class="of-mini" id="pm-im" type="button">导入文件</button><button class="of-mini" id="pm-up" type="button">上移</button><button class="of-mini" id="pm-dn" type="button">下移</button><button class="of-mini" id="pm-del" type="button" style="color:#ff3b30">删除模块</button></div>'}<p class="of-hint">优先级：多个模块的要求冲突时，高优先于中，低最弱；设了不同优先级时，会按高、中、低排列并标注。${m==='on'?'「仅聊天」只在和角色聊天时发送；「所有场景」连朋友圈评论、共读、情侣空间等也会带上。':''}占位符：{{user}} 用户名、{{char}} 角色名${m==='off'?'、{{pov}} 叙述人称、{{len}} 字数要求（整个预设都没写时，会自动补上线下设置里的人称和字数）':''}。</p></div>`;
  w.appendChild(ov);
  const g=s=>ov.querySelector(s),ta=g('#pm-t'),tp=g('#pm-tip'),nm=g('#pm-n'),fin=()=>{if(!sys){k.name=nm.value.trim()||'未命名模块';k.text=ta.value;k.tip=tp.value.trim()}save();ov.remove();done()};
  g('#pm-x').onclick=fin;
  if(sys)return;
+ const position=g('#pm-pos'),role=g('#pm-role'),depth=g('#pm-depth');
+ const placement=()=>{k.position=position.value||(role.value!=='system'?'before':'');k.role=role.value;k.depth=Math.max(0,Math.trunc(Number(depth.value)||0));depth.disabled=k.position!=='history'};
+ position.onchange=role.onchange=depth.onchange=()=>{placement();position.value=k.position;save()};placement();
  g('#pm-sc')&&g('#pm-sc').querySelectorAll('button').forEach(b=>b.onclick=()=>{k.all=b.dataset.v==='1';g('#pm-sc').querySelectorAll('button').forEach(c=>c.classList.toggle('on',c===b))});
   g('#pm-pri').querySelectorAll('button').forEach(b=>b.onclick=()=>{k.pri=b.dataset.v;g('#pm-pri').querySelectorAll('button').forEach(c=>c.classList.toggle('on',c===b));save()});
  g('#pm-im').onclick=()=>importTextFile((t,n)=>{ta.value=t;if(!nm.value.trim()||nm.value==='新模块')nm.value=n.replace(/\.[^.]+$/,'')});
@@ -15179,12 +15372,13 @@ XR.world={
   save();try{rWorlds()}catch(e){}return{n,skip,note:needPick?needPick+' 本局部世界书需要在编辑里重新选联系人':''}}
 };
 const PR_FILE_MAGIC='MIOWATERY-PRESET/1';
+const PR_FILE_ADVANCED='MIOWATERY-PRESET/2';
 const PR_FILE_EXT='.miopreset';
 const PR_FILE_LIMIT=3*1024*1024;
 function prFilePassword(label){
  return new Promise(resolve=>{
   const dialog=document.createElement('dialog');
-  dialog.style.cssText='width:min(320px,90vw);padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--card,#fff);color:var(--ink)';
+  dialog.style.cssText='position:fixed;inset:0;margin:auto;height:fit-content;max-height:90dvh;box-sizing:border-box;width:min(320px,calc(100vw - 32px));padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--card,#fff);color:var(--ink)';
   dialog.innerHTML='<form method="dialog"><strong>'+esc(label)+'</strong><input type="password" required autofocus autocomplete="off" aria-label="预设文件密码" style="display:block;width:100%;box-sizing:border-box;margin:14px 0;padding:10px;border:1px solid var(--line);border-radius:8px"><div class="of-ops"><button class="of-mini" type="button">取消</button><button class="of-mini" type="submit" value="ok">继续</button></div></form>';
   document.body.appendChild(dialog);
   const input=dialog.querySelector('input');
@@ -15197,13 +15391,24 @@ async function prFileKey(password,salt,usage){
  const subtle=crypto.subtle,secret=await subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
  return subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},secret,{name:'AES-GCM',length:256},false,[usage]);
 }
+function prModulePlacement(k){
+ if(!k.position)return {};
+ return {position:k.position==='history'?'history':'before',role:PR_ROLES.includes(k.role)?k.role:'system',
+  depth:Number.isSafeInteger(k.depth)?Math.max(0,k.depth):0,order:Number.isSafeInteger(k.order)?k.order:0};
+}
+function prRuleData(r){
+ const depth=n=>Number.isSafeInteger(n)&&n>=0?n:null;
+ return {name:String(r.name||''),pattern:String(r.pattern||''),replacement:String(r.replacement||''),enabled:r.enabled===true,
+  targets:Array.isArray(r.targets)?r.targets.filter(n=>n===1||n===2):[],trim:Array.isArray(r.trim)?r.trim.map(String):[],
+  display:r.display===true,prompt:r.prompt===true,min:depth(r.min),max:depth(r.max),substitute:[1,2].includes(r.substitute)?r.substitute:0};
+}
 function prFileData(x){
  return {mode:x.mode==='off'||x.id==='sys-off'?'off':'on',name:x.name||'未命名预设',mods:prMods(x).map(k=>({
-  name:String(k.name||''),text:String(k.text||''),on:k.on!==false,all:!!k.all,pri:prPri(k),tip:String(k.tip||'')
- }))};
+  name:String(k.name||''),text:String(k.text||''),on:k.on!==false,all:!!k.all,pri:prPri(k),tip:String(k.tip||''),...prModulePlacement(k)
+ })),...((x.regex||[]).length?{regex:x.regex.map(prRuleData)}:{})};
 }
 function prFileValid(x){
- return x&&['on','off'].includes(x.mode)&&typeof x.name==='string'&&!!x.name.trim()&&Array.isArray(x.mods)&&x.mods.every(k=>
+ return x&&['on','off'].includes(x.mode)&&typeof x.name==='string'&&!!x.name.trim()&&(x.regex===undefined||Array.isArray(x.regex)&&x.regex.every(r=>r&&typeof r.pattern==='string'&&typeof r.replacement==='string'))&&Array.isArray(x.mods)&&x.mods.every(k=>
   k&&typeof k.name==='string'&&typeof k.text==='string'&&typeof k.tip==='string'&&typeof k.on==='boolean'&&typeof k.all==='boolean'&&['high','mid','low'].includes(k.pri));
 }
 const prFileItems=()=>[...Object.values(PRE_SYS),...(prS().list||[])];
@@ -15212,20 +15417,21 @@ XR.preset={
  async pack(ids,title){
   const set=new Set(ids),presets=prFileItems().filter(x=>set.has(x.id)).map(prFileData);
   if(!presets.length)return [];
+  const magic=presets.some(x=>x.regex?.length||x.mods.some(k=>k.position))?PR_FILE_ADVANCED:PR_FILE_MAGIC;
   const data=new TextEncoder().encode(JSON.stringify({presets}));
   if(Math.ceil((data.length+16)/3)*4+100>PR_FILE_LIMIT)throw new Error('预设包超过 3 MB，请分批导出');
   const password=await prFilePassword('设置预设文件密码');if(password===null)return null;
   const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
   const key=await prFileKey(password,salt,'encrypt');
-  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(PR_FILE_MAGIC)},key,data);
-  const envelope=[PR_FILE_MAGIC,clipB64(salt),clipB64(iv),clipB64(new Uint8Array(encrypted))].join('\n');
+  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(magic)},key,data);
+  const envelope=[magic,clipB64(salt),clipB64(iv),clipB64(new Uint8Array(encrypted))].join('\n');
   return [xrFileOf(xrSafe(title||(presets.length===1?presets[0].name:'预设'))+PR_FILE_EXT,'text/plain',envelope)];
  },
  async unpack(t){
   const invalid={n:0,bad:'无法识别水汪汪预设文件'};
   if(t.length>PR_FILE_LIMIT)return invalid;
   const lines=t.trim().split(/\r?\n/);
-  if(lines.length!==4||lines[0]!==PR_FILE_MAGIC||lines.slice(1).some(v=>!/^[A-Za-z0-9+/]+={0,2}$/.test(v)))return invalid;
+  if(lines.length!==4||![PR_FILE_MAGIC,PR_FILE_ADVANCED].includes(lines[0])||lines.slice(1).some(v=>!/^[A-Za-z0-9+/]+={0,2}$/.test(v)))return invalid;
   const decode=value=>Uint8Array.from(atob(value),ch=>ch.charCodeAt(0));
   let salt,iv,data;
   try{[salt,iv,data]=lines.slice(1).map(decode)}catch(_){return invalid}
@@ -15234,14 +15440,14 @@ XR.preset={
   let presets;
   try{
    const key=await prFileKey(password,salt,'decrypt');
-   const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(PR_FILE_MAGIC)},key,data);
+   const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(lines[0])},key,data);
    presets=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(clear)).presets;
   }catch(_){return {n:0,bad:'密码不正确或预设文件已损坏'}}
   if(!Array.isArray(presets)||!presets.length||!presets.every(prFileValid))return invalid;
   const st=prS();st.list||=[];
   const seen=new Set(st.list.map(x=>JSON.stringify(prFileData(x))));let n=0,skip=0;
   for(const x of presets){
-   const preset={id:uid(),mode:x.mode,name:x.name,mods:x.mods.map(k=>({id:uid(),name:k.name,text:k.text,on:k.on,all:k.all,pri:k.pri,tip:k.tip}))};
+   const preset={id:uid(),mode:x.mode,name:x.name,mods:x.mods.map(k=>({id:uid(),name:k.name,text:k.text,on:k.on,all:k.all,pri:k.pri,tip:k.tip,...prModulePlacement(k)})),regex:(x.regex||[]).map(prRuleData)};
    const key=JSON.stringify(prFileData(preset));
    if(seen.has(key)){skip++;continue}
    st.list.push(preset);seen.add(key);n++;
