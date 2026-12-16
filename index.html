@@ -2817,10 +2817,11 @@ setTimeout(function(){finish(false)},7600);
   <!-- Steps, heart and sleep icons: Solar Linear by 480 Design, CC BY 4.0. https://icon-sets.iconify.design/solar/ -->
   <header class="mh-top">
     <button type="button" data-back class="mh-icon-button" aria-label="返回桌面"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button type="button" class="mh-icon-button mh-source" data-mh-settings aria-label="管理健康数据来源"><span aria-hidden="true">H</span></button>
+    <span class="mh-top-title">健康</span>
+    <button type="button" class="mh-icon-button mh-source" data-mh-settings aria-label="管理健康数据来源"><span data-mh-avatar aria-hidden="true"></span></button>
   </header>
   <main class="mh-content">
-    <header class="mh-heading"><div><p data-mh-kicker>健康</p><h1 id="mio-health-title" tabindex="-1">摘要</h1></div><button type="button" class="mh-icon-button mh-sync" data-mh-sync aria-label="同步数据"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5m10.5-4a8 8 0 0 0-13-3L4 10m16 4-2.5 3a8 8 0 0 1-13-3"/></svg></button></header>
+    <header class="mh-heading"><h1 id="mio-health-title" tabindex="-1">摘要</h1><button type="button" class="mh-icon-button mh-sync" data-mh-sync aria-label="同步数据"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5m10.5-4a8 8 0 0 0-13-3L4 10m16 4-2.5 3a8 8 0 0 1-13-3"/></svg></button></header>
     <p class="mh-status" data-mh-status role="status"></p>
     <div data-mh-body></div>
   </main>
@@ -2851,34 +2852,41 @@ setTimeout(function(){finish(false)},7600);
 #home-dots button.dot{appearance:none;border:0;padding:0;box-shadow:none;position:relative;cursor:pointer}
 #home-dots button.dot::before{content:'';position:absolute;inset:-5px -3px}
 #home-dots button.dot:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-#v-health{--mh-bg:#f2f1f6;--mh-card:#fff;--mh-ink:#202128;--mh-muted:#656572;--mh-line:#e9e8ee;--mh-accent:#793e99;background:var(--mh-bg);color:var(--mh-ink);font-family:system-ui,-apple-system,"PingFang SC",sans-serif;position:fixed}
+#v-health{--mh-bg:var(--p);--mh-card:var(--bg);--mh-ink:var(--ink);--mh-muted:var(--sub);--mh-line:var(--line);--mh-accent:var(--ink);--mh-heart:#b54d63;background:var(--mh-bg);color:var(--mh-ink)}
 #v-health [hidden]{display:none!important}
 #v-health :focus-visible{outline:2px solid var(--mh-accent);outline-offset:3px}
 #v-health button{font-family:inherit;cursor:pointer}
 #v-health button:disabled{opacity:.45;cursor:wait}
 .mh-top,.mh-content,.mh-nav{width:min(100%,640px);box-sizing:border-box}
-.mh-top{display:flex;justify-content:space-between;align-items:center;padding:8px 20px 7px}
+.mh-top{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:10px;padding:6px 18px 8px;background:var(--mh-card);border-bottom:1px solid var(--mh-line)}
 .mh-icon-button{width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--mh-card);color:var(--mh-ink);padding:0;flex:none}
+.mh-top-title{text-align:center;font-size:16px;font-weight:720}
+.mh-top .mh-icon-button{height:38px;width:38px}
+.mh-top [data-back]{background:transparent}
+.mh-source span,.mh-source img{width:100%;height:100%;display:block}
+.mh-source span{display:grid;place-items:center}
+.mh-source img{object-fit:cover}
+.mh-metric-label svg{color:var(--mh-metric,var(--mh-ink))}
 .mh-icon-button svg,.mh-nav svg{width:21px;height:21px}
-.mh-source{background:#eadff3;color:#713d91;font-size:19px;font-weight:750}
-.mh-content{flex:1;min-height:0;overflow:auto;padding:10px 20px 24px;overscroll-behavior:contain}
-.mh-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:13px}
-.mh-heading h1{font-size:clamp(30px,8vw,40px);line-height:1.13;letter-spacing:-.045em;margin:2px 0 0;font-weight:780}
+.mh-source{background:var(--av);color:var(--mh-ink);font-size:16px;font-weight:700;overflow:hidden}
+.mh-content{flex:1;min-height:0;overflow:auto;padding:18px 16px calc(91px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain}
+.mh-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 2px 3px}
+.mh-heading h1{font-size:clamp(27px,7vw,34px);line-height:1.2;letter-spacing:-.025em;margin:0;font-weight:750}
 .mh-heading p,.mh-dialog-head p{margin:0;color:var(--mh-muted);font-size:13px;font-weight:650}
-.mh-status{font-size:12px;color:var(--mh-muted);margin:0 0 18px;min-height:1.3em}
-.mh-section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 9px}
-.mh-section-title h2{font-size:19px;margin:0;font-weight:750;letter-spacing:-.025em}
+.mh-status{font-size:12px;color:var(--mh-muted);margin:0 2px 12px;min-height:1.3em}
+.mh-section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 2px 8px}
+.mh-section-title h2{font-size:16px;margin:0;font-weight:730}
 .mh-section-title span{font-size:12px;color:var(--mh-muted)}
-.mh-range{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:#e7e5ee;border-radius:12px;margin-bottom:13px}
-.mh-range button{min-height:34px;border:0;border-radius:9px;background:transparent;color:var(--mh-muted);font-size:13px;font-weight:650}
+.mh-range{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:var(--mh-line);border-radius:14px;margin-bottom:12px}
+.mh-range button{min-height:34px;border:0;border-radius:11px;background:transparent;color:var(--mh-muted);font-size:13px;font-weight:650}
 .mh-range button[aria-pressed=true]{background:var(--mh-card);color:var(--mh-ink);box-shadow:0 1px 3px #25203416}
-.mh-card{background:var(--mh-card);border:1px solid var(--mh-line);border-radius:19px;color:var(--mh-ink);text-align:left}
+.mh-card{background:var(--mh-card);border:1px solid var(--mh-line);border-radius:16px;color:var(--mh-ink);text-align:left}
 .mh-empty,.mh-detail-card{padding:15px}
 .mh-empty h2{margin:0 0 5px;font-size:16px}
 .mh-empty p,.mh-note,.mh-form-status{font-size:13px;line-height:1.55;color:var(--mh-muted);margin:0 0 8px}
 .mh-metrics{display:grid;gap:8px}
-.mh-tile{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,35%);align-items:center;gap:10px;width:100%;min-height:103px;padding:12px 13px 12px 15px}
-.mh-metric-label{display:flex;align-items:center;gap:6px;color:var(--mh-metric,var(--mh-accent));font-size:13px;font-weight:750}
+.mh-tile{display:grid;grid-template-columns:minmax(0,1fr) minmax(58px,33%);align-items:center;gap:10px;width:100%;min-height:88px;padding:11px 13px 11px 14px}
+.mh-metric-label{display:flex;align-items:center;gap:6px;color:var(--mh-ink);font-size:13px;font-weight:700}
 .mh-metric-label svg{width:19px;height:19px;flex:none}
 .mh-value{display:block;font-size:clamp(20px,6vw,27px);font-weight:760;letter-spacing:-.035em;margin-top:3px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .mh-value small{display:inline;font-size:12px;color:var(--mh-muted);margin-left:4px;letter-spacing:0;font-weight:640}
@@ -2900,9 +2908,9 @@ setTimeout(function(){finish(false)},7600);
 .mh-stage-track span{height:100%;display:block}
 .mh-stage-key{display:flex;flex-wrap:wrap;gap:6px 12px;padding-bottom:8px;font-size:12px;color:var(--mh-muted)}
 .mh-stage-key b{color:var(--mh-ink);font-weight:660}
-.mh-nav{display:flex;justify-content:center;gap:8px;padding:6px 16px max(7px,env(safe-area-inset-bottom,0px));border-top:1px solid var(--mh-line);background:var(--mh-card);flex:none}
-.mh-nav button{display:grid;justify-items:center;align-content:center;gap:3px;width:45%;min-height:43px;border:0;border-radius:12px;background:transparent;color:var(--mh-muted);font-size:11px;font-weight:680}
-.mh-nav button[aria-current=page]{background:#f2eaf8;color:var(--mh-accent)}
+.mh-nav{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) * .4 + 10px);display:flex;gap:3px;width:min(calc(100% - 32px),466px);padding:5px;border:1px solid var(--mh-line);border-radius:30px;background:var(--mh-card);background:color-mix(in srgb,var(--mh-card) 86%,transparent);box-shadow:0 8px 24px #0002;backdrop-filter:blur(20px);z-index:2}
+.mh-nav button{display:grid;justify-items:center;align-content:center;gap:3px;flex:1;min-height:44px;border:0;border-radius:25px;background:transparent;color:var(--mh-muted);font-size:11px;font-weight:680}
+.mh-nav button[aria-current=page]{background:var(--mh-bg);color:var(--mh-ink)}
 .mh-text-button,.mh-clear{min-height:38px;padding:5px 0;border:0;background:transparent;color:var(--mh-accent);font-size:14px;font-weight:680}
 .mh-settings{box-sizing:border-box;width:min(calc(100% - 32px),450px);max-height:calc(100dvh - 56px);margin:auto;padding:17px;border:1px solid var(--mh-line);border-radius:24px;background:var(--mh-card);color:var(--mh-ink);overflow:auto}
 .mh-settings::backdrop{background:#20202f60}
@@ -2913,9 +2921,10 @@ setTimeout(function(){finish(false)},7600);
 .mh-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px}
 .mh-dialog-head h2{margin:3px 0 0;font-size:22px}
 .mh-dialog-head button{background:var(--mh-bg);font-size:24px}
-.mh-primary{border:0;border-radius:12px;min-height:43px;background:var(--mh-accent);color:#fff;font-size:15px;font-weight:680;padding:8px 13px}
+.mh-primary{border:0;border-radius:12px;min-height:43px;background:var(--mh-ink);color:var(--mh-card);font-size:15px;font-weight:680;padding:8px 13px}
 .mh-clear{color:#a53c56}
-@media(prefers-color-scheme:dark){#v-health{--mh-bg:#19191f;--mh-card:#24242d;--mh-ink:#f7f5f8;--mh-muted:#b4aebb;--mh-line:#32313e;--mh-accent:#d3a4f2}.mh-range{background:#302b3a}.mh-source,.mh-nav button[aria-current=page]{background:#352743;color:#e3c4fa}}
+[data-theme=dark] #v-health{--mh-heart:#e690a0}
+[data-theme=dark] .mh-nav{box-shadow:0 8px 24px #0007}
 </style>
 <style id="repo-css">
 #v-repo{background:var(--bg);color:var(--ink)}
@@ -7077,20 +7086,20 @@ function mioHealthLoginUrl(address){
 }
 const mioHealthTypes=[3,4,7,9,11,15,16,18,19,21];
 const mioHealthMetrics={
- steps:{name:'步数',group:'活动',unit:'步',color:'#c75c33',activity:'steps'},
- distance:{name:'活动距离',group:'活动',unit:'公里',color:'#ba6239',activity:'distance'},
- calorie:{name:'活动能量',group:'活动',unit:'千卡',color:'#c45554',activity:'calorie'},
- floor:{name:'爬升楼层',group:'活动',unit:'层',color:'#ac5639',activity:'floor'},
- heart:{name:'心率',group:'心脏',unit:'次/分钟',color:'#c64d69',types:[7],keys:['DATA_POINT_DYNAMIC_HEARTRATE','动态心率','heartRate','lastHeartRate']},
- resting:{name:'静息心率',group:'心脏',unit:'次/分钟',color:'#b45373',types:[7],keys:['DATA_POINT_REST_HEARTRATE','DATA_POINT_NEW_REST_HEARTRATE','静息心率','新版静息心率','lastRestHeartRate','avgRestingHeartRate']},
- sleep:{name:'睡眠时长',group:'睡眠',unit:'',color:'#7863c4',types:[9,3]},
- oxygen:{name:'血氧饱和度',group:'身体指标',unit:'%',color:'#426ca6',types:[16],keys:['BLOOD_OXYGEN_SATURATION','DATA_POINT_BLOOD_OXYGEN_SATURATION','bloodOxygenSaturation','spo2']},
- temperature:{name:'体温',group:'身体指标',unit:'°C',color:'#b45575',types:[18],keys:['BODY_TEMPERATURE','bodyTemperature']},
- stress:{name:'压力',group:'身体指标',unit:'分',color:'#56836d',types:[11],keys:['STRESS_DATA','压力测量','stressScore','stressValue']},
+ steps:{name:'步数',group:'活动',unit:'步',color:'var(--mh-ink)',activity:'steps'},
+ distance:{name:'活动距离',group:'活动',unit:'公里',color:'var(--mh-ink)',activity:'distance'},
+ calorie:{name:'活动能量',group:'活动',unit:'千卡',color:'var(--mh-ink)',activity:'calorie'},
+ floor:{name:'爬升楼层',group:'活动',unit:'层',color:'var(--mh-ink)',activity:'floor'},
+ heart:{name:'心率',group:'心脏',unit:'次/分钟',color:'var(--mh-heart)',types:[7],keys:['DATA_POINT_DYNAMIC_HEARTRATE','动态心率','heartRate','lastHeartRate']},
+ resting:{name:'静息心率',group:'心脏',unit:'次/分钟',color:'var(--mh-heart)',types:[7],keys:['DATA_POINT_REST_HEARTRATE','DATA_POINT_NEW_REST_HEARTRATE','静息心率','新版静息心率','lastRestHeartRate','avgRestingHeartRate']},
+ sleep:{name:'睡眠时长',group:'睡眠',unit:'',color:'var(--mh-ink)',types:[9,3]},
+ oxygen:{name:'血氧饱和度',group:'身体指标',unit:'%',color:'var(--mh-ink)',types:[16],keys:['BLOOD_OXYGEN_SATURATION','DATA_POINT_BLOOD_OXYGEN_SATURATION','bloodOxygenSaturation','spo2']},
+ temperature:{name:'体温',group:'身体指标',unit:'°C',color:'var(--mh-ink)',types:[18],keys:['BODY_TEMPERATURE','bodyTemperature']},
+ stress:{name:'压力',group:'身体指标',unit:'分',color:'var(--mh-ink)',types:[11],keys:['STRESS_DATA','压力测量','stressScore','stressValue']},
 };
 const mioHealthStages={
- awake:{label:'清醒',color:'#d88470'},rem:{label:'快速眼动',color:'#a887d5'},
- light:{label:'浅睡',color:'#7d80d4'},deep:{label:'深睡',color:'#505ebb'}
+ awake:{label:'清醒',color:'#d88470'},rem:{label:'快速眼动',color:'#9ba9b5'},
+ light:{label:'浅睡',color:'#687e91'},deep:{label:'深睡',color:'#3f5366'}
 };
 const mioHealthZhTypes={3:'基础睡眠',4:'血糖',7:'心率',9:'专业睡眠',11:'压力',15:'心电图',16:'血氧饱和度',18:'体温',19:'血氧提醒',21:'尿酸',ACTIVITY_SEGMENTS:'运动活动',WORKOUT_PATH:'运动轨迹'};
 const mioHealthDayFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
@@ -7266,8 +7275,40 @@ const mioHealthMinutes=value=>{
 function mioHealthNumber(id,value){
  return id==='sleep'?mioHealthMinutes(value):value.toLocaleString('zh-CN',{maximumFractionDigits:id==='distance'||id==='temperature'?2:0});
 }
+function mioHealthHeartChart(points,large){
+ const {days,cache}=mioHealthSession;
+ const model=cache.get(days);
+ const end=model?.end||mioHealthDay(Date.now());
+ const endMidnight=Date.parse(end+'T00:00:00+08:00');
+ const start=days===1?endMidnight:endMidnight-(days-1)*86400000;
+ const bucketCount=days===1?24:days,bucketMs=days===1?3600000:86400000;
+ const buckets=new Map();
+ for(const point of points){
+  const time=days===1?point.start:Date.parse(point.day+'T00:00:00+08:00');
+  if(!time)continue;
+  const index=Math.floor((time-start)/bucketMs);
+  if(index<0||index>=bucketCount)continue;
+  const current=buckets.get(index);
+  if(current){
+   current.low=Math.min(current.low,point.value);
+   current.high=Math.max(current.high,point.value);
+  }else buckets.set(index,{low:point.value,high:point.value});
+ }
+ if(!buckets.size)return '';
+ const ranges=[...buckets.values()];
+ const floor=Math.floor((Math.min(...ranges.map(r=>r.low))-4)/10)*10;
+ const ceiling=Math.ceil((Math.max(...ranges.map(r=>r.high))+4)/10)*10;
+ const y=value=>38-(value-floor)/(ceiling-floor)*32;
+ const marks=[...buckets].map(([index,range])=>{
+  const x=((index+.5)*188/bucketCount).toFixed(2);
+  const top=y(range.high),bottom=y(range.low);
+  return '<path d="M'+x+' '+top.toFixed(2)+'V'+Math.max(top+.65,bottom).toFixed(2)+'" stroke="currentColor" stroke-width="'+(large?'2.5':'2')+'" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+ }).join('');
+ return '<svg class="mh-spark'+(large?' mh-large-chart':'')+'" viewBox="0 0 188 46" preserveAspectRatio="none" role="img" aria-label="'+(days===1?'每小时':'每天')+'心率最低和最高值，空白表示没有采样"><path d="M0 8H188M0 23H188M0 38H188" stroke="currentColor" stroke-opacity=".12"/>'+marks+'</svg>';
+}
 function mioHealthChart(points,id,large=false){
  if(!points.length)return '';
+ if(id==='heart'||id==='resting')return mioHealthHeartChart(points,large);
  const dated=points.filter(p=>p.start||p.day);
  const values=(dated.length?dated:points).slice(-180);
  const bar=!!mioHealthMetrics[id].activity||id==='sleep';
@@ -7334,11 +7375,13 @@ function mioHealthDetail(model,id,limit){
  }
  const points=metric.points,latest=points.at(-1);
  const min=points.reduce((value,p)=>Math.min(value,p.value),Infinity),max=points.reduce((value,p)=>Math.max(value,p.value),-Infinity);
- const footer=latest&&points.length>1?'<div class="mh-chart-labels"><span>'+mioHealthEscape(points[0].day||'')+'</span><span>'+mioHealthEscape(latest.day||'')+'</span></div>':'';
+ const heartChart=id==='heart'||id==='resting';
+ const footer=heartChart&&latest&&mioHealthSession.days===1?'<div class="mh-chart-labels"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>':latest&&points.length>1?'<div class="mh-chart-labels"><span>'+mioHealthEscape(points[0].day||'')+'</span><span>'+mioHealthEscape(latest.day||'')+'</span></div>':'';
  const duration=id==='sleep'&&latest?mioHealthHeading('最近一次睡眠',latest.day)+mioHealthSleepDetail(latest):'';
  const chart='<div class="mh-card mh-detail-card" style="--mh-metric:'+metric.color+'"><span class="mh-metric-label">'+metric.name+'</span><strong class="mh-value">'+(latest?mioHealthNumber(id,latest.value):'—')+(latest&&metric.unit?'<small>'+metric.unit+'</small>':'')+'</strong>'+
   (latest?'<span class="mh-caption">'+(id==='sleep'?(latest.sleepWindow?'入睡到醒来的时间跨度':'当日最长一段可识别睡眠'):metric.activity?'最近有数据的一天':'最新测量')+'</span>':'<span class="mh-caption">此时段没有可识别的数值</span>')+
   (latest?mioHealthChart(points,id,true)+footer:'')+
+  (latest&&heartChart?'<p class="mh-caption">'+(mioHealthSession.days===1?'每小时':'每天')+'心率范围，空白时段暂无采样</p>':'')+
   (latest&&!metric.activity&&id!=='sleep'&&min<max?'<p class="mh-note">范围 '+mioHealthNumber(id,min)+'–'+mioHealthNumber(id,max)+' '+metric.unit+'</p>':'')+
   duration+'</div>';
  const shown=points.slice().reverse().slice(0,limit);
@@ -7371,9 +7414,14 @@ function mioHealthRender(view){
  const s=mioHealthSession,model=s.cache.get(s.days);
  const title=s.detail?mioHealthMetrics[s.detail]?.name||mioHealthDataEntries(model).find(d=>d.key===s.detail)?.title||'记录明细':s.tab==='browse'?'浏览':'摘要';
  view.querySelector('#mio-health-title').textContent=title;
- view.querySelector('[data-mh-kicker]').textContent=s.detail?'健康 / '+(s.tab==='browse'?'浏览':'摘要'):'健康';
  view.querySelector('[data-mh-sync]').disabled=!!s.query;
- view.querySelector('[data-mh-settings]').classList.toggle('mh-connected',!!s.config);
+ const profile=S.userProfiles.find(user=>user.id===S.activeUserProfile)||S.me;
+ const avatar=view.querySelector('[data-mh-avatar]');
+ const nextAvatar=av(profile);
+ if(avatar.dataset.rendered!==nextAvatar){
+  avatar.innerHTML=nextAvatar;
+  avatar.dataset.rendered=nextAvatar;
+ }
  for(const button of view.querySelectorAll('[data-mh-tab]')){
   if(button.dataset.mhTab===s.tab)button.setAttribute('aria-current','page');
   else button.removeAttribute('aria-current');
