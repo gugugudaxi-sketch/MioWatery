@@ -2814,27 +2814,33 @@ setTimeout(function(){finish(false)},7600);
 <section class="view" id="v-coread"></section>
 <section class="view" id="v-offline"></section>
 <section class="view" id="v-health" aria-labelledby="mio-health-title">
-  <!-- Health icons: Solar Linear by 480 Design, CC BY 4.0. https://icon-sets.iconify.design/solar/ -->
-  <header class="mio-health-head"><button type="button" data-back aria-label="返回桌面"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h1 id="mio-health-title" tabindex="-1">健康</h1></header>
-  <main class="mio-health-content">
-    <section class="mio-health-panel">
-      <div class="mio-health-connection"><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path d="M10.046 14c-1.506-1.512-1.37-4.1.303-5.779l4.848-4.866c1.673-1.68 4.25-1.816 5.757-.305s1.37 4.1-.303 5.78l-2.424 2.433"/><path d="M13.954 10c1.506 1.512 1.37 4.1-.303 5.779l-2.424 2.433l-2.424 2.433c-1.673 1.68-4.25 1.816-5.757.305s-1.37-4.1.303-5.78l2.424-2.433"/></g></svg></span><div class="mio-health-title"><strong>华为运动健康</strong><small>WATCH GT 6</small></div><span class="mio-health-state" id="mio-health-state">未连接</span></div>
-      <form class="mio-health-setup" id="mio-health-setup" autocomplete="off">
-        <label>服务地址<input name="server" type="url" required placeholder="https://health.example.com"></label>
-        <details class="mio-health-login"><summary>在私有服务登录</summary><label>登录页地址<input name="login" type="url" placeholder="https://health.example.com/"></label><div class="mio-health-actions"><button type="button" data-health-login>打开登录页</button></div><small>此入口适用于已开放网页登录的私有服务。登录成功后，回到这里填写只读 Key。</small></details>
-        <label>绑定手机号<input name="phone" type="tel" inputmode="tel" required placeholder="与服务器绑定的号码一致"></label>
-        <label>只读查询 Key<input name="key" type="password" required autocomplete="off"></label>
-        <div class="mio-health-actions"><button type="submit">查询近 1 天</button><button type="button" data-health-clear>清除连接</button></div>
-      </form>
-      <p id="mio-health-feedback" role="status">连接信息只保存在当前浏览器标签页。</p>
-    </section>
-    <h2>健康指标</h2>
-    <section class="mio-health-panel"><ul class="mio-health-data">
-      <li><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><circle cx="12.5" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.5"/><path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="m7 22l.51-.407A7 7 0 0 0 10 17.5"/><path fill="currentColor" d="m11.158 13.418l.747.074zm.813 2.841l.594-.458zm3.836 6.2a.75.75 0 1 0 1.187-.917zM10.97 10.015l-.04-.749zm2.117.116l-.107.742zm4.11 3.169l-.123-.74zm1.926.439a.75.75 0 1 0-.246-1.48zm-3.507-1.391l.712-.237zM6.25 14.5a.75.75 0 0 0 1.5 0zm4.504-4.575l-.342 3.418l1.492.15l.342-3.418zm.624 6.792l4.429 5.741l1.187-.916l-4.429-5.741zM11.5 9.25c-.178 0-.371.006-.57.017l.08 1.498q.273-.015.49-.015zm0 1.5c.454 0 .976.051 1.48.124l.214-1.485c-.54-.077-1.14-.139-1.694-.139zm5.82 3.29l1.803-.3l-.246-1.48l-1.803.3zm-4.34-3.166c.882.127 1.617.79 1.925 1.712l1.423-.474c-.46-1.382-1.613-2.504-3.134-2.723zm-2.05-1.607c-2.766.15-4.68 2.592-4.68 5.233h1.5c0-1.976 1.416-3.635 3.26-3.735zm3.975 3.319a2.17 2.17 0 0 0 2.415 1.454l-.246-1.48a.67.67 0 0 1-.746-.448zm-4.493.757c-.072.723-.14 1.283.013 1.822l1.442-.413c-.056-.198-.047-.42.037-1.26zm2.153 2.458c-.515-.668-.64-.851-.698-1.05l-1.442.414c.154.538.508.977.952 1.552z"/></g></svg></span><span>步数</span><span data-health-metric="steps">等待连接</span></li>
-      <li><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M18 12h-.801c-.83 0-1.245 0-1.589.195c-.344.194-.557.55-.984 1.261l-.03.052c-.398.663-.597.994-.886.989s-.476-.344-.849-1.022l-1.687-3.067c-.347-.632-.52-.948-.798-.963c-.277-.015-.484.28-.897.87l-.283.405c-.44.627-.659.94-.984 1.11c-.326.17-.709.17-1.474.17H6"/><path fill="currentColor" d="m8.962 19.37l.474-.58zM12 5.5l-.55.51a.75.75 0 0 0 1.1 0zm3.038 13.872l.474.581zm-5.602-.581c-1.45-1.183-3.143-2.733-4.467-4.43c-1.339-1.715-2.219-3.478-2.219-5.1h-1.5c0 2.126 1.13 4.22 2.536 6.023c1.421 1.82 3.21 3.452 4.702 4.669zM2.75 9.26c0-2.73 1.258-4.555 2.85-5.218c1.573-.654 3.753-.287 5.85 1.968l1.1-1.022c-2.403-2.581-5.223-3.289-7.526-2.331c-2.282.95-3.774 3.422-3.774 6.603zm12.762 10.692c1.493-1.217 3.28-2.848 4.702-4.67c1.407-1.803 2.536-3.896 2.536-6.022h-1.5c0 1.622-.88 3.385-2.219 5.1c-1.324 1.697-3.017 3.247-4.467 4.43zM22.75 9.26c0-3.18-1.492-5.654-3.774-6.603c-2.303-.958-5.123-.25-7.525 2.33l1.098 1.023c2.098-2.255 4.278-2.622 5.85-1.968c1.593.662 2.851 2.488 2.851 5.218zM8.488 19.952C9.758 20.988 10.64 21.75 12 21.75v-1.5c-.722 0-1.171-.325-2.564-1.46zm6.076-1.163C13.171 19.926 12.722 20.25 12 20.25v1.5c1.359 0 2.241-.762 3.512-1.798z"/></g></svg></span><span>心率</span><span data-health-metric="heart">等待连接</span></li>
-      <li><span class="mio-health-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.5 8h3l-3 3h3M18 2h4l-4 4h4"/><path fill="currentColor" d="m21.067 11.857l-.642-.388zm-8.924-8.924l-.388-.642zM21.25 12A9.25 9.25 0 0 1 12 21.25v1.5c5.937 0 10.75-4.813 10.75-10.75zM12 21.25A9.25 9.25 0 0 1 2.75 12h-1.5c0 5.937 4.813 10.75 10.75 10.75zM2.75 12A9.25 9.25 0 0 1 12 2.75v-1.5C6.063 1.25 1.25 6.063 1.25 12zm12.75 2.25A5.75 5.75 0 0 1 9.75 8.5h-1.5a7.25 7.25 0 0 0 7.25 7.25zm4.925-2.781A5.75 5.75 0 0 1 15.5 14.25v1.5a7.25 7.25 0 0 0 6.21-3.505zM9.75 8.5a5.75 5.75 0 0 1 2.781-4.925l-.776-1.284A7.25 7.25 0 0 0 8.25 8.5zM12 2.75a.38.38 0 0 1-.268-.118a.3.3 0 0 1-.082-.155c-.004-.031-.002-.121.105-.186l.776 1.284c.503-.304.665-.861.606-1.299c-.062-.455-.42-1.026-1.137-1.026zm9.71 9.495c-.066.107-.156.109-.187.105a.3.3 0 0 1-.155-.082a.38.38 0 0 1-.118-.268h1.5c0-.717-.571-1.075-1.026-1.137c-.438-.059-.995.103-1.299.606z"/></g></svg></span><span>睡眠</span><span data-health-metric="sleep">等待连接</span></li>
-    </ul></section>
+  <!-- Steps, heart and sleep icons: Solar Linear by 480 Design, CC BY 4.0. https://icon-sets.iconify.design/solar/ -->
+  <header class="mh-top">
+    <button type="button" data-back class="mh-icon-button" aria-label="返回桌面"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button type="button" class="mh-icon-button mh-source" data-mh-settings aria-label="管理健康数据来源"><span aria-hidden="true">H</span></button>
+  </header>
+  <main class="mh-content">
+    <header class="mh-heading"><div><p data-mh-kicker>健康</p><h1 id="mio-health-title" tabindex="-1">摘要</h1></div><button type="button" class="mh-icon-button mh-sync" data-mh-sync aria-label="同步数据"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5m10.5-4a8 8 0 0 0-13-3L4 10m16 4-2.5 3a8 8 0 0 1-13-3"/></svg></button></header>
+    <p class="mh-status" data-mh-status role="status"></p>
+    <div data-mh-body></div>
   </main>
+  <nav class="mh-nav" aria-label="健康视图">
+    <button type="button" data-mh-tab="summary" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M18 12h-.801c-.83 0-1.245 0-1.589.195c-.344.194-.557.55-.984 1.261l-.03.052c-.398.663-.597.994-.886.989s-.476-.344-.849-1.022l-1.687-3.067c-.347-.632-.52-.948-.798-.963c-.277-.015-.484.28-.897.87l-.283.405c-.44.627-.659.94-.984 1.11c-.326.17-.709.17-1.474.17H6"/><path fill="currentColor" d="m8.962 19.37l.474-.58zM12 5.5l-.55.51a.75.75 0 0 0 1.1 0zm3.038 13.872l.474.581zm-5.602-.581c-1.45-1.183-3.143-2.733-4.467-4.43c-1.339-1.715-2.219-3.478-2.219-5.1h-1.5c0 2.126 1.13 4.22 2.536 6.023c1.421 1.82 3.21 3.452 4.702 4.669zM2.75 9.26c0-2.73 1.258-4.555 2.85-5.218c1.573-.654 3.753-.287 5.85 1.968l1.1-1.022c-2.403-2.581-5.223-3.289-7.526-2.331c-2.282.95-3.774 3.422-3.774 6.603zm12.762 10.692c1.493-1.217 3.28-2.848 4.702-4.67c1.407-1.803 2.536-3.896 2.536-6.022h-1.5c0 1.622-.88 3.385-2.219 5.1c-1.324 1.697-3.017 3.247-4.467 4.43zM22.75 9.26c0-3.18-1.492-5.654-3.774-6.603c-2.303-.958-5.123-.25-7.525 2.33l1.098 1.023c2.098-2.255 4.278-2.622 5.85-1.968c1.593.662 2.851 2.488 2.851 5.218zM8.488 19.952C9.758 20.988 10.64 21.75 12 21.75v-1.5c-.722 0-1.171-.325-2.564-1.46zm6.076-1.163C13.171 19.926 12.722 20.25 12 20.25v1.5c1.359 0 2.241-.762 3.512-1.798z"/></g></svg>摘要</button>
+    <button type="button" data-mh-tab="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>浏览</button>
+  </nav>
+  <dialog class="mh-settings" aria-labelledby="mh-settings-title">
+    <form id="mio-health-setup" autocomplete="off">
+      <div class="mh-dialog-head"><div><p>健康 · 数据来源</p><h2 id="mh-settings-title">华为运动健康</h2></div><button type="button" data-mh-close class="mh-icon-button" aria-label="关闭设置">×</button></div>
+      <label>服务地址<input name="server" type="url" required placeholder="https://health.example.com"></label>
+      <label>绑定手机号<input name="phone" type="tel" inputmode="tel" required placeholder="与服务器绑定的号码一致"></label>
+      <label>只读查询 Key<input name="key" type="password" required autocomplete="off"></label>
+      <details><summary>私有登录入口</summary><label>登录页地址<input name="login" type="url" placeholder="https://health.example.com/"></label><button type="button" class="mh-text-button" data-health-login>打开登录页</button></details>
+      <p class="mh-note">连接信息保存在此浏览器。</p>
+      <p class="mh-form-status" data-mh-form-status role="status"></p>
+      <button type="submit" class="mh-primary">保存并同步</button>
+      <button type="button" class="mh-clear" data-health-clear>清除连接</button>
+    </form>
+  </dialog>
 </section>
 <style>
 #home-track{flex:0 0 calc(var(--home-pages,5)*100%);width:calc(var(--home-pages,5)*100%)}
@@ -2845,39 +2851,71 @@ setTimeout(function(){finish(false)},7600);
 #home-dots button.dot{appearance:none;border:0;padding:0;box-shadow:none;position:relative;cursor:pointer}
 #home-dots button.dot::before{content:'';position:absolute;inset:-5px -3px}
 #home-dots button.dot:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-#v-health{background:var(--p);color:var(--ink)}
-.mio-health-head{display:flex;align-items:center;gap:12px;padding:12px 18px 4px}
-.mio-health-head h1{margin:0;font-size:24px;letter-spacing:.015em}
-.mio-health-head button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--ink)}
-.mio-health-head svg{width:17px;height:17px}
-.mio-health-content{width:min(100%,560px);margin:0 auto;min-height:0;overflow:auto;padding:14px 18px 24px}
-.mio-health-panel{margin:0 0 14px;padding:14px;border:1px solid var(--line);border-radius:17px;background:var(--bg)}
-.mio-health-connection{display:flex;align-items:center;gap:10px}
-.mio-health-title{min-width:0;flex:1}
-.mio-health-title strong,.mio-health-title small{display:block;overflow-wrap:anywhere}
-.mio-health-title strong{font-size:15px;line-height:1.35}
-.mio-health-title small,.mio-health-panel p{font-size:12px;line-height:1.5;color:var(--sub)}
-.mio-health-state{background:var(--p);color:var(--sub);border-radius:20px;padding:4px 8px;white-space:nowrap;font-size:11px}
-.mio-health-panel p{margin:12px 0 0}
-.mio-health-panel a{display:inline-block;margin-top:8px;font-size:12px;color:var(--ink);text-underline-offset:2px}
-.mio-health-content h2{font-size:15px;margin:18px 2px 8px}
-.mio-health-data{list-style:none;margin:0;padding:0}
-.mio-health-data li{display:flex;align-items:center;gap:10px;min-height:56px;border-bottom:1px solid var(--line)}
-.mio-health-data li:last-child{border-bottom:0}
-.mio-health-data li > span:last-child{margin-inline-start:auto;text-align:right;font-size:12px;color:var(--sub)}
-.mio-health-setup{margin-top:14px;display:grid;gap:9px}
-.mio-health-setup label{display:grid;gap:4px;color:var(--sub);font-size:12px;margin:0}
-.mio-health-login{background:var(--p);border-radius:9px;padding:8px 10px;color:var(--sub);font-size:12px}
-.mio-health-login summary{color:var(--ink);cursor:pointer;font-size:13px}
-.mio-health-login label,.mio-health-login small,.mio-health-login .mio-health-actions{margin-top:8px}
-.mio-health-login small{display:block;line-height:1.45}
-.mio-health-setup input{min-width:0;width:100%;box-sizing:border-box;min-height:38px;margin:0;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--p);color:var(--ink);font:inherit;font-size:14px}
-.mio-health-actions{display:flex;gap:8px;flex-wrap:wrap}
-.mio-health-actions button{min-height:38px;padding:5px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px}
-.mio-health-actions button[type=submit]{background:var(--ink);color:var(--bg);border-color:transparent}
-.mio-health-actions button:disabled{opacity:.5}
-.mio-health-icon{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--p);color:var(--ink)}
-.mio-health-icon svg{width:18px;height:18px}
+#v-health{--mh-bg:#f2f1f6;--mh-card:#fff;--mh-ink:#202128;--mh-muted:#656572;--mh-line:#e9e8ee;--mh-accent:#793e99;background:var(--mh-bg);color:var(--mh-ink);font-family:system-ui,-apple-system,"PingFang SC",sans-serif;position:fixed}
+#v-health [hidden]{display:none!important}
+#v-health :focus-visible{outline:2px solid var(--mh-accent);outline-offset:3px}
+#v-health button{font-family:inherit;cursor:pointer}
+#v-health button:disabled{opacity:.45;cursor:wait}
+.mh-top,.mh-content,.mh-nav{width:min(100%,640px);box-sizing:border-box}
+.mh-top{display:flex;justify-content:space-between;align-items:center;padding:8px 20px 7px}
+.mh-icon-button{width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--mh-card);color:var(--mh-ink);padding:0;flex:none}
+.mh-icon-button svg,.mh-nav svg{width:21px;height:21px}
+.mh-source{background:#eadff3;color:#713d91;font-size:19px;font-weight:750}
+.mh-content{flex:1;min-height:0;overflow:auto;padding:10px 20px 24px;overscroll-behavior:contain}
+.mh-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:13px}
+.mh-heading h1{font-size:clamp(30px,8vw,40px);line-height:1.13;letter-spacing:-.045em;margin:2px 0 0;font-weight:780}
+.mh-heading p,.mh-dialog-head p{margin:0;color:var(--mh-muted);font-size:13px;font-weight:650}
+.mh-status{font-size:12px;color:var(--mh-muted);margin:0 0 18px;min-height:1.3em}
+.mh-section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 9px}
+.mh-section-title h2{font-size:19px;margin:0;font-weight:750;letter-spacing:-.025em}
+.mh-section-title span{font-size:12px;color:var(--mh-muted)}
+.mh-range{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:#e7e5ee;border-radius:12px;margin-bottom:13px}
+.mh-range button{min-height:34px;border:0;border-radius:9px;background:transparent;color:var(--mh-muted);font-size:13px;font-weight:650}
+.mh-range button[aria-pressed=true]{background:var(--mh-card);color:var(--mh-ink);box-shadow:0 1px 3px #25203416}
+.mh-card{background:var(--mh-card);border:1px solid var(--mh-line);border-radius:19px;color:var(--mh-ink);text-align:left}
+.mh-empty,.mh-detail-card{padding:15px}
+.mh-empty h2{margin:0 0 5px;font-size:16px}
+.mh-empty p,.mh-note,.mh-form-status{font-size:13px;line-height:1.55;color:var(--mh-muted);margin:0 0 8px}
+.mh-metrics{display:grid;gap:8px}
+.mh-tile{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,35%);align-items:center;gap:10px;width:100%;min-height:103px;padding:12px 13px 12px 15px}
+.mh-metric-label{display:flex;align-items:center;gap:6px;color:var(--mh-metric,var(--mh-accent));font-size:13px;font-weight:750}
+.mh-metric-label svg{width:19px;height:19px;flex:none}
+.mh-value{display:block;font-size:clamp(20px,6vw,27px);font-weight:760;letter-spacing:-.035em;margin-top:3px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mh-value small{display:inline;font-size:12px;color:var(--mh-muted);margin-left:4px;letter-spacing:0;font-weight:640}
+.mh-caption{display:block;color:var(--mh-muted);font-size:11px;margin-top:4px}
+.mh-spark{width:100%;height:39px;display:block;color:var(--mh-metric,var(--mh-accent));overflow:visible}
+.mh-large-chart{height:110px;margin-top:17px}
+.mh-chart-labels{display:flex;justify-content:space-between;gap:8px;color:var(--mh-muted);font-size:11px;margin-top:6px}
+.mh-list{display:grid;gap:0;padding:0 12px;overflow:hidden}
+.mh-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 3px;min-height:44px;box-sizing:border-box;border:0;border-bottom:1px solid var(--mh-line);background:transparent;color:var(--mh-ink);text-align:left;font-size:14px}
+.mh-row:last-child{border-bottom:0}
+.mh-row span:last-child{color:var(--mh-muted);font-size:12px;text-align:right}
+.mh-row strong{font-size:13px;font-weight:700}
+.mh-search,.mh-settings input{width:100%;box-sizing:border-box;border:1px solid var(--mh-line);border-radius:12px;padding:10px 12px;min-height:43px;background:var(--mh-card);color:var(--mh-ink);font:inherit;font-size:16px}
+.mh-record{border-bottom:1px solid var(--mh-line);font-size:13px}
+.mh-record:last-child{border-bottom:0}
+.mh-record summary{padding:13px 2px;cursor:pointer;overflow-wrap:anywhere}
+.mh-record pre{background:var(--mh-bg);padding:9px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 8px;font-size:11px}
+.mh-stage-track{display:flex;gap:2px;align-items:stretch;height:22px;margin:8px 0;border-radius:6px;overflow:hidden;background:var(--mh-bg)}
+.mh-stage-track span{height:100%;display:block}
+.mh-stage-key{display:flex;flex-wrap:wrap;gap:6px 12px;padding-bottom:8px;font-size:12px;color:var(--mh-muted)}
+.mh-stage-key b{color:var(--mh-ink);font-weight:660}
+.mh-nav{display:flex;justify-content:center;gap:8px;padding:6px 16px max(7px,env(safe-area-inset-bottom,0px));border-top:1px solid var(--mh-line);background:var(--mh-card);flex:none}
+.mh-nav button{display:grid;justify-items:center;align-content:center;gap:3px;width:45%;min-height:43px;border:0;border-radius:12px;background:transparent;color:var(--mh-muted);font-size:11px;font-weight:680}
+.mh-nav button[aria-current=page]{background:#f2eaf8;color:var(--mh-accent)}
+.mh-text-button,.mh-clear{min-height:38px;padding:5px 0;border:0;background:transparent;color:var(--mh-accent);font-size:14px;font-weight:680}
+.mh-settings{box-sizing:border-box;width:min(calc(100% - 32px),450px);max-height:calc(100dvh - 56px);margin:auto;padding:17px;border:1px solid var(--mh-line);border-radius:24px;background:var(--mh-card);color:var(--mh-ink);overflow:auto}
+.mh-settings::backdrop{background:#20202f60}
+.mh-settings form{display:grid;gap:11px}
+.mh-settings label{display:grid;gap:5px;font-size:13px;font-weight:650;color:var(--mh-muted)}
+.mh-settings input{background:var(--mh-bg)}
+.mh-settings summary{padding:8px 0;font-size:13px;cursor:pointer}
+.mh-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px}
+.mh-dialog-head h2{margin:3px 0 0;font-size:22px}
+.mh-dialog-head button{background:var(--mh-bg);font-size:24px}
+.mh-primary{border:0;border-radius:12px;min-height:43px;background:var(--mh-accent);color:#fff;font-size:15px;font-weight:680;padding:8px 13px}
+.mh-clear{color:#a53c56}
+@media(prefers-color-scheme:dark){#v-health{--mh-bg:#19191f;--mh-card:#24242d;--mh-ink:#f7f5f8;--mh-muted:#b4aebb;--mh-line:#32313e;--mh-accent:#d3a4f2}.mh-range{background:#302b3a}.mh-source,.mh-nav button[aria-current=page]{background:#352743;color:#e3c4fa}}
 </style>
 <style id="repo-css">
 #v-repo{background:var(--bg);color:var(--ink)}
@@ -7016,8 +7054,6 @@ async function linksPrefetch(h){
   const bad=list.map(u=>c[u]).filter(e=>e&&!e.ok);
   if(bad.length)toast('链接内容读取失败：'+bad[0].err);else if(list.length)toast('已读取链接内容');
 }
-const mioHealthTabKey='mio.health.connection.v1';
-let mioHealthRequest;
 function mioHealthPublicUrl(address){
  let u;
  try{u=new URL(address)}catch(_){throw new Error('请输入完整的 HTTPS 地址。')}
@@ -7039,80 +7075,441 @@ function mioHealthLoginUrl(address){
  if(/\/(?:healthz|api\/v1\/health)\/?$/.test(u.pathname))throw new Error('这是接口地址。请填写私有服务实际开放的登录页。');
  return u;
 }
-function mioHealthSummary(data){
- if(!data?.manifest||!data.datasets||typeof data.datasets!=='object'||!data.activity||typeof data.activity!=='object')throw new Error('返回内容与健康服务接口不符');
- const datasets=Object.values(data.datasets);
- const stepRows=(data.activity['steps.json']?.records||[]).filter(row=>typeof row.value==='number'&&Number.isFinite(row.value)&&row.value>=0);
- const steps=stepRows.length===0?'暂无数据':stepRows.length===1?stepRows[0].value.toLocaleString('zh-CN')+' 步':stepRows.length+' 条来源记录';
- const count=types=>datasets.filter(x=>types.includes(Number(x?.type))).reduce((n,x)=>n+(Array.isArray(x.records)?x.records.length:0),0);
- const heart=count([7]),sleep=count([3,9]);
- return {steps,heart:heart?heart+' 条记录':'暂无数据',sleep:sleep?sleep+' 条记录':'暂无数据',
-  issues:Array.isArray(data.manifest.issues)?data.manifest.issues.length:0,partial:data.manifest.status!=='complete',
-  received:stepRows.length>0||heart>0||sleep>0};
+const mioHealthTypes=[3,4,7,9,11,15,16,18,19,21];
+const mioHealthMetrics={
+ steps:{name:'步数',group:'活动',unit:'步',color:'#c75c33',activity:'steps'},
+ distance:{name:'活动距离',group:'活动',unit:'公里',color:'#ba6239',activity:'distance'},
+ calorie:{name:'活动能量',group:'活动',unit:'千卡',color:'#c45554',activity:'calorie'},
+ floor:{name:'爬升楼层',group:'活动',unit:'层',color:'#ac5639',activity:'floor'},
+ heart:{name:'心率',group:'心脏',unit:'次/分钟',color:'#c64d69',types:[7],keys:['DATA_POINT_DYNAMIC_HEARTRATE','动态心率','heartRate','lastHeartRate']},
+ resting:{name:'静息心率',group:'心脏',unit:'次/分钟',color:'#b45373',types:[7],keys:['DATA_POINT_REST_HEARTRATE','DATA_POINT_NEW_REST_HEARTRATE','静息心率','新版静息心率','lastRestHeartRate','avgRestingHeartRate']},
+ sleep:{name:'睡眠时长',group:'睡眠',unit:'',color:'#7863c4',types:[9,3]},
+ oxygen:{name:'血氧饱和度',group:'身体指标',unit:'%',color:'#426ca6',types:[16],keys:['BLOOD_OXYGEN_SATURATION','DATA_POINT_BLOOD_OXYGEN_SATURATION','bloodOxygenSaturation','spo2']},
+ temperature:{name:'体温',group:'身体指标',unit:'°C',color:'#b45575',types:[18],keys:['BODY_TEMPERATURE','bodyTemperature']},
+ stress:{name:'压力',group:'身体指标',unit:'分',color:'#56836d',types:[11],keys:['STRESS_DATA','压力测量','stressScore','stressValue']},
+};
+const mioHealthStages={
+ awake:{label:'清醒',color:'#d88470'},rem:{label:'快速眼动',color:'#a887d5'},
+ light:{label:'浅睡',color:'#7d80d4'},deep:{label:'深睡',color:'#505ebb'}
+};
+const mioHealthZhTypes={3:'基础睡眠',4:'血糖',7:'心率',9:'专业睡眠',11:'压力',15:'心电图',16:'血氧饱和度',18:'体温',19:'血氧提醒',21:'尿酸',ACTIVITY_SEGMENTS:'运动活动',WORKOUT_PATH:'运动轨迹'};
+const mioHealthDayFmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
+const mioHealthTimeFmt=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function mioHealthTime(value){
+ const n=typeof value==='number'||/^\d{10,13}$/.test(String(value))?Number(value):Date.parse(value);
+ return Number.isFinite(n)&&n>=946684800&&n<4102444800000?(n<4102444800?n*1000:n):null;
+}
+function mioHealthDay(value){
+ const stamp=String(value??'');
+ if(/^\d{8}$/.test(stamp))return stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6);
+ if(/^\d{4}-\d{2}-\d{2}$/.test(stamp))return stamp;
+ const time=mioHealthTime(value);
+ if(time===null)return '';
+ return mioHealthDayFmt.format(time);
+}
+function mioHealthNum(value){
+ if(value&&typeof value==='object')return mioHealthNum(value.floatValue??value.doubleValue??value.intValue??value.longValue??value.numberValue??value.value??value.score);
+ if(typeof value==='number')return Number.isFinite(value)?value:null;
+ if(typeof value==='string'&&/^[+-]?\d+(?:\.\d+)?$/.test(value.trim())){
+  const n=Number(value);return Number.isFinite(n)?n:null;
+ }
+ return null;
+}
+function mioHealthSamples(row){
+ const out=[],visited=new Set();
+ const visit=(value,start,end,day,depth)=>{
+  if(!value||typeof value!=='object'||depth>8||visited.has(value))return;
+  visited.add(value);
+  if(Array.isArray(value)){value.forEach(child=>visit(child,start,end,day,depth+1));return}
+  start=mioHealthTime(value.startTime??value.timestamp??value.readableTimes?.startTime)??start;
+  end=mioHealthTime(value.endTime??value.readableTimes?.endTime)??end;
+  day=mioHealthDay(value.recordDay)||day||mioHealthDay(start??end);
+  if(value.key!=null||value.keyName!=null)out.push({key:String(value.key??''),label:String(value.keyName??''),value:value.value,start,end,day});
+  for(const [key,child] of Object.entries(value)){
+   if(['detailData','readableTimes','key','keyName','startTime','endTime','recordDay','value','timestamp'].includes(key))continue;
+   if(child&&typeof child==='object')visit(child,start,end,day,depth+1);
+   if(/^(?:heartRate|lastHeartRate|lastRestHeartRate|avgRestingHeartRate|bloodOxygenSaturation|spo2|bodyTemperature|stressScore|stressValue)$/i.test(key))out.push({key,label:'',value:child,start,end,day});
+  }
+ };
+ visit(row,null,null,'',0);
+ return out;
+}
+function mioHealthSleep(rows){
+ const sourceRows=new Map();
+ for(const row of rows){
+  const source=String(row.deviceCode??row.dataSource??'');
+  if(!sourceRows.has(source))sourceRows.set(source,[]);
+  for(const point of mioHealthSamples(row)){
+   const stage={PROFESSIONAL_SLEEP_SHALLOW:'light',浅睡:'light',PROFESSIONAL_SLEEP_DEEP:'deep',深睡:'deep',PROFESSIONAL_SLEEP_DREAM:'rem',快速眼动睡眠:'rem',PROFESSIONAL_SLEEP_WAKE:'awake',清醒:'awake'}[point.key]||
+    {浅睡:'light',深睡:'deep',快速眼动睡眠:'rem',清醒:'awake'}[point.label];
+   if(stage&&point.start&&point.end>point.start&&point.end-point.start<86400000)sourceRows.get(source).push({start:point.start,end:point.end,stage});
+  }
+ }
+ const days=new Map();
+ for(const source of sourceRows.values()){
+  const segments=[...new Map(source.map(p=>[p.start+':'+p.end+':'+p.stage,p])).values()].sort((a,b)=>a.start-b.start||a.end-b.end);
+  const nights=[];
+  for(const seg of segments){
+   const night=nights.at(-1);
+   if(!night||seg.start-night.end>90*60000)nights.push({start:seg.start,end:seg.end,segments:[seg]});
+   else{night.end=Math.max(night.end,seg.end);night.segments.push(seg)}
+  }
+  for(const night of nights){
+   const day=mioHealthDay(night.end);
+   const edges=[...new Set(night.segments.flatMap(p=>[p.start,p.end]))].sort((a,b)=>a-b);
+   const parts=[];
+   const totals={awake:0,rem:0,light:0,deep:0};
+   for(let i=1;i<edges.length;i++){
+    const start=edges[i-1],end=edges[i];
+    const covering=new Set(night.segments.filter(p=>p.start<=start&&p.end>=end).map(p=>p.stage));
+    const stage=covering.size===1?[...covering][0]:null;
+    if(stage)totals[stage]+=(end-start)/60000;
+    parts.push({start,end,stage});
+   }
+   const value=totals.light+totals.deep+totals.rem;
+   if(value>0&&(!days.has(day)||value>days.get(day).value))days.set(day,{...night,day,value,parts,totals});
+  }
+ }
+ return [...days.values()].sort((a,b)=>a.day.localeCompare(b.day));
+}
+function mioHealthRead(data){
+ if(!data?.manifest||!data.datasets||!data.activity)throw new Error('服务返回的数据格式无法读取。');
+ const datasets=Object.entries(data.datasets).map(([key,dataset])=>({
+  key,title:mioHealthZhTypes[dataset.type]||mioHealthZhTypes[dataset.name]||dataset.name||key,
+  type:Number(dataset.type),status:dataset.status,reason:dataset.reason,
+  rows:(dataset.records||[]).concat(dataset.undatedRecords||[])
+ }));
+ const sources=Object.entries(data.activity).map(([key,dataset])=>({
+  key:'activity:'+key,title:Object.values(mioHealthMetrics).find(metric=>metric.activity===dataset.field)?.name||dataset.field||key,
+  status:dataset.status,rows:dataset.records||[]
+ }));
+ const start=mioHealthDay(data.manifest.rangeStart),end=mioHealthDay(data.manifest.rangeEnd);
+ const inRange=day=>!day||(!start||day>=start)&&(!end||day<=end);
+ const findStats=rootKey=>{
+  const rows=[];
+  const visit=(value,depth)=>{
+   if(!value||typeof value!=='object'||depth>5)return;
+   if(Array.isArray(value)){value.forEach(row=>visit(row,depth+1));return}
+   if(value[rootKey]&&typeof value[rootKey]==='object'){
+    const items=Array.isArray(value[rootKey])?value[rootKey]:Object.values(value[rootKey]).filter(v=>v&&typeof v==='object');
+    rows.push(...items.flat().filter(v=>v&&typeof v==='object'));
+   }
+   Object.values(value).forEach(child=>visit(child,depth+1));
+  };
+  for(const entry of Object.values(data.interfaces||{})){
+   if(!/\/(?:getHealthStat|getSleepStat|getHealthDataLatest|getSleepSportsDataLatest)$/.test(entry.endpoint||''))continue;
+   for(const call of entry.calls||[])if(call.status==='success')visit(call.response,0);
+  }
+  return rows;
+ };
+ const stats={heart:findStats('heartRateTotal'),resting:findStats('heartRateTotal'),oxygen:findStats('bloodOxygenSaturationTotal'),stress:findStats('stressTotal')};
+ const metrics={};
+ for(const [id,metric] of Object.entries(mioHealthMetrics)){
+  let points=[];
+  const entries=datasets.filter(d=>metric.types?.includes(d.type));
+  if(metric.activity){
+   const daily=new Map();
+   for(const row of data.activity[metric.activity+'.json']?.records||[]){
+    const raw=mioHealthNum(metric.activity==='calorie'?row.kcal??(row.value==null?null:Number(row.value)/1000):row.value);
+    const day=mioHealthDay(row.recordDay);
+    if(!day||!inRange(day)||raw===null||raw<0)continue;
+    const value=metric.activity==='distance'?raw/1000:raw;
+    if(!daily.has(day)||daily.get(day).value<value)daily.set(day,{day,value});
+   }
+   points=[...daily.values()];
+  }else if(id==='sleep'){
+   points=mioHealthSleep(entries.flatMap(d=>d.rows)).filter(p=>inRange(p.day));
+   const stagesByDay=new Set(points.map(p=>p.day));
+   for(const row of findStats('professionalSleepTotal')){
+    const sleep=row.professionalSleep||row;
+    const start=mioHealthTime(sleep.fallAsleepTime),end=mioHealthTime(sleep.wakeupTime);
+    const day=mioHealthDay(end);
+    if(!start||!end||end<=start||end-start>86400000||!inRange(day)||stagesByDay.has(day))continue;
+    stagesByDay.add(day);
+    points.push({day,start,end,value:(end-start)/60000,sleepWindow:true});
+   }
+  }else{
+   const seen=new Set();
+   for(const row of entries.flatMap(d=>d.rows).concat(stats[id]||[]))for(const p of mioHealthSamples(row)){
+    if(!metric.keys.includes(p.key)&&!metric.keys.includes(p.label))continue;
+    const value=mioHealthNum(p.value);
+    const cap=id==='oxygen'||id==='stress'?100:id==='temperature'?50:280;
+    if(value===null||value<0||(id!=='stress'&&value===0)||value>cap||!inRange(p.day))continue;
+    const key=[p.start,p.end,p.day,value].join('/');
+    if(!seen.has(key)){points.push({...p,value});seen.add(key)}
+   }
+  }
+  metrics[id]={...metric,points:points.sort((a,b)=>a.day.localeCompare(b.day)||(a.start??0)-(b.start??0))};
+ }
+ const interfaces=Object.entries(data.interfaces||{}).flatMap(([key,entry])=>{
+  const rows=(entry.calls||[]).filter(c=>c.status==='success'&&c.response!=null).map(c=>c.response);
+  return rows.length?[{key:'interface:'+key,title:entry.endpoint||key,rows}]:[];
+ });
+ return {metrics,datasets,sources,interfaces,start,end,issueCount:Array.isArray(data.manifest.issues)?data.manifest.issues.length:0,stopped:!!data.manifest.stoppedOnAuthOrRateLimit};
+}
+const mioHealthLocalKey='mio.health.connection.v2';
+const mioHealthTabKey='mio.health.connection.v1';
+const mioHealthSession={
+ config:null,loaded:false,tab:'summary',trail:[],detail:null,days:1,query:null,cache:new Map(),error:'',filter:'',limit:25
+};
+const mioHealthIcon={
+steps:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\"><circle cx=\"12.5\" cy=\"4.5\" r=\"2.5\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"1.5\" d=\"m7 22l.51-.407A7 7 0 0 0 10 17.5\"/><path fill=\"currentColor\" d=\"m11.158 13.418l.747.074zm.813 2.841l.594-.458zm3.836 6.2a.75.75 0 1 0 1.187-.917zM10.97 10.015l-.04-.749zm2.117.116l-.107.742zm4.11 3.169l-.123-.74zm1.926.439a.75.75 0 1 0-.246-1.48zm-3.507-1.391l.712-.237zM6.25 14.5a.75.75 0 0 0 1.5 0zm4.504-4.575l-.342 3.418l1.492.15l.342-3.418zm.624 6.792l4.429 5.741l1.187-.916l-4.429-5.741zM11.5 9.25c-.178 0-.371.006-.57.017l.08 1.498q.273-.015.49-.015zm0 1.5c.454 0 .976.051 1.48.124l.214-1.485c-.54-.077-1.14-.139-1.694-.139zm5.82 3.29l1.803-.3l-.246-1.48l-1.803.3zm-4.34-3.166c.882.127 1.617.79 1.925 1.712l1.423-.474c-.46-1.382-1.613-2.504-3.134-2.723zm-2.05-1.607c-2.766.15-4.68 2.592-4.68 5.233h1.5c0-1.976 1.416-3.635 3.26-3.735zm3.975 3.319a2.17 2.17 0 0 0 2.415 1.454l-.246-1.48a.67.67 0 0 1-.746-.448zm-4.493.757c-.072.723-.14 1.283.013 1.822l1.442-.413c-.056-.198-.047-.42.037-1.26zm2.153 2.458c-.515-.668-.64-.851-.698-1.05l-1.442.414c.154.538.508.977.952 1.552z\"/></g></svg>",
+heart:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\"><path stroke=\"currentColor\" stroke-linecap=\"round\" stroke-width=\"1.5\" d=\"M18 12h-.801c-.83 0-1.245 0-1.589.195c-.344.194-.557.55-.984 1.261l-.03.052c-.398.663-.597.994-.886.989s-.476-.344-.849-1.022l-1.687-3.067c-.347-.632-.52-.948-.798-.963c-.277-.015-.484.28-.897.87l-.283.405c-.44.627-.659.94-.984 1.11c-.326.17-.709.17-1.474.17H6\"/><path fill=\"currentColor\" d=\"m8.962 19.37l.474-.58zM12 5.5l-.55.51a.75.75 0 0 0 1.1 0zm3.038 13.872l.474.581zm-5.602-.581c-1.45-1.183-3.143-2.733-4.467-4.43c-1.339-1.715-2.219-3.478-2.219-5.1h-1.5c0 2.126 1.13 4.22 2.536 6.023c1.421 1.82 3.21 3.452 4.702 4.669zM2.75 9.26c0-2.73 1.258-4.555 2.85-5.218c1.573-.654 3.753-.287 5.85 1.968l1.1-1.022c-2.403-2.581-5.223-3.289-7.526-2.331c-2.282.95-3.774 3.422-3.774 6.603zm12.762 10.692c1.493-1.217 3.28-2.848 4.702-4.67c1.407-1.803 2.536-3.896 2.536-6.022h-1.5c0 1.622-.88 3.385-2.219 5.1c-1.324 1.697-3.017 3.247-4.467 4.43zM22.75 9.26c0-3.18-1.492-5.654-3.774-6.603c-2.303-.958-5.123-.25-7.525 2.33l1.098 1.023c2.098-2.255 4.278-2.622 5.85-1.968c1.593.662 2.851 2.488 2.851 5.218zM8.488 19.952C9.758 20.988 10.64 21.75 12 21.75v-1.5c-.722 0-1.171-.325-2.564-1.46zm6.076-1.163C13.171 19.926 12.722 20.25 12 20.25v1.5c1.359 0 2.241-.762 3.512-1.798z\"/></g></svg>",
+sleep:"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\"><g fill=\"none\"><path stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.5\" d=\"M13.5 8h3l-3 3h3M18 2h4l-4 4h4\"/><path fill=\"currentColor\" d=\"m21.067 11.857l-.642-.388zm-8.924-8.924l-.388-.642zM21.25 12A9.25 9.25 0 0 1 12 21.25v1.5c5.937 0 10.75-4.813 10.75-10.75zM12 21.25A9.25 9.25 0 0 1 2.75 12h-1.5c0 5.937 4.813 10.75 10.75 10.75zM2.75 12A9.25 9.25 0 0 1 12 2.75v-1.5C6.063 1.25 1.25 6.063 1.25 12zm12.75 2.25A5.75 5.75 0 0 1 9.75 8.5h-1.5a7.25 7.25 0 0 0 7.25 7.25zm4.925-2.781A5.75 5.75 0 0 1 15.5 14.25v1.5a7.25 7.25 0 0 0 6.21-3.505zM9.75 8.5a5.75 5.75 0 0 1 2.781-4.925l-.776-1.284A7.25 7.25 0 0 0 8.25 8.5zM12 2.75a.38.38 0 0 1-.268-.118a.3.3 0 0 1-.082-.155c-.004-.031-.002-.121.105-.186l.776 1.284c.503-.304.665-.861.606-1.299c-.062-.455-.42-1.026-1.137-1.026zm9.71 9.495c-.066.107-.156.109-.187.105a.3.3 0 0 1-.155-.082a.38.38 0 0 1-.118-.268h1.5c0-.717-.571-1.075-1.026-1.137c-.438-.059-.995.103-1.299.606z\"/></g></svg>"
+};
+const mioHealthEscape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const mioHealthRangeLabel={1:'今天',7:'近 7 天',30:'近 30 天'};
+const mioHealthMinutes=value=>{
+ const minutes=Math.round(value);
+ return (minutes>=60?Math.floor(minutes/60)+' 小时 ':'')+minutes%60+' 分钟';
+};
+function mioHealthNumber(id,value){
+ return id==='sleep'?mioHealthMinutes(value):value.toLocaleString('zh-CN',{maximumFractionDigits:id==='distance'||id==='temperature'?2:0});
+}
+function mioHealthChart(points,id,large=false){
+ if(!points.length)return '';
+ const dated=points.filter(p=>p.start||p.day);
+ const values=(dated.length?dated:points).slice(-180);
+ const bar=!!mioHealthMetrics[id].activity||id==='sleep';
+ const xmax=188,ymax=43;
+ const times=values.map(p=>p.start||Date.parse(p.day)||0);
+ const spread=Math.max(...times)-Math.min(...times);
+ const min=bar?0:Math.min(...values.map(p=>p.value));
+ const max=Math.max(...values.map(p=>p.value));
+ const x=i=>bar?(i+.5)*xmax/values.length:spread?5+(times[i]-Math.min(...times))*(xmax-10)/spread:xmax/2;
+ const y=value=>ymax-(max===min&&!bar ? .5:(value-min)/(max-min||1))*(ymax-6);
+ const bars=values.map((p,i)=>{
+  const width=Math.min(15,Math.max(1,xmax/values.length-3));
+  return '<rect x="'+(x(i)-width/2).toFixed(2)+'" y="'+Math.min(y(p.value),ymax-1).toFixed(2)+'" width="'+width.toFixed(2)+'" height="'+Math.max(1,ymax-y(p.value)).toFixed(2)+'" rx="1.8" fill="currentColor" opacity="'+(i===values.length-1?'1':'.58')+'"/>';
+ }).join('');
+ const dots=values.map((p,i)=>[x(i).toFixed(2),y(p.value).toFixed(2)]);
+ const line=(!large&&dots.length>1?'<polyline points="'+dots.map(pair=>pair.join(',')).join(' ')+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>':'')+
+  dots.map(([cx,cy],i)=>large||i===dots.length-1?'<circle cx="'+cx+'" cy="'+cy+'" r="'+(dots.length>50?1.15:2.1)+'" fill="currentColor"/>':'').join('');
+ return '<svg class="mh-spark'+(large?' mh-large-chart':'')+'" viewBox="0 0 188 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44H188M0 23H188" stroke="currentColor" stroke-opacity=".13" fill="none"/>'+(bar?bars:line)+'</svg>';
+}
+function mioHealthTile(id,entry){
+ const p=entry.points.at(-1);
+ const unit=p&&entry.unit?'<small>'+entry.unit+'</small>':'';
+ const when=p?(p.start&&id!=='sleep'?(p.day?.slice(5,10)||'')+' '+mioHealthTimeFmt.format(p.start):p.day?.slice(5,10)||'最新记录'):'';
+ return '<button type="button" class="mh-card mh-tile" data-mh-detail="'+id+'" style="--mh-metric:'+entry.color+'"><span><span class="mh-metric-label">'+(mioHealthIcon[id]||'')+entry.name+'</span><strong class="mh-value">'+(p?mioHealthNumber(id,p.value):'—')+unit+'</strong><span class="mh-caption">'+(p?.sleepWindow?'入睡到醒来 · '+when:when||'暂无数据')+'</span></span>'+mioHealthChart(entry.points,id)+'</button>';
+}
+function mioHealthSleepDetail(point){
+ if(!point?.parts?.length)return '';
+ const parts=point.parts.map(p=>'<span style="flex:'+(p.end-p.start)+';background:'+(mioHealthStages[p.stage]?.color||'transparent')+'"></span>').join('');
+ const labels=Object.entries(point.totals).filter(([,n])=>n>0).map(([stage,n])=>'<span>'+mioHealthStages[stage].label+' <b>'+mioHealthMinutes(n)+'</b></span>').join('');
+ return '<div class="mh-stage-track" aria-hidden="true">'+parts+'</div><div class="mh-stage-key">'+labels+'</div><div class="mh-chart-labels"><span>'+mioHealthTimeFmt.format(point.start)+'</span><span>'+mioHealthTimeFmt.format(point.end)+'</span></div>';
+}
+function mioHealthDataEntries(model){
+ return model?[...model.datasets,...model.sources,...model.interfaces]:[];
+}
+function mioHealthRowDate(row){
+ const instant=mioHealthTime(row.startTime??row.timestamp??row.readableTimes?.startTime??row.endTime);
+ const day=mioHealthDay(row.recordDay)||mioHealthDay(instant);
+ return day+(instant?' '+mioHealthTimeFmt.format(instant):'');
+}
+function mioHealthRecordList(rows,limit){
+ if(!rows.length)return '<p class="mh-note">此时段暂无可显示的记录。</p>';
+ return '<div class="mh-card mh-list">'+rows.slice(0,limit).map((row,index)=>'<details class="mh-record" data-mh-row="'+index+'"><summary>'+mioHealthEscape(mioHealthRowDate(row)||'第 '+(index+1)+' 项')+'</summary></details>').join('')+'</div>'+
+  (rows.length>limit?'<button type="button" class="mh-text-button" data-mh-more>再显示 '+Math.min(25,rows.length-limit)+' 项</button>':'');
+}
+function mioHealthSettings(view){
+ const form=view.querySelector('#mio-health-setup');
+ for(const key of ['server','login','phone','key'])form.elements[key].value=mioHealthSession.config?.[key]||'';
+ view.querySelector('[data-mh-form-status]').textContent='';
+ view.querySelector('dialog').showModal();
+}
+function mioHealthRanges(days){
+ return '<div class="mh-range" role="group" aria-label="数据范围">'+Object.entries(mioHealthRangeLabel).map(([key,name])=>'<button type="button" data-mh-range="'+key+'" aria-pressed="'+(Number(key)===days)+'">'+name+'</button>').join('')+'</div>';
+}
+function mioHealthHeading(title,note=''){
+ return '<div class="mh-section-title"><h2>'+mioHealthEscape(title)+'</h2>'+(note?'<span>'+mioHealthEscape(note)+'</span>':'')+'</div>';
+}
+function mioHealthDetail(model,id,limit){
+ const metric=model?.metrics[id];
+ const entry=mioHealthDataEntries(model).find(d=>d.key===id);
+ if(!metric&&!entry)return '<p class="mh-note">此时段暂无该项目。</p>';
+ if(entry){
+  const rows=entry.rows.slice().sort((a,b)=>mioHealthRowDate(b).localeCompare(mioHealthRowDate(a)));
+  return {content:mioHealthHeading('数据明细',rows.length+' 项')+(entry.reason?'<p class="mh-note">'+mioHealthEscape(entry.reason)+'</p>':'')+mioHealthRecordList(rows,limit),rows};
+ }
+ const points=metric.points,latest=points.at(-1);
+ const min=points.reduce((value,p)=>Math.min(value,p.value),Infinity),max=points.reduce((value,p)=>Math.max(value,p.value),-Infinity);
+ const footer=latest&&points.length>1?'<div class="mh-chart-labels"><span>'+mioHealthEscape(points[0].day||'')+'</span><span>'+mioHealthEscape(latest.day||'')+'</span></div>':'';
+ const duration=id==='sleep'&&latest?mioHealthHeading('最近一次睡眠',latest.day)+mioHealthSleepDetail(latest):'';
+ const chart='<div class="mh-card mh-detail-card" style="--mh-metric:'+metric.color+'"><span class="mh-metric-label">'+metric.name+'</span><strong class="mh-value">'+(latest?mioHealthNumber(id,latest.value):'—')+(latest&&metric.unit?'<small>'+metric.unit+'</small>':'')+'</strong>'+
+  (latest?'<span class="mh-caption">'+(id==='sleep'?(latest.sleepWindow?'入睡到醒来的时间跨度':'当日最长一段可识别睡眠'):metric.activity?'最近有数据的一天':'最新测量')+'</span>':'<span class="mh-caption">此时段没有可识别的数值</span>')+
+  (latest?mioHealthChart(points,id,true)+footer:'')+
+  (latest&&!metric.activity&&id!=='sleep'&&min<max?'<p class="mh-note">范围 '+mioHealthNumber(id,min)+'–'+mioHealthNumber(id,max)+' '+metric.unit+'</p>':'')+
+  duration+'</div>';
+ const shown=points.slice().reverse().slice(0,limit);
+ const list=shown.length?mioHealthHeading('数值明细')+'<div class="mh-card mh-list">'+shown.map(p=>'<div class="mh-row"><span>'+mioHealthEscape(p.day||'日期未知')+(p.start&&id!=='sleep'?' '+mioHealthTimeFmt.format(p.start):'')+'</span><span>'+mioHealthNumber(id,p.value)+' '+metric.unit+'</span></div>').join('')+'</div>':'';
+ const sources=metric.activity?model.sources.filter(d=>d.key==='activity:'+metric.activity+'.json'):model.datasets.filter(d=>metric.types?.includes(d.type));
+ const raw=sources.filter(d=>d.rows.length).length?mioHealthHeading('来源与原始记录')+'<div class="mh-card mh-list">'+sources.filter(d=>d.rows.length).map(d=>'<button type="button" class="mh-row" data-mh-detail="'+mioHealthEscape(d.key)+'"><strong>'+mioHealthEscape(d.title)+'</strong><span>查看明细 ›</span></button>').join('')+'</div>':'';
+ return {content:chart+list+(points.length>limit?'<button type="button" class="mh-text-button" data-mh-more>显示更多数值</button>':'')+
+  (metric.activity?'<p class="mh-caption">同日有多个来源时显示最高汇总值，来源记录可分别查看。</p>':'')+raw,rows:[]};
+}
+function mioHealthBrowse(model,filter){
+ const match=title=>title.toLocaleLowerCase().includes(filter.toLocaleLowerCase());
+ const group=new Map();
+ for(const [id,item] of Object.entries(mioHealthMetrics)){
+  if(!match(item.name)&&!match(item.group))continue;
+  if(!group.has(item.group))group.set(item.group,[]);
+  group.get(item.group).push([id,item]);
+ }
+ const rows=(items)=>'<div class="mh-card mh-list">'+items.map(([key,title,subtitle])=>'<button type="button" class="mh-row" data-mh-detail="'+mioHealthEscape(key)+'"><strong>'+mioHealthEscape(title)+'</strong><span>'+mioHealthEscape(subtitle)+' ›</span></button>').join('')+'</div>';
+ const metrics=[...group.entries()].map(([name,items])=>mioHealthHeading(name)+rows(items.map(([id,item])=>{
+  const latest=model?.metrics[id]?.points.at(-1);
+  return [id,item.name,latest?mioHealthNumber(id,latest.value)+(item.unit?' '+item.unit:''):'暂无数据'];
+ }))).join('');
+ const extras=(model?.datasets||[]).filter(d=>d.rows.length&&match(d.title));
+ const sources=(model?.interfaces||[]).filter(d=>match(d.title));
+ return metrics+(extras.length?mioHealthHeading('已接收的数据集')+rows(extras.map(d=>[d.key,d.title,'明细'])):'')+
+  (sources.length?'<details class="mh-note" style="margin-top:16px"><summary>查看接口来源</summary>'+rows(sources.map(d=>[d.key,d.title,'原始数据']))+'</details>':'')+
+  (!metrics&&!extras.length&&!sources.length?'<p class="mh-note">没有找到匹配的项目。</p>':'');
+}
+function mioHealthRender(view){
+ const s=mioHealthSession,model=s.cache.get(s.days);
+ const title=s.detail?mioHealthMetrics[s.detail]?.name||mioHealthDataEntries(model).find(d=>d.key===s.detail)?.title||'记录明细':s.tab==='browse'?'浏览':'摘要';
+ view.querySelector('#mio-health-title').textContent=title;
+ view.querySelector('[data-mh-kicker]').textContent=s.detail?'健康 / '+(s.tab==='browse'?'浏览':'摘要'):'健康';
+ view.querySelector('[data-mh-sync]').disabled=!!s.query;
+ view.querySelector('[data-mh-settings]').classList.toggle('mh-connected',!!s.config);
+ for(const button of view.querySelectorAll('[data-mh-tab]')){
+  if(button.dataset.mhTab===s.tab)button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ }
+ const updated=model?.updated?mioHealthTimeFmt.format(model.updated):'';
+ let status=s.query?'正在同步华为运动健康…':s.error||(!s.config?'未连接数据来源':model?'上次同步 '+updated:'可以开始同步');
+ if(model&&!s.query&&!s.error&&(model.stopped||model.issueCount))status+=model.stopped?' · 部分请求提前结束':' · '+model.issueCount+' 项暂未返回';
+ view.querySelector('[data-mh-status]').textContent=status;
+ const body=view.querySelector('[data-mh-body]');
+ const search=body.querySelector('.mh-search');
+ const hadSearchFocus=search===document.activeElement;
+ const empty=!s.config?'<div class="mh-card mh-empty"><h2>连接华为运动健康</h2><p>同步步数、心率、睡眠和其他健康记录。</p><button type="button" class="mh-text-button" data-mh-settings>添加数据来源 ›</button></div>':'';
+ let content=mioHealthRanges(s.days);
+ s.rows=[];
+ if(s.detail){
+  const detail=mioHealthDetail(model,s.detail,s.limit);
+  content='<button type="button" class="mh-text-button" data-mh-detail-back>‹ 返回'+(s.trail.length?'上一页':s.tab==='browse'?'浏览':'摘要')+'</button>'+content+(detail.content||detail);
+  s.rows=detail.rows||[];
+ }else if(s.tab==='browse'){
+  content=empty+content+'<input type="search" class="mh-search" aria-label="搜索健康项目" placeholder="搜索项目" value="'+mioHealthEscape(s.filter)+'"><div data-mh-search-results>'+mioHealthBrowse(model,s.filter)+'</div>';
+ }else{
+  const pinned=['steps','heart','sleep','oxygen'];
+  content=empty+content+mioHealthHeading('常用指标',mioHealthRangeLabel[s.days])+'<div class="mh-metrics">'+pinned.map(id=>mioHealthTile(id,model?.metrics[id]||{...mioHealthMetrics[id],points:[]})).join('')+'</div>';
+  const extras=['distance','calorie','floor','resting','stress','temperature'].filter(id=>model?.metrics[id].points.length);
+  if(extras.length)content+=mioHealthHeading('更多数据')+'<div class="mh-metrics">'+extras.map(id=>mioHealthTile(id,model.metrics[id])).join('')+'</div>';
+ }
+ body.innerHTML=content;
+ if(hadSearchFocus){
+  const next=body.querySelector('.mh-search');
+  if(next)next.focus({preventScroll:true});
+ }
+}
+async function mioHealthSync(view,force=false){
+ const s=mioHealthSession,days=s.days;
+ if(!s.config){mioHealthSettings(view);return}
+ if(!force&&s.query?.days===days)return;
+ if(!force&&Date.now()-(s.cache.get(days)?.updated??0)<300000){mioHealthRender(view);return}
+ s.query?.abort();
+ const ctl=new AbortController();ctl.days=days;s.query=ctl;s.error='';
+ mioHealthRender(view);
+ const timer=setTimeout(()=>ctl.abort(),270000);
+ try{
+  const response=await fetch(mioHealthEndpoint(s.config.server),{method:'POST',redirect:'error',credentials:'omit',cache:'no-store',signal:ctl.signal,
+   headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.config.key},
+   body:JSON.stringify({phone:s.config.phone,days,types:mioHealthTypes})});
+  if(!response.ok){
+   let code='';
+   try{code=(await response.json()).error}catch(_){}
+   const messages={reauth_required:'华为连接需要重新授权。',query_in_progress:'服务正在同步，请稍后再试。',upstream_unavailable:'华为服务暂时无法取数，请稍后再试。'};
+   throw new Error(messages[code]||({401:'查询 Key 无效，请在数据来源更新。',404:'接口地址或绑定手机号不匹配。',502:'服务器查询入口暂时不可用。',503:'服务暂不可用。'}[response.status])||'服务返回 HTTP '+response.status);
+  }
+  const result=mioHealthRead(await response.json());
+  if(s.query===ctl)s.cache.set(days,{...result,updated:Date.now()});
+ }catch(error){
+  if(s.query===ctl)s.error=error.name==='AbortError'?'同步超时，请重试。':error instanceof TypeError?'连接失败，请检查 HTTPS 和跨域配置。':error.message||'同步失败。';
+ }finally{
+  clearTimeout(timer);
+  if(s.query===ctl){s.query=null;mioHealthRender(view)}
+ }
+}
+function mioHealthBack(view){
+ if(!mioHealthSession.detail)return false;
+ mioHealthSession.detail=mioHealthSession.trail.pop()||null;mioHealthSession.limit=25;
+ mioHealthRender(view);
+ view.querySelector('.mh-content').scrollTop=0;
+ view.querySelector('#mio-health-title').focus({preventScroll:true});
+ return true;
 }
 function mioHealthView(){
- const form=$('#mio-health-setup');
- if(!form.dataset.ready){
-  form.dataset.ready='1';
-  try{
-   const saved=JSON.parse(sessionStorage.getItem(mioHealthTabKey)||'null');
-   if(saved)for(const k of ['server','login','phone','key'])form.elements[k].value=saved[k]||'';
+ const view=$('#v-health'),s=mioHealthSession;
+ if(!s.loaded){
+  s.loaded=true;
+  const form=view.querySelector('#mio-health-setup'),dialog=view.querySelector('dialog'),feedback=view.querySelector('[data-mh-form-status]');
+  try{s.config=JSON.parse(localStorage.getItem(mioHealthLocalKey)||'null')}catch(_){}
+  if(!s.config)try{
+   const previous=JSON.parse(sessionStorage.getItem(mioHealthTabKey)||'null');
+   if(previous?.server&&previous?.phone&&previous?.key){
+    s.config=previous;
+    localStorage.setItem(mioHealthLocalKey,JSON.stringify(previous));
+    sessionStorage.removeItem(mioHealthTabKey);
+   }
   }catch(_){}
-  const state=$('#mio-health-state'),feedback=$('#mio-health-feedback'),submit=form.querySelector('[type=submit]');
-  const putText=(values)=>{for(const [k,value] of Object.entries(values))form.closest('#v-health').querySelector('[data-health-metric="'+k+'"]').textContent=value};
-  const clear=()=>putText({steps:'等待连接',heart:'等待连接',sleep:'等待连接'});
-  const stop=()=>{mioHealthRequest?.abort();mioHealthRequest=null;submit.disabled=false};
-  form.querySelector('[data-health-login]').onclick=()=>{
-   let url;
-   try{
-    if(!form.elements.login.value.trim())throw new Error('请先填写私有服务的登录页地址。');
-    url=mioHealthLoginUrl(form.elements.login.value.trim());
-   }catch(e){feedback.textContent=e.message;return}
-   window.open(url.href,'_blank','noopener,noreferrer');
-   feedback.textContent='请在新标签页完成登录，获取只读 Key 后回来查询。';
-  };
-  form.querySelector('[data-health-clear]').onclick=()=>{
-   stop();try{sessionStorage.removeItem(mioHealthTabKey)}catch(_){}
-   form.reset();clear();state.textContent='未连接';feedback.textContent='已清除当前标签页的连接信息。';
-  };
-  form.onsubmit=async e=>{
-   e.preventDefault();stop();clear();
+  form.onsubmit=event=>{
+   event.preventDefault();
    const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,String(v).trim()]));
-   let url;
-   try{url=mioHealthEndpoint(values.server)}catch(err){feedback.textContent=err.message;return}
-   if(!/^(?:\+86)?1\d{10}$/.test(values.phone)||!values.key||/[\r\n]/.test(values.key)){
-    feedback.textContent='请核对绑定手机号和只读查询 Key。';return;
-   }
-   const ctl=new AbortController();mioHealthRequest=ctl;submit.disabled=true;state.textContent='查询中';
-   feedback.textContent='正在查询服务，可能需要一会儿。';
-   const timer=setTimeout(()=>ctl.abort(),270000);
    try{
-    const response=await fetch(url,{method:'POST',redirect:'error',credentials:'omit',cache:'no-store',signal:ctl.signal,
-     headers:{'Content-Type':'application/json','Authorization':'Bearer '+values.key},
-     body:JSON.stringify({phone:values.phone,days:1,types:[7,9]})});
-    if(mioHealthRequest!==ctl)return;
-    if(!response.ok){
-     const messages={401:'只读查询 Key 无效',403:'服务端拒绝此次查询',404:'接口不存在，或手机号与 Key 的绑定不一致',429:'查询太频繁，请稍后再试',503:'服务暂不可用，请检查服务器上的华为登录状态'};
-     throw new Error(messages[response.status]||'服务返回 HTTP '+response.status);
-    }
-    const result=mioHealthSummary(await response.json());
-    if(mioHealthRequest!==ctl)return;
-    try{sessionStorage.setItem(mioHealthTabKey,JSON.stringify(values))}catch(_){}
-    putText({steps:result.steps,heart:result.heart,sleep:result.sleep});
-    state.textContent='已连接';
-    feedback.textContent=(result.received?'已收到当天的健康记录。':'接口已连接，当天未返回这三项数据。')+
-     (result.partial?' 服务报告数据覆盖不完整。':'')+(result.issues?' 有 '+result.issues+' 项查询提示。':'');
-   }catch(error){
-    if(mioHealthRequest!==ctl)return;
-    state.textContent='未连接';
-    feedback.textContent=error.name==='AbortError'?'查询超时。':error instanceof TypeError?'连接失败，请检查 HTTPS、服务地址和跨域配置。':error.message||'查询失败。';
-   }finally{
-    clearTimeout(timer);
-    if(mioHealthRequest===ctl){mioHealthRequest=null;submit.disabled=false}
-   }
+    mioHealthEndpoint(values.server);
+    if(values.login)mioHealthLoginUrl(values.login);
+    if(!/^(?:\+?86)?1[3-9]\d{9}$/.test(values.phone)||!values.key||/\s/.test(values.key))throw new Error('请核对手机号和只读查询 Key。');
+    localStorage.setItem(mioHealthLocalKey,JSON.stringify(values));
+   }catch(error){feedback.textContent=error.message||'浏览器未能保存连接信息。';return}
+   s.config=values;s.cache.clear();s.error='';s.detail=null;s.trail=[];s.tab='summary';s.days=1;
+   try{sessionStorage.removeItem(mioHealthTabKey)}catch(_){}
+   dialog.close();
+   mioHealthSync(view,true);
   };
+  view.addEventListener('click',event=>{
+   const b=event.target.closest('button');
+   if(!b||!view.contains(b))return;
+   if(b.hasAttribute('data-mh-settings'))mioHealthSettings(view);
+   else if(b.hasAttribute('data-mh-close'))dialog.close();
+   else if(b.hasAttribute('data-health-login')){
+    try{window.open(mioHealthLoginUrl(form.elements.login.value.trim()).href,'_blank','noopener,noreferrer')}
+    catch(error){feedback.textContent=error.message}
+   }else if(b.hasAttribute('data-health-clear')){
+    try{sessionStorage.removeItem(mioHealthTabKey);localStorage.removeItem(mioHealthLocalKey)}
+    catch(_){feedback.textContent='浏览器未能清除已保存的连接。';return}
+    s.query?.abort();s.query=null;s.config=null;s.cache.clear();s.detail=null;s.tab='summary';s.days=1;s.error='';
+    form.reset();dialog.close();mioHealthRender(view);
+   }else if(b.hasAttribute('data-mh-sync'))mioHealthSync(view,true);
+   else if(b.dataset.mhRange){
+    s.days=Number(b.dataset.mhRange);s.limit=25;s.error='';
+    if(s.query?.days!==s.days){s.query?.abort();s.query=null}
+    if(s.config)mioHealthSync(view);else mioHealthRender(view);
+   }else if(b.dataset.mhTab||b.dataset.mhDetail){
+    if(b.dataset.mhTab){s.tab=b.dataset.mhTab;s.detail=null;s.trail=[]}
+    else{if(s.detail)s.trail.push(s.detail);s.detail=b.dataset.mhDetail}
+    s.limit=25;mioHealthRender(view);view.querySelector('.mh-content').scrollTop=0;
+    view.querySelector('#mio-health-title').focus({preventScroll:true});
+   }else if(b.hasAttribute('data-mh-detail-back'))mioHealthBack(view);
+   else if(b.hasAttribute('data-mh-more')){s.limit+=25;mioHealthRender(view)}
+  });
+  view.addEventListener('input',event=>{
+   if(event.target.matches('.mh-search')){s.filter=event.target.value.trim();const results=view.querySelector('[data-mh-search-results]');if(results)results.innerHTML=mioHealthBrowse(s.cache.get(s.days),s.filter)}
+  });
+  view.addEventListener('toggle',event=>{
+   const item=event.target;
+   if(!item.matches?.('[data-mh-row]')||!item.open||item.querySelector('pre'))return;
+   const pre=document.createElement('pre');
+   pre.textContent=JSON.stringify(s.rows[Number(item.dataset.mhRow)],null,2);
+   item.append(pre);
+  },true);
  }
- $('#v-health h1').focus({preventScroll:true});
+ mioHealthRender(view);
+ if(s.config)mioHealthSync(view);
+ view.querySelector('#mio-health-title').focus({preventScroll:true});
 }
 const R={health:mioHealthView,iff:()=>iffRender(),mcp:()=>mcpRender(),preset:()=>prRender(),offline:()=>ofRender(),msgs:()=>msgRender(),couple:()=>cpRender(),coread:()=>crRender(),crread:()=>crReadRender(),music:()=>msRender(),wallet:()=>wlRender(),life:()=>lifeRender(),home:rHome,app:rApp,prof:rProf,chat:draw,deco:rDeco,cset:rCset,css:rCss,personas:rPersonas,worlds:rWorlds,settings:rSettings,roleprompt:rSettings,diary:rDiary,stickers:rProfileStickers,postdetail:rPostDetail,rolephones:rolePhoneRender,desktopcustom:renderDesktopCustomizer};
 function go(v,push=true){if(v==='chat'&&!P(cur))return;if(v==='app'&&push&&stack.at(-1)!=='app')T=MESSAGES_TAB;if(v==='chat')S.cfg.lastChat=cur;if(v==='settings'&&stack[stack.length-1]!=='settings')settingsPage='main';if(v!=='chat')$('#ucss').textContent='';if(v!=='offline'){const oe=document.getElementById('ofcss');if(oe)oe.textContent=''}
@@ -7156,6 +7553,11 @@ function closeTopAppLayer(view){
 function backWithinApp(){
  const page=stack.at(-1),view=$('#v-'+page);
  if(closeTopAppLayer(view))return true;
+ if(page==='health'){
+  const dialog=view.querySelector('dialog[open]');
+  if(dialog){dialog.close();return true}
+  if(mioHealthBack(view))return true;
+ }
  const click=selector=>{const el=view?.querySelector(selector);if(!el||!el.getClientRects().length)return false;el.click();return true};
  switch(page){
   case 'chat':
