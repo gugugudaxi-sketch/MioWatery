@@ -2904,10 +2904,25 @@ setTimeout(function(){finish(false)},7600);
 .mh-record:last-child{border-bottom:0}
 .mh-record summary{padding:13px 2px;cursor:pointer;overflow-wrap:anywhere}
 .mh-record pre{background:var(--mh-bg);padding:9px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 8px;font-size:11px}
-.mh-stage-track{display:flex;gap:2px;align-items:stretch;height:22px;margin:8px 0;border-radius:6px;overflow:hidden;background:var(--mh-bg)}
-.mh-stage-track span{height:100%;display:block}
-.mh-stage-key{display:flex;flex-wrap:wrap;gap:6px 12px;padding-bottom:8px;font-size:12px;color:var(--mh-muted)}
-.mh-stage-key b{color:var(--mh-ink);font-weight:660}
+.mh-sleep-timeline{margin:11px 0 4px;min-width:0}
+.mh-sleep-grid{display:grid;grid-template-columns:53px minmax(0,1fr);gap:4px 7px;align-items:center}
+.mh-sleep-lane{position:relative;height:23px;border-radius:5px;background:var(--mh-bg);overflow:hidden}
+.mh-sleep-label{font-size:11px;color:var(--mh-muted);line-height:1.2}
+.mh-sleep-segment{position:absolute;left:var(--mh-offset);width:var(--mh-duration);top:3px;height:17px;box-sizing:border-box;padding:0;border:0;border-radius:3px;background:var(--mh-stage);touch-action:manipulation}
+.mh-sleep-segment[aria-pressed=true]{outline:2px solid var(--mh-ink);outline-offset:-2px}
+.mh-sleep-axis{display:flex;justify-content:space-between;color:var(--mh-muted);font-size:10px;font-variant-numeric:tabular-nums;margin:5px 0 9px 60px}
+.mh-sleep-selection{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:8px 10px;border-radius:10px;background:var(--mh-bg);font-size:12px}
+.mh-sleep-selection strong{font-weight:720}
+.mh-sleep-selection time{grid-column:1/-1;color:var(--mh-muted);font-variant-numeric:tabular-nums}
+.mh-sleep-control{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:center;margin:7px 0;color:var(--mh-muted);font-size:11px}
+.mh-sleep-control input{width:100%;margin:0;min-height:30px;accent-color:var(--mh-ink)}
+.mh-sleep-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin:10px 0 0;border-top:1px solid var(--mh-line)}
+.mh-sleep-totals div{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:32px;font-size:11px;min-width:0}
+.mh-sleep-totals dt{color:var(--mh-muted)}
+.mh-sleep-totals dd{font-weight:700;margin:0;text-align:right}
+.mh-sleep-clock{display:flex;justify-content:space-between;gap:10px;margin:10px 0 0;color:var(--mh-muted);font-size:11px}
+.mh-sleep-clock strong{color:var(--mh-ink);font-weight:700}
+.mh-sleep-preview{width:100%;height:39px;display:block}
 .mh-nav{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) * .4 + 10px);display:flex;gap:3px;width:min(calc(100% - 32px),466px);padding:5px;border:1px solid var(--mh-line);border-radius:30px;background:var(--mh-card);background:color-mix(in srgb,var(--mh-card) 86%,transparent);box-shadow:0 8px 24px #0002;backdrop-filter:blur(20px);z-index:2}
 .mh-nav button{display:grid;justify-items:center;align-content:center;gap:3px;flex:1;min-height:44px;border:0;border-radius:25px;background:transparent;color:var(--mh-muted);font-size:11px;font-weight:680}
 .mh-nav button[aria-current=page]{background:var(--mh-bg);color:var(--mh-ink)}
@@ -7173,7 +7188,9 @@ function mioHealthSleep(rows){
     const covering=new Set(night.segments.filter(p=>p.start<=start&&p.end>=end).map(p=>p.stage));
     const stage=covering.size===1?[...covering][0]:null;
     if(stage)totals[stage]+=(end-start)/60000;
-    parts.push({start,end,stage});
+    const previous=parts.at(-1);
+    if(previous?.stage===stage&&previous.end===start)previous.end=end;
+    else parts.push({start,end,stage});
    }
    const value=totals.light+totals.deep+totals.rem;
    if(value>0&&(!days.has(day)||value>days.get(day).value))days.set(day,{...night,day,value,parts,totals});
@@ -7332,13 +7349,65 @@ function mioHealthTile(id,entry){
  const p=entry.points.at(-1);
  const unit=p&&entry.unit?'<small>'+entry.unit+'</small>':'';
  const when=p?(p.start&&id!=='sleep'?(p.day?.slice(5,10)||'')+' '+mioHealthTimeFmt.format(p.start):p.day?.slice(5,10)||'最新记录'):'';
- return '<button type="button" class="mh-card mh-tile" data-mh-detail="'+id+'" style="--mh-metric:'+entry.color+'"><span><span class="mh-metric-label">'+(mioHealthIcon[id]||'')+entry.name+'</span><strong class="mh-value">'+(p?mioHealthNumber(id,p.value):'—')+unit+'</strong><span class="mh-caption">'+(p?.sleepWindow?'入睡到醒来 · '+when:when||'暂无数据')+'</span></span>'+mioHealthChart(entry.points,id)+'</button>';
+ return '<button type="button" class="mh-card mh-tile" data-mh-detail="'+id+'" style="--mh-metric:'+entry.color+'"><span><span class="mh-metric-label">'+(mioHealthIcon[id]||'')+entry.name+'</span><strong class="mh-value">'+(p?mioHealthNumber(id,p.value):'—')+unit+'</strong><span class="mh-caption">'+(p?.sleepWindow?'入睡到醒来 · '+when:when||'暂无数据')+'</span></span>'+(id==='sleep'?mioHealthSleepPreview(p):mioHealthChart(entry.points,id))+'</button>';
+}
+function mioHealthSleepPreview(point){
+ if(!point?.parts?.length)return '';
+ const span=point.end-point.start;
+ const lanes=Object.keys(mioHealthStages);
+ const bars=point.parts.filter(part=>part.stage).map(part=>{
+  const x=(part.start-point.start)/span*100;
+  const width=(part.end-part.start)/span*100;
+  const y=lanes.indexOf(part.stage)*8+2;
+  return '<rect x="'+x.toFixed(2)+'" y="'+y+'" width="'+width.toFixed(2)+'" height="5" rx=".8" fill="'+mioHealthStages[part.stage].color+'"/>';
+ }).join('');
+ return '<svg class="mh-sleep-preview" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">'+bars+'</svg>';
+}
+function mioHealthSleepSegmentText(part,day){
+ const clock=stamp=>{
+  const date=mioHealthDay(stamp);
+  return (date===day?'':date.slice(5)+' ')+mioHealthTimeFmt.format(stamp);
+ };
+ const seconds=Math.round((part.end-part.start)/1000);
+ const duration=seconds<60?seconds+' 秒':mioHealthMinutes(Math.floor(seconds/60))+(seconds%60?' '+seconds%60+' 秒':'');
+ return {label:mioHealthStages[part.stage].label,range:clock(part.start)+' – '+clock(part.end),duration};
+}
+function mioHealthSelectSleepSegment(root,index){
+ const buttons=[...root.querySelectorAll('[data-mh-sleep-part]')];
+ const current=buttons.find(button=>Number(button.dataset.mhSleepPart)===index);
+ if(!current)return;
+ for(const button of buttons)button.setAttribute('aria-pressed',String(button===current));
+ root.querySelector('[data-mh-sleep-slider]').value=String(index);
+ root.querySelector('[data-mh-sleep-name]').textContent=current.dataset.stage;
+ root.querySelector('[data-mh-sleep-duration]').textContent=current.dataset.duration;
+ root.querySelector('[data-mh-sleep-time]').textContent=current.dataset.time;
 }
 function mioHealthSleepDetail(point){
- if(!point?.parts?.length)return '';
- const parts=point.parts.map(p=>'<span style="flex:'+(p.end-p.start)+';background:'+(mioHealthStages[p.stage]?.color||'transparent')+'"></span>').join('');
- const labels=Object.entries(point.totals).filter(([,n])=>n>0).map(([stage,n])=>'<span>'+mioHealthStages[stage].label+' <b>'+mioHealthMinutes(n)+'</b></span>').join('');
- return '<div class="mh-stage-track" aria-hidden="true">'+parts+'</div><div class="mh-stage-key">'+labels+'</div><div class="mh-chart-labels"><span>'+mioHealthTimeFmt.format(point.start)+'</span><span>'+mioHealthTimeFmt.format(point.end)+'</span></div>';
+ const segments=point.parts?.filter(part=>part.stage)||[];
+ const sleepSegments=segments.filter(part=>part.stage!=='awake');
+ const time=(value)=>{
+  const day=mioHealthDay(value);
+  return (day===point.day?'':day.slice(5)+' ')+mioHealthTimeFmt.format(value);
+ };
+ const start=sleepSegments[0]?.start??point.start;
+ const end=sleepSegments.at(-1)?.end??point.end;
+ const clock='<div class="mh-sleep-clock"><span>入睡 <strong>'+time(start)+'</strong></span><span>醒来 <strong>'+time(end)+'</strong></span></div>';
+ if(!segments.length)return clock+'<p class="mh-caption">这次记录仅提供入睡和醒来时间。</p>';
+ const span=point.end-point.start;
+ const segmentButtons=segments.map((part,index)=>{
+  const info=mioHealthSleepSegmentText(part,point.day);
+  const position='--mh-offset:'+((part.start-point.start)/span*100).toFixed(4)+'%;--mh-duration:'+((part.end-part.start)/span*100).toFixed(4)+'%;--mh-stage:'+mioHealthStages[part.stage].color;
+  return '<button type="button" class="mh-sleep-segment" data-mh-sleep-part="'+index+'" data-stage="'+info.label+'" data-duration="'+info.duration+'" data-time="'+info.range+'" aria-pressed="'+(index===0)+'" aria-label="'+info.label+' '+info.range+' '+info.duration+'" style="'+position+'"></button>';
+ });
+ const lanes=Object.entries(mioHealthStages).map(([stage,info])=>'<span class="mh-sleep-label">'+info.label+'</span><div class="mh-sleep-lane">'+segments.map((part,index)=>part.stage===stage?segmentButtons[index]:'').join('')+'</div>').join('');
+ const ticks=Array.from({length:5},(_,i)=>'<span>'+mioHealthTimeFmt.format(point.start+span*i/4)+'</span>').join('');
+ const totals=Object.entries(mioHealthStages).map(([stage,info])=>'<div><dt>'+info.label+'</dt><dd>'+(point.totals[stage]>0?mioHealthMinutes(point.totals[stage]):'—')+'</dd></div>').join('');
+ const selected=mioHealthSleepSegmentText(segments[0],point.day);
+ return '<div class="mh-sleep-timeline"><div class="mh-sleep-grid" role="group" aria-label="睡眠阶段时间轴">'+lanes+'</div>'+
+  '<div class="mh-sleep-axis">'+ticks+'</div>'+
+  '<div class="mh-sleep-selection" aria-live="polite"><strong data-mh-sleep-name>'+selected.label+'</strong><span data-mh-sleep-duration>'+selected.duration+'</span><time data-mh-sleep-time>'+selected.range+'</time></div>'+
+  '<label class="mh-sleep-control">查看时段<input type="range" min="0" max="'+(segments.length-1)+'" step="1" value="0" data-mh-sleep-slider'+(segments.length===1?' disabled':'')+'></label>'+
+  clock+'<dl class="mh-sleep-totals">'+totals+'</dl></div>';
 }
 function mioHealthDataEntries(model){
  return model?[...model.datasets,...model.sources,...model.interfaces]:[];
@@ -7377,10 +7446,11 @@ function mioHealthDetail(model,id,limit){
  const min=points.reduce((value,p)=>Math.min(value,p.value),Infinity),max=points.reduce((value,p)=>Math.max(value,p.value),-Infinity);
  const heartChart=id==='heart'||id==='resting';
  const footer=heartChart&&latest&&mioHealthSession.days===1?'<div class="mh-chart-labels"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>':latest&&points.length>1?'<div class="mh-chart-labels"><span>'+mioHealthEscape(points[0].day||'')+'</span><span>'+mioHealthEscape(latest.day||'')+'</span></div>':'';
- const duration=id==='sleep'&&latest?mioHealthHeading('最近一次睡眠',latest.day)+mioHealthSleepDetail(latest):'';
+ const dailySleep=id==='sleep'&&mioHealthSession.days===1;
+ const duration=id==='sleep'&&latest?mioHealthHeading(dailySleep?'睡眠阶段':'最近一次睡眠',latest.day)+mioHealthSleepDetail(latest):'';
  const chart='<div class="mh-card mh-detail-card" style="--mh-metric:'+metric.color+'"><span class="mh-metric-label">'+metric.name+'</span><strong class="mh-value">'+(latest?mioHealthNumber(id,latest.value):'—')+(latest&&metric.unit?'<small>'+metric.unit+'</small>':'')+'</strong>'+
   (latest?'<span class="mh-caption">'+(id==='sleep'?(latest.sleepWindow?'入睡到醒来的时间跨度':'当日最长一段可识别睡眠'):metric.activity?'最近有数据的一天':'最新测量')+'</span>':'<span class="mh-caption">此时段没有可识别的数值</span>')+
-  (latest?mioHealthChart(points,id,true)+footer:'')+
+  (latest&&!dailySleep?mioHealthChart(points,id,true)+footer:'')+
   (latest&&heartChart?'<p class="mh-caption">'+(mioHealthSession.days===1?'每小时':'每天')+'心率范围，空白时段暂无采样</p>':'')+
   (latest&&!metric.activity&&id!=='sleep'&&min<max?'<p class="mh-note">范围 '+mioHealthNumber(id,min)+'–'+mioHealthNumber(id,max)+' '+metric.unit+'</p>':'')+
   duration+'</div>';
@@ -7521,7 +7591,8 @@ function mioHealthView(){
   view.addEventListener('click',event=>{
    const b=event.target.closest('button');
    if(!b||!view.contains(b))return;
-   if(b.hasAttribute('data-mh-settings'))mioHealthSettings(view);
+   if(b.hasAttribute('data-mh-sleep-part'))mioHealthSelectSleepSegment(b.closest('.mh-sleep-timeline'),Number(b.dataset.mhSleepPart));
+   else if(b.hasAttribute('data-mh-settings'))mioHealthSettings(view);
    else if(b.hasAttribute('data-mh-close'))dialog.close();
    else if(b.hasAttribute('data-health-login')){
     try{window.open(mioHealthLoginUrl(form.elements.login.value.trim()).href,'_blank','noopener,noreferrer')}
@@ -7545,6 +7616,7 @@ function mioHealthView(){
    else if(b.hasAttribute('data-mh-more')){s.limit+=25;mioHealthRender(view)}
   });
   view.addEventListener('input',event=>{
+   if(event.target.matches('[data-mh-sleep-slider]'))mioHealthSelectSleepSegment(event.target.closest('.mh-sleep-timeline'),Number(event.target.value));
    if(event.target.matches('.mh-search')){s.filter=event.target.value.trim();const results=view.querySelector('[data-mh-search-results]');if(results)results.innerHTML=mioHealthBrowse(s.cache.get(s.days),s.filter)}
   });
   view.addEventListener('toggle',event=>{
