@@ -7280,6 +7280,23 @@ function mioHealthActivityDetails(data,day){
  }
  return details;
 }
+function mioHealthCloudRows(data,endpoints,match){
+ const rows=[];
+ const visit=(value,inheritedDay,depth)=>{
+  if(!value||typeof value!=='object'||depth>8)return;
+  if(Array.isArray(value)){value.forEach(row=>visit(row,inheritedDay,depth+1));return}
+  const day=mioHealthDay(value.recordDay??value.day??value.date)||inheritedDay;
+  if(match(value)){rows.push(day?{...value,recordDay:day}:value);return}
+  for(const [key,child] of Object.entries(value)){
+   if(child&&typeof child==='object')visit(child,/^\d{8}$|^\d{4}-\d{2}-\d{2}$/.test(key)?mioHealthDay(key):day,depth+1);
+  }
+ };
+ for(const entry of Object.values(data.interfaces||{})){
+  if(!endpoints.some(endpoint=>entry.endpoint?.endsWith('/'+endpoint)))continue;
+  for(const call of entry.calls||[])if(call.status==='success')visit(call.response,'',0);
+ }
+ return rows;
+}
 function mioHealthRead(data){
  if(!data?.manifest||!data.datasets||!data.activity)throw new Error('服务返回的数据格式无法读取。');
  const datasets=Object.entries(data.datasets).map(([key,dataset])=>({
@@ -7312,13 +7329,23 @@ function mioHealthRead(data){
   return rows;
  };
  const stats={heart:findStats('heartRateTotal'),resting:findStats('heartRateTotal'),oxygen:findStats('bloodOxygenSaturationTotal'),stress:findStats('stressTotal')};
+ const sportDays=mioHealthCloudRows(data,['getSportsStat'],row=>!!row.sportBasicInfo||
+  ['steps','distance','calorie','floor'].some(field=>mioHealthNum(row[field])!==null));
+ const heartSamples=mioHealthCloudRows(data,['getHealthData'],row=>Array.isArray(row.samplePoints)||row.heartRate!=null||typeof row.key==='string');
+ const heartStats=mioHealthCloudRows(data,['getHealthStat'],row=>!!row.heartRateBasic||
+  ['minHeartRate','maxHeartRate','lastHeartRate','lastRestHeartRate'].some(field=>row[field]!=null));
+ const sleepSamples=mioHealthCloudRows(data,['getSleepSportsDataLatest','getHealthDataLatest'],row=>
+  Array.isArray(row.samplePoints)&&row.samplePoints.some(point=>String(point?.key||'').startsWith('PROFESSIONAL_SLEEP_')));
+ const sleepStats=mioHealthCloudRows(data,['getSleepStat','getHealthStat','getSleepSportsDataLatest','getHealthDataLatest'],row=>
+  !!row.professionalSleep||(row.fallAsleepTime!=null&&row.wakeupTime!=null));
  const metrics={};
  for(const [id,metric] of Object.entries(mioHealthMetrics)){
   let points=[];
   const entries=datasets.filter(d=>metric.types?.includes(d.type));
   if(metric.activity){
    const daily=new Map();
-   for(const row of data.activity[metric.activity+'.json']?.records||[]){
+   const rawDays=sportDays.map(row=>({recordDay:row.recordDay,value:(row.sportBasicInfo||row)[metric.activity]}));
+   for(const row of (data.activity[metric.activity+'.json']?.records||[]).concat(rawDays)){
     const raw=mioHealthNum(metric.activity==='calorie'?row.kcal??(row.value==null?null:Number(row.value)/1000):row.value);
     const day=mioHealthDay(row.recordDay);
     if(!day||!inRange(day)||raw===null||raw<0)continue;
@@ -7327,9 +7354,9 @@ function mioHealthRead(data){
    }
    points=[...daily.values()];
   }else if(id==='sleep'){
-   points=mioHealthSleep(entries.flatMap(d=>d.rows)).filter(p=>inRange(p.day));
+   points=mioHealthSleep(entries.flatMap(d=>d.rows).concat(sleepSamples)).filter(p=>inRange(p.day));
    const stagesByDay=new Set(points.map(p=>p.day));
-   for(const row of findStats('professionalSleepTotal')){
+   for(const row of findStats('professionalSleepTotal').concat(sleepStats)){
     const sleep=row.professionalSleep||row;
     const start=mioHealthTime(sleep.fallAsleepTime),end=mioHealthTime(sleep.wakeupTime);
     const day=mioHealthDay(end);
@@ -7339,7 +7366,8 @@ function mioHealthRead(data){
    }
   }else{
    const seen=new Set();
-   for(const row of entries.flatMap(d=>d.rows).concat(stats[id]||[]))for(const p of mioHealthSamples(row)){
+   const supplemental=id==='heart'?heartSamples:id==='resting'?heartStats:[];
+   for(const row of entries.flatMap(d=>d.rows).concat(stats[id]||[],supplemental))for(const p of mioHealthSamples(row)){
     const day=mioHealthMetricDay(id,p);
     if(!metric.keys.includes(p.key)&&!metric.keys.includes(p.label))continue;
     const value=mioHealthNum(p.value);
@@ -7349,13 +7377,26 @@ function mioHealthRead(data){
     if(!seen.has(key)){points.push({...p,day,value});seen.add(key)}
    }
   }
+  if(id==='heart'){
+   const measuredDays=new Set(points.filter(point=>point.start).map(point=>point.day));
+   const summarized=new Map();
+   for(const row of heartStats){
+    const day=mioHealthDay(row.recordDay),stat=row.heartRateBasic||row;
+    if(!inRange(day)||measuredDays.has(day))continue;
+    const valid=value=>Number.isFinite(value)&&value>0&&value<=280;
+    const low=mioHealthNum(stat.minHeartRate),high=mioHealthNum(stat.maxHeartRate),latest=mioHealthNum(stat.lastHeartRate);
+    if(valid(low)&&valid(high)&&low<=high)summarized.set(day,{day,value:valid(latest)?latest:high,low,high});
+    else if(valid(latest)&&!summarized.has(day))summarized.set(day,{day,value:latest});
+   }
+   points=points.filter(item=>!summarized.has(item.day)||item.start).concat([...summarized.values()]);
+  }
   metrics[id]={...metric,points:points.sort((a,b)=>a.day.localeCompare(b.day)||(a.start??0)-(b.start??0))};
  }
  const interfaces=Object.entries(data.interfaces||{}).flatMap(([key,entry])=>{
   const rows=(entry.calls||[]).filter(c=>c.status==='success'&&c.response!=null).map(c=>c.response);
   return rows.length?[{key:'interface:'+key,title:entry.endpoint||key,rows}]:[];
  });
- return {metrics,datasets,sources,interfaces,start,end,activityDetails:mioHealthActivityDetails(data,end),issueCount:Array.isArray(data.manifest.issues)?data.manifest.issues.length:0,stopped:!!data.manifest.stoppedOnAuthOrRateLimit};
+ return {metrics,datasets,sources,interfaces,start,end,historyFormat:2,activityDetails:mioHealthActivityDetails(data,end),issueCount:Array.isArray(data.manifest.issues)?data.manifest.issues.length:0,stopped:!!data.manifest.stoppedOnAuthOrRateLimit};
 }
 const mioHealthLocalKey='mio.health.connection.v2';
 const mioHealthTabKey='mio.health.connection.v1';
@@ -7471,8 +7512,8 @@ function mioHealthChartDate(point){
 function mioHealthChartSummary(id,points){
  const metric=mioHealthMetrics[id];
  const unit=metric.unit?' '+metric.unit:'';
- const low=points.reduce((value,p)=>Math.min(value,p.value),Infinity);
- const high=points.reduce((value,p)=>Math.max(value,p.value),-Infinity);
+ const low=points.reduce((value,p)=>Math.min(value,p.low??p.value),Infinity);
+ const high=points.reduce((value,p)=>Math.max(value,p.high??p.value),-Infinity);
  const latest=points.slice(-3).reverse().map(p=>p.start?mioHealthTimeFmt.format(p.start)+' '+mioHealthNumber(id,p.value):'');
  return {
   value:points.length?mioHealthNumber(id,low)+(high!==low?'–'+mioHealthNumber(id,high):'')+unit:'暂无记录',
@@ -7524,10 +7565,10 @@ function mioHealthHeartChart(points,id,large){
   if(index<0||index>=bucketCount)continue;
   const current=buckets.get(index);
   if(current){
-   current.low=Math.min(current.low,point.value);
-   current.high=Math.max(current.high,point.value);
+   current.low=Math.min(current.low,point.low??point.value);
+   current.high=Math.max(current.high,point.high??point.value);
    current.points.push(point);
-  }else buckets.set(index,{low:point.value,high:point.value,points:[point]});
+  }else buckets.set(index,{low:point.low??point.value,high:point.high??point.value,points:[point]});
  }
  if(!buckets.size)return '';
  const ranges=[...buckets.values()];
@@ -7583,6 +7624,22 @@ function mioHealthChart(points,id,large=false){
    const first=mioHealthChartDate(items[0]),last=mioHealthChartDate(items.at(-1));
    return {from,to,label:first===last?first:first+' 至 '+last,...mioHealthChartSummary(id,items)};
   });
+  return mioHealthPlot(xmax,grid+marks,regions);
+ }
+ if(large&&bar&&mioHealthSession.days>1){
+  const span=mioHealthSession.days,range=mioHealthDateRange(span);
+  const byDay=new Map(values.map(point=>[point.day,point]));
+  const width=xmax/span;
+  const regions=[];
+  let marks='';
+  for(let index=0;index<span;index++){
+   const day=mioHealthDay(range.midnight-(span-1-index)*mioHealthDayMs),point=byDay.get(day);
+   const from=index*width,to=(index+1)*width;
+   regions.push({from,to,label:day,day:id==='sleep'&&point?day:'',...mioHealthChartSummary(id,point?[point]:[])});
+   if(!point)continue;
+   const height=Math.max(1,ymax-y(point.value)),barWidth=Math.min(14,width*.7);
+   marks+='<rect x="'+(from+(width-barWidth)/2).toFixed(2)+'" y="'+(ymax-height).toFixed(2)+'" width="'+barWidth.toFixed(2)+'" height="'+height.toFixed(2)+'" rx="1.6" fill="currentColor"/>';
+  }
   return mioHealthPlot(xmax,grid+marks,regions);
  }
  const bars=values.map((p,i)=>{
@@ -7647,7 +7704,7 @@ function mioHealthTile(id,entry){
  const dayActivity=entry.activity&&mioHealthSession.days===1;
  const unit=p&&entry.unit?'<small>'+entry.unit+'</small>':'';
  const when=p?(p.start&&id!=='sleep'?(p.day?.slice(5,10)||'')+' '+mioHealthTimeFmt.format(p.start):p.day?.slice(5,10)||'最新记录'):'';
- return '<button type="button" class="mh-card mh-tile" data-mh-detail="'+id+'" style="--mh-metric:'+entry.color+'"><span><span class="mh-metric-label">'+(mioHealthIcon[id]||'')+entry.name+'</span><strong class="mh-value">'+(p?mioHealthNumber(id,p.value):'—')+unit+'</strong><span class="mh-caption">'+(p?.sleepWindow?'入睡到醒来 · '+when:when||'暂无数据')+'</span></span>'+(id==='sleep'?mioHealthSleepPreview(p):dayActivity?mioHealthActivityChart(dayModel?.activityDetails?.[entry.activity],dayModel?.end):mioHealthChart(entry.points,id))+'</button>';
+ return '<button type="button" class="mh-card mh-tile" data-mh-detail="'+id+'" style="--mh-metric:'+entry.color+'"><span><span class="mh-metric-label">'+(mioHealthIcon[id]||'')+entry.name+'</span><strong class="mh-value">'+(p?(p.low!=null?mioHealthNumber(id,p.low)+'–'+mioHealthNumber(id,p.high):mioHealthNumber(id,p.value)):'—')+unit+'</strong><span class="mh-caption">'+(p?.sleepWindow?'入睡到醒来 · '+when:when||'暂无数据')+'</span></span>'+(id==='sleep'?mioHealthSleepPreview(p):dayActivity?mioHealthActivityChart(dayModel?.activityDetails?.[entry.activity],dayModel?.end):mioHealthChart(entry.points,id))+'</button>';
 }
 function mioHealthSleepPreview(point){
  if(!point?.parts?.length)return '';
@@ -7745,19 +7802,19 @@ function mioHealthDetail(model,id,limit){
  const points=metric.points,latest=points.at(-1);
  const min=points.reduce((value,p)=>Math.min(value,p.value),Infinity),max=points.reduce((value,p)=>Math.max(value,p.value),-Infinity);
  const heartChart=id==='heart'||id==='resting';
- const footer=heartChart&&latest&&mioHealthSession.days===1?'<div class="mh-chart-labels"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>':latest&&points.length>1?'<div class="mh-chart-labels"><span>'+mioHealthEscape(points[0].day||'')+'</span><span>'+mioHealthEscape(latest.day||'')+'</span></div>':'';
+ const footer=heartChart&&latest&&mioHealthSession.days===1?'<div class="mh-chart-labels"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>':latest&&mioHealthSession.days>1?'<div class="mh-chart-labels"><span>'+mioHealthEscape(model.start)+'</span><span>'+mioHealthEscape(model.end)+'</span></div>':'';
  const dailySleep=id==='sleep'&&mioHealthSession.days===1;
  const dailyActivity=!!metric.activity&&mioHealthSession.days===1;
  const duration=id==='sleep'&&latest?'<div data-mh-sleep-history>'+mioHealthHeading(dailySleep?'睡眠阶段':'最近一次睡眠',latest.day)+mioHealthSleepDetail(latest)+'</div>':'';
- const chart='<div class="mh-card mh-detail-card" style="--mh-metric:'+metric.color+'"><span class="mh-metric-label">'+metric.name+'</span><strong class="mh-value">'+(latest?mioHealthNumber(id,latest.value):'—')+(latest&&metric.unit?'<small>'+metric.unit+'</small>':'')+'</strong>'+
-  (latest?'<span class="mh-caption">'+(id==='sleep'?(latest.sleepWindow?'入睡到醒来的时间跨度':'当日最长一段可识别睡眠'):metric.activity?'最近有数据的一天':'最新测量')+'</span>':'<span class="mh-caption">此时段没有可识别的数值</span>')+
+ const chart='<div class="mh-card mh-detail-card" style="--mh-metric:'+metric.color+'"><span class="mh-metric-label">'+metric.name+'</span><strong class="mh-value">'+(latest?(latest.low!=null?mioHealthNumber(id,latest.low)+'–'+mioHealthNumber(id,latest.high):mioHealthNumber(id,latest.value)):'—')+(latest&&metric.unit?'<small>'+metric.unit+'</small>':'')+'</strong>'+
+  (latest?'<span class="mh-caption">'+(id==='sleep'?(latest.sleepWindow?'入睡到醒来的时间跨度':'当日最长一段可识别睡眠'):metric.activity?'最近有数据的一天':latest.low!=null?'当日心率范围':'最新测量')+'</span>':'<span class="mh-caption">此时段没有可识别的数值</span>')+
   (dailyActivity?mioHealthActivityDay(model,id):latest&&!dailySleep?mioHealthChart(points,id,true)+footer:'')+
   (latest&&heartChart?'<p class="mh-caption">'+(mioHealthSession.days===1?'每小时':'每天')+'心率范围，空白时段暂无采样</p>':'')+
   (latest&&!metric.activity&&id!=='sleep'&&min<max?'<p class="mh-note">范围 '+mioHealthNumber(id,min)+'–'+mioHealthNumber(id,max)+' '+metric.unit+'</p>':'')+
   duration+'</div>';
  const graphOnly=!!metric.activity;
  const shown=graphOnly?[]:points.slice(-(dailySleep?1:3)).reverse();
- const list=shown.length?mioHealthHeading('最近记录')+'<div class="mh-card mh-list">'+shown.map(p=>'<div class="mh-row"><span>'+mioHealthEscape(p.day||'日期未知')+(p.start&&id!=='sleep'?' '+mioHealthTimeFmt.format(p.start):'')+'</span><span>'+mioHealthNumber(id,p.value)+' '+metric.unit+'</span></div>').join('')+'</div>':'';
+ const list=shown.length?mioHealthHeading('最近记录')+'<div class="mh-card mh-list">'+shown.map(p=>'<div class="mh-row"><span>'+mioHealthEscape(p.day||'日期未知')+(p.start&&id!=='sleep'?' '+mioHealthTimeFmt.format(p.start):'')+'</span><span>'+mioHealthChartSummary(id,[p]).value+'</span></div>').join('')+'</div>':'';
  const sources=metric.activity?model.sources.filter(d=>d.key==='activity:'+metric.activity+'.json'):model.datasets.filter(d=>metric.types?.includes(d.type));
  const raw=!graphOnly&&sources.some(d=>d.rows.length)?mioHealthHeading('来源与原始记录')+'<div class="mh-card mh-list">'+sources.filter(d=>d.rows.length).map(d=>'<button type="button" class="mh-row" data-mh-detail="'+mioHealthEscape(d.key)+'"><strong>'+mioHealthEscape(d.title)+'</strong><span>查看明细 ›</span></button>').join('')+'</div>':'';
  return {content:chart+list+raw,rows:[]};
@@ -7803,6 +7860,13 @@ function mioHealthRender(view){
  const updated=model?.updated?(mioHealthDay(model.updated)===today?'':mioHealthDay(model.updated)+' ')+mioHealthTimeFmt.format(model.updated):'';
  let status=s.query?'正在同步华为运动健康…':s.error||(!s.config?'未连接数据来源':model?'上次同步 '+updated:'可以开始同步');
  if(model&&model.coverageEnd<today)status+=' · 数据截至 '+model.coverageEnd;
+ if(s.days>1&&s.config){
+  const exact=s.cache.get(s.days);
+  if(exact?.historyFormat===2&&exact.start===range.start&&exact.end===range.end&&!s.query){
+   const recordedDays=new Set(Object.values(model?.metrics||{}).flatMap(metric=>metric.points.map(point=>point.day)));
+   status+=' · '+(recordedDays.size?'有 '+recordedDays.size+' 天的记录':'该范围内暂无记录');
+  }else if(model&&!s.query)status+=' · 目前显示已缓存的记录';
+ }
  if(model&&!s.query&&!s.error&&(model.stopped||model.issueCount))status+=model.stopped?' · 部分请求提前结束':' · '+model.issueCount+' 项暂未返回';
  view.querySelector('[data-mh-status]').textContent=status;
  const body=view.querySelector('[data-mh-body]');
@@ -7844,7 +7908,7 @@ async function mioHealthSync(view,force=false){
   s.queued=s.query.days!==days||s.query.day!==range.end;
   return;
  }
- if(!force&&((previous?.start===range.start&&previous.end===range.end&&!previous.stopped)||
+ if(!force&&((previous?.historyFormat===2&&previous.start===range.start&&previous.end===range.end&&!previous.stopped)||
   (attempt?.day===range.end&&Date.now()-attempt.time<120000)))return;
  s.attempts.set(days,{day:range.end,time:Date.now()});
  const ctl=new AbortController();ctl.days=days;ctl.day=range.end;s.query=ctl;s.error='';
