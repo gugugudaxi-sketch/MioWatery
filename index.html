@@ -2828,7 +2828,7 @@ setTimeout(function(){finish(false)},7600);
   </main>
   <nav class="mh-nav" aria-label="健康视图">
     <button type="button" data-mh-tab="summary" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M18 12h-.801c-.83 0-1.245 0-1.589.195c-.344.194-.557.55-.984 1.261l-.03.052c-.398.663-.597.994-.886.989s-.476-.344-.849-1.022l-1.687-3.067c-.347-.632-.52-.948-.798-.963c-.277-.015-.484.28-.897.87l-.283.405c-.44.627-.659.94-.984 1.11c-.326.17-.709.17-1.474.17H6"/><path fill="currentColor" d="m8.962 19.37l.474-.58zM12 5.5l-.55.51a.75.75 0 0 0 1.1 0zm3.038 13.872l.474.581zm-5.602-.581c-1.45-1.183-3.143-2.733-4.467-4.43c-1.339-1.715-2.219-3.478-2.219-5.1h-1.5c0 2.126 1.13 4.22 2.536 6.023c1.421 1.82 3.21 3.452 4.702 4.669zM2.75 9.26c0-2.73 1.258-4.555 2.85-5.218c1.573-.654 3.753-.287 5.85 1.968l1.1-1.022c-2.403-2.581-5.223-3.289-7.526-2.331c-2.282.95-3.774 3.422-3.774 6.603zm12.762 10.692c1.493-1.217 3.28-2.848 4.702-4.67c1.407-1.803 2.536-3.896 2.536-6.022h-1.5c0 1.622-.88 3.385-2.219 5.1c-1.324 1.697-3.017 3.247-4.467 4.43zM22.75 9.26c0-3.18-1.492-5.654-3.774-6.603c-2.303-.958-5.123-.25-7.525 2.33l1.098 1.023c2.098-2.255 4.278-2.622 5.85-1.968c1.593.662 2.851 2.488 2.851 5.218zM8.488 19.952C9.758 20.988 10.64 21.75 12 21.75v-1.5c-.722 0-1.171-.325-2.564-1.46zm6.076-1.163C13.171 19.926 12.722 20.25 12 20.25v1.5c1.359 0 2.241-.762 3.512-1.798z"/></g></svg>摘要</button>
-    <button type="button" data-mh-tab="roles"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><circle cx="9" cy="6" r="4"/><path d="M15 9C16.6569 9 18 7.65685 18 6C18 4.34315 16.6569 3 15 3"/><ellipse cx="9" cy="17" rx="7" ry="4"/><path d="M18 14C19.7542 14.3847 21 15.3589 21 16.5C21 17.5293 19.9863 18.4229 18.5 18.8704"/></g></svg>角色</button>
+    <button type="button" data-mh-tab="roles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>浏览</button>
   </nav>
   <dialog class="mh-settings" aria-labelledby="mh-settings-title">
     <form id="mio-health-setup" autocomplete="off">
@@ -2943,7 +2943,11 @@ setTimeout(function(){finish(false)},7600);
 .mh-role-panel{padding:0 12px}
 .mh-role-panel .mh-role-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:8px 1px;border-bottom:1px solid var(--mh-line);color:var(--mh-ink);cursor:pointer}
 .mh-role-panel .mh-role-row:last-child{border-bottom:0}
-.mh-role-panel .mh-role-row .is-sw{transform:scale(.9);transform-origin:right center}
+.mh-role-panel .mh-role-row .is-sw{transform:scale(.8);transform-origin:right center}
+.mh-role-controls{display:grid;gap:2px;flex:none}
+.mh-role-controls label{display:flex;align-items:center;justify-content:space-between;gap:4px;color:var(--mh-muted);font-size:11px;cursor:pointer}
+.mh-role-controls input:disabled+i{opacity:.45}
+.mh-role-panel .mh-role-row{min-height:72px}
 .mh-role-panel .mh-role-row input:focus-visible+i{outline:2px solid var(--mh-ink);outline-offset:2px}
 .mh-role-panel .mh-role-note{padding:12px 0;margin:0}
 .mh-role-feedback{color:var(--err);font-size:12px;margin:8px 2px}
@@ -4386,8 +4390,8 @@ async function ofGen(mode,note,idx){
     const weather=await chatWeatherPrompt(p,profile,true);
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     if(OF.ctl.signal.aborted)throw new Error('已终止');
-    const healthContext=await mioHealthRoleContext(p,profile);
-    if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
+    const healthContext=await mioHealthRoleContext(p,profile,d.msgs,OF.ctl.signal);
+    if(S.activeUserProfile!==profile||ofD()!==d||OF.ctl.signal.aborted)throw new Error('已切换线下角色或账号');
     const raw=await askOfflineStory([{role:'system',content:ofSys(p)+weather+healthContext+ofNpcPrompt(turn,toolMode)+(markVoice?'\n\n【线下语音】只在 Char 本人说出口的独立对白行开头加 [CHAR]，例如 [CHAR] “你回来啦。”。若需要译文，照常用 ||| 接在引号后。旁白、用户和 NPC 的对白都不要加 [CHAR]。':'')},...hist],OF.ctl.signal,toolMode,'scene',{p,d});
     if(S.activeUserProfile!==profile||ofD()!==d)throw new Error('已切换线下角色或账号');
     const valid=new Set(ofNpcRoster(p).map(n=>n.id));
@@ -7819,8 +7823,14 @@ function mioHealthRecordList(rows,limit){
   (rows.length>limit?'<button type="button" class="mh-text-button" data-mh-more>再显示 '+Math.min(25,rows.length-limit)+' 项</button>':'');
 }
 const mioHealthFreshMs=15*60000;
+function mioHealthPermissionConfig(){
+ const config=mioHealthSession.config;
+ if(!config)return null;
+ try{const saved=JSON.parse(localStorage.getItem(mioHealthLocalKey)||'null');return saved?.cacheId===config.cacheId?saved:null}
+ catch(_){return config}
+}
 function mioHealthShareRoles(profile){
- const sharing=mioHealthSession.config?.sharing?.[profile];
+ const sharing=mioHealthPermissionConfig()?.sharing?.[profile];
  return Array.isArray(sharing)?sharing:[];
 }
 function mioHealthRenderRoles(view){
@@ -7829,31 +7839,193 @@ function mioHealthRenderRoles(view){
  const profile=S.activeUserProfile,config=mioHealthSession.config;
  const contacts=(S.personas||[]).filter(person=>!person.blocked&&person.boundUser===profile);
  const enabled=new Set(mioHealthShareRoles(profile));
+ const caring=new Set(mioHealthCareRoles(profile));
  if(!config||!contacts.length){
   root.innerHTML='<p class="mh-note mh-role-note">'+(!config?'保存连接后即可选择角色。':'当前用户还没有绑定的角色。')+'</p>';
   return;
  }
- root.innerHTML=contacts.map(person=>'<label class="mh-role-row"><span class="mh-role-name"><span class="mh-role-avatar">'+av(person)+'</span>'+
-  mioHealthEscape(person.name||'未命名角色')+'</span><span class="is-sw"><input type="checkbox" data-mh-role="'+mioHealthEscape(person.id)+'" '+(enabled.has(person.id)?'checked':'')+'><i aria-hidden="true"></i></span></label>').join('');
+ root.innerHTML=contacts.map(person=>{
+  const id=mioHealthEscape(person.id),read=enabled.has(person.id);
+  const toggle=(key,label,on,disabled=false)=>'<label>'+label+'<span class="is-sw"><input type="checkbox" data-mh-role="'+id+'" data-mh-permission="'+key+'" '+(on?'checked ':'')+(disabled?'disabled':'')+'><i aria-hidden="true"></i></span></label>';
+  return '<div class="mh-role-row"><span class="mh-role-name"><span class="mh-role-avatar">'+av(person)+'</span>'+
+   mioHealthEscape(person.name||'未命名角色')+'</span><div class="mh-role-controls">'+toggle('read','自主查看',read)+toggle('care','主动关心',read&&caring.has(person.id),!read)+'</div></div>';
+ }).join('');
+
 }
-async function mioHealthRoleContext(person,profile){
- const session=mioHealthSession;
- if(!person||!profile||S.activeUserProfile!==profile||person.blocked||person.boundUser!==profile||
-  !mioHealthShareRoles(profile).includes(person.id))return '';
+function mioHealthCareRoles(profile){
+ const roles=mioHealthPermissionConfig()?.caring?.[profile];
+ return Array.isArray(roles)?roles:[];
+}
+function mioHealthMayRead(person,profile){
+ return !!person&&!!profile&&S.activeUserProfile===profile&&!person.blocked&&person.boundUser===profile&&
+  mioHealthShareRoles(profile).includes(person.id)&&
+  (S.personas||[]).some(role=>role.id===person.id&&!role.blocked&&role.boundUser===profile);
+}
+function mioHealthRecentDialogue(history){
+ return (history||[]).filter(message=>!message.recalled&&!message.sysnote).slice(-8).map(message=>({
+  role:message.role,text:String(message.content||'').slice(0,400)
+ }));
+}
+function mioHealthReadResult(request){
+ const days=[1,7,30].includes(Number(request.days))?Number(request.days):1;
+ const ids=[...new Set(Array.isArray(request.metrics)?request.metrics:[])].filter(id=>Object.hasOwn(mioHealthMetrics,id)).slice(0,4);
+ if(!ids.length)return '';
+ const range=mioHealthDateRange(days);
+ const model=mioHealthSnapshotForRange(mioHealthSession.cache,range);
+ if(!model)return '所选范围目前没有已同步的健康记录。';
+ const lines=ids.flatMap(id=>{
+  const metric=model.metrics[id];
+  const groups=new Map();
+  for(const point of metric?.points||[]){
+   if(!groups.has(point.day))groups.set(point.day,[]);
+   groups.get(point.day).push(point);
+  }
+  if(!groups.size)return [mioHealthMetrics[id].name+'：暂无记录'];
+  return [mioHealthMetrics[id].name+'：'+[...groups].map(([day,points])=>{
+   const last=points.at(-1);
+   const name=id==='sleep'&&last.sleepWindow?'入睡至醒来跨度 ':'';
+   const reading=days===1?mioHealthChartSummary(id,[last]).value:mioHealthChartSummary(id,points).value;
+   const when=days===1&&last.start&&id!=='sleep'?' '+mioHealthTimeFmt.format(last.start):'';
+   return day+when+' '+name+reading;
+  }).join('；')];
+ });
+ return '请求范围 '+range.start+' 至 '+range.end+'，缓存截至 '+model.coverageEnd+'，最近同步 '+mioHealthDay(model.updated)+' '+mioHealthTimeFmt.format(model.updated)+'。\n'+lines.join('\n');
+}
+const mioHealthReadTool={type:'function',function:{name:'read_health',description:'在当前对话确实需要了解用户健康情况时，查询选定指标的本地历史缓存。日范围为 1、7、30。',parameters:{
+ type:'object',properties:{days:{type:'integer',enum:[1,7,30]},metrics:{type:'array',items:{type:'string',enum:Object.keys(mioHealthMetrics)},minItems:1,maxItems:4}},required:['days','metrics'],additionalProperties:false
+}}};
+async function mioHealthRoleContext(person,profile,history,signal){
+ const session=mioHealthSession,cfg=rnSecondary();
+ if(!mioHealthMayRead(person,profile)||!cfg)return '';
  const config=session.config;
  await session.hydration;
- if(session.config!==config||S.activeUserProfile!==profile||!mioHealthShareRoles(profile).includes(person.id))return '';
- const range=mioHealthDateRange(1),model=mioHealthSnapshotForRange(session.cache,range);
- if(!model||model.coverageEnd!==range.end)return '';
- const lines=Object.entries(model.metrics).flatMap(([id,metric])=>{
-  const point=metric.points.at(-1);
-  if(!point||point.day!==range.end)return [];
-  const when=point.start&&id!=='sleep'?mioHealthTimeFmt.format(point.start):'';
-  return [(id==='sleep'&&point.sleepWindow?'入睡至醒来的跨度':metric.name)+' '+mioHealthChartSummary(id,[point]).value+(when?'（'+when+'）':'')];
- });
- if(!lines.length)return '';
- return '\n\n【用户授权的健康摘要】'+range.end+'，最后同步 '+mioHealthTimeFmt.format(model.updated)+'。\n'+lines.join('；')+
-  '。仅在聊天相关时自然使用，数据可能在下一次同步前有变化，缺失指标不要编造，不据此做医学诊断。';
+ if(session.config!==config||!mioHealthMayRead(person,profile)||signal?.aborted)return '';
+ const prompt=[
+  {role:'system',content:'你以这个角色的视角决定本轮是否需要查看用户授权的健康数据。如果当前对话确实涉及健康、睡眠、运动等，且你想了解，就调用 read_health，挑选与对话相关的指标和时间范围。一般聊天、重复查看已经谈过的数据时，可以直接跳过。仅做查询决定，不生成聊天回复。'},
+  {role:'user',content:JSON.stringify({角色:{name:person.name,bio:String(person.bio||'').slice(0,1000),prompt:String(person.prompt||'').slice(0,2000)},最近对话:mioHealthRecentDialogue(history),可查询指标:Object.entries(mioHealthMetrics).map(([id,metric])=>[id,metric.name])})}
+ ];
+ const ctl=new AbortController();
+ const abort=()=>ctl.abort();
+ signal?.addEventListener('abort',abort,{once:true});
+ const timer=setTimeout(abort,20000);
+ try{
+  const response=await chatCompletionRequest(cfg,{model:cfg.model,temperature:.2,stream:false,messages:prompt,tools:[mioHealthReadTool],tool_choice:'auto',max_tokens:180},ctl.signal);
+  let request;
+  if(response.ok){
+   const message=(await response.json()).choices?.[0]?.message;
+   const calls=message?.tool_calls;
+   if(!Array.isArray(calls)||!calls.length)return '';
+   request=readSubmittedTool(message,'read_health');
+  }else if([400,422,501].includes(response.status)){
+   await response.body?.cancel();
+   // Compatible side APIs may not support the tool protocol. Use the same API for its JSON decision.
+   const raw=await ask(prompt.concat([{role:'system',content:'如果要查看，返回 {"tool":"read_health","days":1,"metrics":["sleep"]}，否则返回 {"tool":"skip"}。只输出 JSON。'}]),null,{max_tokens:180},cfg,ctl.signal,{ignoreReasoning:true});
+   const answer=JSON.parse(String(raw).trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,''));
+   if(answer.tool!=='read_health')return '';
+   request=answer;
+  }else return '';
+  if(session.config!==config||!mioHealthMayRead(person,profile)||ctl.signal.aborted)return '';
+  const result=mioHealthReadResult(request);
+  return result?'\n\n【角色自行查询的健康记录】\n'+result+'\n依据真实记录自然回复，不编造缺失数值，不据此作医学诊断。':'';
+ }catch(_){return ''}
+ finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
+}
+const mioHealthCareRuntime={busy:false,attempts:new Map(),lastPoll:0};
+function mioHealthMayCare(person,profile){
+ return mioHealthMayRead(person,profile)&&mioHealthCareRoles(profile).includes(person.id);
+}
+function mioHealthCareEvents(){
+ const today=mioHealthDay(Date.now()),range=mioHealthDateRange(7,today);
+ const model=mioHealthSnapshotForRange(mioHealthSession.cache,range);
+ if(!model||model.coverageEnd!==today||mioHealthDay(model.updated)!==today)return [];
+ const yesterday=mioHealthDay(range.midnight-mioHealthDayMs);
+ const events=[];
+ const measures=[
+  {id:'sleep',day:today,diff:60,ratio:0},
+  {id:'resting',day:today,diff:10,ratio:0},
+  {id:'steps',day:yesterday,diff:1000,ratio:.4}
+ ];
+ for(const {id,day,diff,ratio} of measures){
+  const points=(model.metrics[id]?.points||[]).filter(point=>!point.sleepWindow);
+  const values=new Map();
+  for(const point of points)values.set(point.day,point.value);
+  const current=values.get(day);
+  if(!Number.isFinite(current))continue;
+  const previous=[...values].filter(([date])=>date<day).map(([,value])=>value).filter(Number.isFinite).sort((a,b)=>a-b);
+  if(previous.length<2)continue;
+  const mid=Math.floor(previous.length/2),baseline=previous.length%2?previous[mid]:(previous[mid-1]+previous[mid])/2;
+  const difference=Math.abs(current-baseline);
+  if(difference<diff||difference<baseline*ratio)continue;
+  events.push({id:id+':'+day,metric:mioHealthMetrics[id].name,day,current:mioHealthNumber(id,current),baseline:mioHealthNumber(id,baseline),unit:mioHealthMetrics[id].unit,
+   direction:current>baseline?'增加':'减少',baselineDays:previous.length});
+ }
+ return events;
+}
+function mioHealthCareRecord(profile,id,day){
+ const record=mioHealthPermissionConfig()?.careHistory?.[profile]?.[id];
+ return record?.day===day?record:{day,seen:[],sent:false};
+}
+function mioHealthSaveCareRecord(profile,id,record){
+ const config=mioHealthSession.config,saved=mioHealthPermissionConfig();
+ if(!config||!saved||S.activeUserProfile!==profile)return false;
+ const careHistory={...(saved.careHistory||{}),[profile]:{...(saved.careHistory?.[profile]||{}),[id]:record}};
+ try{localStorage.setItem(mioHealthLocalKey,JSON.stringify({...saved,careHistory}));config.careHistory=careHistory;return true}catch(_){return false}
+}
+async function mioHealthCareDecision(person,profile,event,cfg){
+ const ctl=new AbortController();
+ const timer=setTimeout(()=>ctl.abort(),20000);
+ try{
+ const raw=await ask([{role:'system',content:'你是这个角色。用户已授权健康变化关心。结合人设、最近对话和一条客观变化，判断此时是否真的值得主动联系用户；可以不联系。仅返回 {"care":true} 或 {"care":false}。只作日常关心，不作医学判断。'},
+  {role:'user',content:JSON.stringify({角色:{name:person.name,bio:String(person.bio||'').slice(0,1000),prompt:String(person.prompt||'').slice(0,2000)},最近对话:mioHealthRecentDialogue(S.chats[person.id]),变化:event})}],null,{max_tokens:100},{...cfg,temp:.2},ctl.signal,{ignoreReasoning:true});
+ const answer=JSON.parse(String(raw).trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi,''));
+ return answer.care===true;
+ }finally{clearTimeout(timer)}
+}
+async function mioHealthRunCare(person,profile,event,cfg,day){
+ const record=mioHealthCareRecord(profile,person.id,day);
+ if(record.sent||record.seen.includes(event.id)||!mioHealthMayCare(person,profile))return;
+ const config=mioHealthSession.config,thread=S.chats[person.id],last=thread?.at(-1);
+ const shouldCare=await mioHealthCareDecision(person,profile,event,cfg);
+ if(config!==mioHealthSession.config||!mioHealthMayCare(person,profile)||mioHealthDay(Date.now())!==day)return;
+ if(thread!==S.chats[person.id]||last!==thread?.at(-1)||busy||OF.busy||PRO.busy.size)return;
+ const next={...record,seen:[...record.seen,event.id]};
+ if(!shouldCare){mioHealthSaveCareRecord(profile,person.id,next);return}
+ if(!mioHealthSaveCareRecord(profile,person.id,{...next,sent:true}))return;
+ const sent=await proSend(person.id,event);
+ if(!sent&&config===mioHealthSession.config&&mioHealthMayCare(person,profile))mioHealthSaveCareRecord(profile,person.id,next);
+}
+function mioHealthCareTick(){
+ const session=mioHealthSession,runtime=mioHealthCareRuntime,profile=S.activeUserProfile,cfg=rnSecondary();
+ const today=mioHealthDay(Date.now());
+ if(runtime.day!==today){runtime.day=today;runtime.attempts.clear()}
+ if(!session.config||!cfg)return false;
+ const roles=(S.personas||[]).filter(person=>mioHealthMayCare(person,profile)&&!person.ublk);
+ if(!roles.length)return false;
+ if(!document.hidden&&Date.now()-runtime.lastPoll>30*60000){
+  runtime.lastPoll=Date.now();
+  mioHealthBackgroundSync($('#v-health'));
+ }
+ if(runtime.busy||document.hidden||OF.busy)return runtime.busy;
+ const events=mioHealthCareEvents();
+ if(!events.length)return false;
+ const now=Date.now(),day=mioHealthDay(now),hour=new Date(now).getHours();
+ for(const person of roles){
+  const thread=S.chats[person.id]||[],cc=CC(person.id),record=mioHealthCareRecord(profile,person.id,day);
+  if(record.sent||PRO.busy.has(person.id)||(cc.proQuiet!==false&&(hour>=23||hour<8)))continue;
+  const last=thread.at(-1);
+  if(last&&now-(last.t||0)<5*60000)continue;
+  if(stack[stack.length-1]==='chat'&&cur===person.id&&$('#ta')?.value.trim())continue;
+  const event=events.find(candidate=>!record.seen.includes(candidate.id)&&now-(runtime.attempts.get(profile+':'+person.id+':'+candidate.id)||0)>10*60000);
+  if(!event)continue;
+  runtime.busy=true;
+  runtime.attempts.set(profile+':'+person.id+':'+event.id,now);
+  const lock='mio-health-care:'+session.config.cacheId+':'+profile+':'+person.id;
+  const run=()=>mioHealthRunCare(person,profile,event,cfg,day);
+  const pending=navigator.locks?.request?navigator.locks.request(lock,{ifAvailable:true},held=>held?run():undefined):run();
+  Promise.resolve(pending).catch(()=>{}).finally(()=>{runtime.busy=false});
+  return true;
+ }
+ return false;
 }
 function mioHealthBackgroundSync(view){
  const session=mioHealthSession;
@@ -7914,7 +8086,7 @@ function mioHealthRender(view){
  const s=mioHealthSession,range=mioHealthDateRange(s.days);
  const model=mioHealthSnapshotForRange(s.cache,range);
  s.display=model;s.renderedDay=range.end;
- const title=s.detail?mioHealthMetrics[s.detail]?.name||mioHealthDataEntries(model).find(d=>d.key===s.detail)?.title||'记录明细':s.tab==='roles'?'角色':'摘要';
+ const title=s.detail?mioHealthMetrics[s.detail]?.name||mioHealthDataEntries(model).find(d=>d.key===s.detail)?.title||'记录明细':s.tab==='roles'?'浏览':'摘要';
  view.querySelector('#mio-health-title').textContent=title;
  const sync=view.querySelector('[data-mh-sync]');
  sync.disabled=!!s.query;sync.hidden=s.tab==='roles';
@@ -7951,7 +8123,7 @@ function mioHealthRender(view){
   content='<button type="button" class="mh-text-button" data-mh-detail-back>‹ 返回'+(s.trail.length?'上一页':'摘要')+'</button>'+content+(detail.content||detail);
   s.rows=detail.rows||[];
  }else if(s.tab==='roles'){
-  content=empty+mioHealthHeading('允许查看健康数据的角色')+'<div class="mh-card mh-role-panel" data-mh-roles></div><p class="mh-role-feedback" data-mh-role-feedback role="status"></p><p class="mh-note" style="margin-top:12px">开启后，角色在聊天时可以查看你的今日健康摘要。关闭后停止向该角色共享。</p>';
+  content=empty+mioHealthHeading('允许查看健康数据的角色')+'<div class="mh-card mh-role-panel" data-mh-roles></div><p class="mh-role-feedback" data-mh-role-feedback role="status"></p><p class="mh-note" style="margin-top:12px">自主查看由角色按需决定。主动关心在同步后发现值得留意的变化时触发，每位角色每天最多一次。'+(rnSecondary()?'':' 请在模型与 API 中配置副 API。')+'</p>';
  }else{
   const pinned=['steps','heart','sleep','oxygen'];
   content=empty+content+mioHealthHeading('常用指标',mioHealthRangeLabel[s.days])+'<div class="mh-metrics">'+pinned.map(id=>mioHealthTile(id,model?.metrics[id]||{...mioHealthMetrics[id],points:[]})).join('')+'</div>';
@@ -8057,6 +8229,8 @@ function mioHealthInit(){
     const same=previous&&['server','phone','key'].every(field=>previous[field]===values[field]);
     values.cacheId=same?previous.cacheId:crypto.randomUUID();
     values.sharing=same?previous.sharing||{}:{};
+    values.caring=same?previous.caring||{}:{};
+    values.careHistory=same?previous.careHistory||{}:{};
     localStorage.setItem(mioHealthLocalKey,JSON.stringify(values));
     if(!same)mioHealthForgetCache(previous?.cacheId);
    }catch(error){feedback.textContent=error.message||'浏览器未能保存连接信息。';return}
@@ -8110,12 +8284,21 @@ function mioHealthInit(){
    const control=event.target;
    if(!control.matches('[data-mh-role]')||!s.config)return;
    const profile=S.activeUserProfile;
-   const ids=new Set(mioHealthShareRoles(profile));
-   if(control.checked)ids.add(control.dataset.mhRole);
-   else ids.delete(control.dataset.mhRole);
-   const sharing={...(s.config.sharing||{}),[profile]:[...ids]};
-   try{localStorage.setItem(mioHealthLocalKey,JSON.stringify({...s.config,sharing}));s.config.sharing=sharing}
-   catch(_){control.checked=!control.checked;const error=view.querySelector('[data-mh-role-feedback]');if(error)error.textContent='未能保存角色权限。';}
+   const ids=new Set(mioHealthShareRoles(profile)),care=new Set(mioHealthCareRoles(profile));
+   const id=control.dataset.mhRole;
+   if(control.dataset.mhPermission==='care'){
+    if(control.checked&&ids.has(id))care.add(id);
+    else care.delete(id);
+   }else if(control.checked)ids.add(id);
+   else{ids.delete(id);care.delete(id)}
+   const saved=mioHealthPermissionConfig();
+   if(!saved){control.checked=!control.checked;return}
+   const sharing={...(saved.sharing||{}),[profile]:[...ids]},caring={...(saved.caring||{}),[profile]:[...care]};
+   try{
+    localStorage.setItem(mioHealthLocalKey,JSON.stringify({...saved,sharing,caring}));
+    s.config.sharing=sharing;s.config.caring=caring;
+    mioHealthRenderRoles(view);
+   }catch(_){control.checked=!control.checked;const error=view.querySelector('[data-mh-role-feedback]');if(error)error.textContent='未能保存角色权限。';}
   });
   view.addEventListener('input',event=>{
    if(event.target.matches('[data-mh-sleep-slider]'))mioHealthSelectSleepSegment(event.target.closest('.mh-sleep-timeline'),Number(event.target.value));
@@ -10103,7 +10286,7 @@ async function gen(){
   try{
     try{await linksPrefetch(h)}catch(_){}if(S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');const basePrompt=build(p,h,true,{pre:1,moments:true});if((S.cfg.memoryMode||'traditional')==='vector'){try{const vm=await vectorMemoryPrompt(p,h);if(vm)basePrompt.push({role:'system',content:vm})}catch(memErr){toast('向量记忆检索失败，本次继续普通聊天：'+memErr.message)}}if(npc&&S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');const prompt=basePrompt.concat([{role:'system',content:'在保持角色人设和自然对话的前提下，请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"thought":"角色此刻未说出口的内心想法（必填，不能为空）","messages":["第一条独立聊天消息","第二条独立聊天消息"],"reply":"兼容字段","image_prompt":""}。messages 是角色按真实聊天节奏连续发送的消息数组：结合语境，适合分开发的内容就拆成 2-5 条短消息，每条只放一个自然聊天气泡；不要把几句话用换行或一大段塞进同一个气泡。只有确实一句就能说清时才只输出一条。不要机械地每次都拆成多条。reply 可作为 messages 的兼容备用字段。thought 是必填字段：每一次回复都必须写，不能省略、不能留空，不要因为对话简短、气氛平淡或只回一两个字就跳过；写一两句简短的内心活动，要和这次的回复对得上。'+imgPromptRule(!npc)+'如果某条回复是针对对话里某一条具体消息的回应（用户说的或你自己之前说的都可以），可以偶尔（不要每条都用）把这一条写成对象 {"text":"回复内容","quote":"被引用消息的原文片段，原样摘抄，不超过30字"}，其余条目仍写成普通字符串。'},{role:'system',content:TRF_PROMPT()},{role:'system',content:npc?'只回复私聊内容，不调用其他应用，不发起通话。':LIFE_PROMPT()}].concat(npc?[]:mcxPrompt()).concat([{role:'system',content:vcSystemPrompt(gid)}]).concat(npc?[]:avPrompt(cur)).concat(npc?[]:profPrompt(cur)).concat((!npc&&window.__callPrompt&&window.__callPrompt(cur))?[{role:'system',content:window.__callPrompt(cur)}]:[]).concat(CC(cur).narrOn?[{role:'system',content:narrPrompt(S.chats[cur])}]:[]).concat(CC(cur).trOn?[{role:'system',content:trMsgPrompt(CC(cur).trTo||'简体中文')}]:[]).concat([{role:'system',content:thkReminder(cur)}]));
     {const _t=prTip(p);if(_t)prompt.push({role:'system',content:_t})}{let _n=0;for(let i=h.length-1;i>=0&&h[i].role==='user';i--)_n++;if(_n>1)prompt.push({role:'system',content:'【本轮用户连发了'+_n+'条消息】上面最后一个用户回合里，每一行（或每个「[用户引用了…]」块）都是用户单独发的一条。请逐条回应，每条都要有对应的反应，不要只回最后一句；带「引用」的那条是在回复被引用的旧消息，要针对被引用的内容回应。'})}{const _sl=(typeof stkListAI==='function'?stkListAI():[]).filter(x=>x&&x.src&&(x.description||x.name)).slice(0,80);window.__stkMap={};_sl.forEach((x,i)=>{window.__stkMap['s'+(i+1)]=x.id});prompt.push({role:'system',content:_sl.length?'【表情包】你只能发下面这个列表里真实存在的表情包。想发时，在 messages 里单独加一条对象 {"sticker":"编号"}，编号只能取下表里的 s1、s2 这类值；不要自己编表情包，不要在文字里写「[表情包：…]」「［表情］」这类占位或画面描述。没有合适的就不发，可以用文字或颜文字带过。\n'+_sl.map((x,i)=>'s'+(i+1)+'：'+String(x.description||x.name).slice(0,40)).join('\n'):'【表情包】你现在没有任何可发的表情包。不要在文字里写「[表情包：…]」「［表情］」之类的占位或画面描述；用户要表情包时，如实说这边没有，或用文字、颜文字回应。'})}prompt.push({role:'system',content:ANTI_ECHO});prompt.push({role:'system',content:FMT_RULE+RECALL_RULE});if(!npc)prompt.push({role:'system',content:blkRule(p)});if(redoNote)prompt.push({role:'system',content:redoNote});if(h.length&&h[h.length-1].role==='assistant')prompt.push({role:'user',content:proNudge(p,0,'cont')});{const lm=h[h.length-1];if(lm&&lm.role==='user'&&lm.t&&Date.now()-lm.t>=3600000)prompt.push({role:'system',content:gapNote(lm.t)});else{const _g=gapOpenNote(h);if(_g)prompt.push({role:'system',content:_g})}}const story=rnStoryPrompt(gid);if(story)prompt.push({role:'system',content:story});if(!npc)prompt.push({role:'system',content:'【语音消息】用户要求发语音或想听你的声音时，必须把一条对白发成语音。自然适合用语音表达时也可以主动发。将该条写成 {"text":"要说的原话","voice":true}，需要译文可加 tr。保留角色原语，勿重复发送同一句文字，勿朗读旁白。每轮最多一条语音。'});
-    if(!npc){const weather=await chatWeatherPrompt(p,account);if(S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');if(weather)prompt.push({role:'system',content:weather});const healthContext=await mioHealthRoleContext(p,account);if(S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');if(healthContext)prompt.push({role:'system',content:healthContext})}
+    if(!npc){const weather=await chatWeatherPrompt(p,account);if(S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');if(weather)prompt.push({role:'system',content:weather});const healthContext=await mioHealthRoleContext(p,account,h);if(S.activeUserProfile!==account)throw new Error('用户已切换，请重新发送');if(healthContext)prompt.push({role:'system',content:healthContext})}
     if(canInvite)prompt.push({role:'system',content:'【线下邀约】只有这轮已经聊到见面、约定或剧情自然适合转入面对面相处时，才在常规回复的 JSON 顶层附上 "offline_invite":{"text":"用角色口吻写一句简体中文邀约","place":"简体中文见面地点，可留空"}。其余情况省略该字段。不要在聊天气泡重复邀约，也不要假定用户接受或提前写见面剧情。用户刚婉拒时继续线上聊天。'});
     const {enabled:toolReply,request:requestReply}=chatReplyRequester(p.id);
     const prepared=await prCompose(prompt,'on',p);prompt.splice(0,prompt.length,...prepared);
@@ -12266,29 +12449,41 @@ function proNudge(p,idle,mode){
   return '（系统提示，不要提及：'+(mode==='cont'?'用户没有发新消息，你刚说完话，现在想接着再说点什么。':'用户这会儿没有说话，你想主动再发消息。')+'请你以角色身份开口。你是有自己生活的人：先看最近的聊天上下文和当前时间，优先延续还没说完的话题（接着聊、追问、补充、回应你们之前聊到的事）；话题已经聊完时，就按人设说说你自己此刻的生活，比如正在做什么、刚遇到的小事、工作学习、吃饭休息、心情、看到想分享的东西，自然地换个话题，不必每次都围着用户或某件固定的事转，也不要硬凑话题。要符合人设、时间段和你们的关系。'+(wish?'这次可以顺带自然地提起你们在情侣空间里一起记下、还没实现的愿望：「'+wish+'」，比如问问想不想去做、说说自己的期待，不要照念原文，也不是必须提。':'')+'不要说“你怎么不回我”“系统”“AI”之类的元话语，也不要重复你刚说过的话。）'
 }
 const PRO={busy:new Set()};
-async function proSend(id){
-  const p=P(id),h=S.chats[id];if(!p||!h||!h.length||PRO.busy.has(id))return;const cc=CC(id);cc.proLast=Date.now();save();PRO.busy.add(id);
+async function proSend(id,healthEvent=null){
+  const p=P(id),profile=S.activeUserProfile;
+  if(!p||PRO.busy.has(id)||(healthEvent&&!mioHealthMayCare(p,profile)))return false;
+  const h=S.chats[id]||(healthEvent?(S.chats[id]=[]):null);
+  if(!h||(!healthEvent&&!h.length))return false;
+  const originalLast=h.at(-1),stillAllowed=()=>!healthEvent||(S.activeUserProfile===profile&&S.chats[id]===h&&h.at(-1)===originalLast&&mioHealthMayCare(p,profile));
+  const cc=CC(id);cc.proLast=Date.now();save();PRO.busy.add(id);
   try{
-    const idle=Math.max(1,Math.round((Date.now()-(h[h.length-1].t||Date.now()))/60000));
-    const prompt=build(p,h,false,{pre:1,moments:true}).concat(profPrompt(id)).concat([{role:'system',content:'请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"messages":["第一条消息","第二条消息"],"thought":"此刻未说出口的内心想法"}（如要修改简介或备注，可按【简介与备注】的说明额外加 bio / remark 字段）。messages 是你主动发出的聊天消息，按真实聊天节奏想发几条就发几条，每条一个气泡，不要塞成一大段。'}].concat(prTip(p)?[{role:'system',content:prTip(p)}]:[]).concat([{role:'system',content:FMT_RULE}]).concat(vcOn(p.id)?[{role:'system',content:vcSystemPrompt(p.id)}]:[])).concat(cc.trOn?[{role:'system',content:trMsgPrompt(cc.trTo||'简体中文')}]:[]).concat(cc.narrOn?[{role:'system',content:narrPrompt(h)}]:[]).concat([{role:'user',content:mxNudge(p,idle)}]);
-    const profile=S.activeUserProfile,weather=await chatWeatherPrompt(p,profile);
-    if(S.activeUserProfile!==profile)return;
+    const idle=Math.max(1,Math.round((Date.now()-(h.at(-1)?.t||Date.now()))/60000));
+    const prompt=build(p,h,false,{pre:1,moments:true}).concat(profPrompt(id)).concat([{role:'system',content:'请一次性输出严格 JSON，不要 Markdown 代码块，格式为 {"messages":["第一条消息","第二条消息"],"thought":"此刻未说出口的内心想法"}（如要修改简介或备注，可按【简介与备注】的说明额外加 bio / remark 字段）。messages 是你主动发出的聊天消息，按真实聊天节奏想发几条就发几条，每条一个气泡，不要塞成一大段。'}].concat(prTip(p)?[{role:'system',content:prTip(p)}]:[]).concat([{role:'system',content:FMT_RULE}]).concat(vcOn(p.id)?[{role:'system',content:vcSystemPrompt(p.id)}]:[])).concat(cc.trOn?[{role:'system',content:trMsgPrompt(cc.trTo||'简体中文')}]:[]).concat(cc.narrOn?[{role:'system',content:narrPrompt(h)}]:[]).concat([{role:'user',content:healthEvent?'（你决定主动关心用户的健康变化，请自然开口。）':mxNudge(p,idle)}]);
+    const weather=await chatWeatherPrompt(p,profile);
+    if(S.activeUserProfile!==profile||!stillAllowed())return false;
     if(weather)prompt.push({role:'system',content:weather});
-    const healthContext=await mioHealthRoleContext(p,profile);if(S.activeUserProfile!==profile)return;if(healthContext)prompt.push({role:'system',content:healthContext});
+    const healthContext=healthEvent?'\n\n【本次主动关心】你查看过用户授权的健康记录，决定自然发一条关心消息。这个变化与用户自身最近记录相比：'+JSON.stringify(healthEvent)+'。按角色口吻关心对方，尊重对方意愿，不作医学判断。':await mioHealthRoleContext(p,profile,h);
+    if(S.activeUserProfile!==profile||!stillAllowed())return false;
+    if(healthContext)prompt.push({role:'system',content:healthContext});
     const {enabled:toolReply,request:requestReply}=chatReplyRequester(id);
     const prepared=await prCompose(prompt,'on',p);prompt.splice(0,prompt.length,...prepared);
-    window.__lastPrompt={t:Date.now(),id:id,msgs:prompt};const raw=await requestReply(prompt);const _rsn=takeRsn();let data=banFilter(parseAI(raw));{const _x=await mcxLoop(prompt,raw,data,id,requestReply);data=_x.data}
+    if(!stillAllowed())return false;
+    window.__lastPrompt={t:Date.now(),id:id,msgs:prompt};const raw=await requestReply(prompt);const _rsn=takeRsn();if(!stillAllowed())return false;let data=banFilter(parseAI(raw));if(!healthEvent){const _x=await mcxLoop(prompt,raw,data,id,requestReply);data=_x.data}
     let rs=[];if(Array.isArray(data.messages))data.messages.forEach(x=>{const o=x&&typeof x==='object',nr=o&&x.narr?String(x.narr).trim():'',t=nr||String(o?(x.text||x.content||''):(x||'')).trim();if(t)rs.push({t,narr:!!nr,tr:o&&!nr?String(x.tr||x.translation||'').trim():''})});
     if(!rs.length){const t=String(data.reply||'').trim();if(t)rs=[{t,tr:''}]}
     if(!rs.length){try{profApplyAI(h,data,id)}catch(_){}return}for(const r of rs)if(r.narr)r.t=await narrCN(r.t);const batch=uid(),th=String(data.thought||'').trim(),base=Date.now(),_vo=vcOn(p.id)?vcParse(data.voice):null;
+    if(!stillAllowed())return false;
     let _th=0,_ru=0;rs.forEach((r,i)=>h.push({role:'assistant',content:r.t,...(toolReply?{finalBodyOnly:true}:{}),...((!r.narr&&_rsn&&!_ru&&(_ru=1))?{reasoning:_rsn}:{}),...(r.narr?{narr:1}:(()=>{const f=!_th&&(_th=1);return {thought:f?th:'',...(f&&_vo?{voice:_vo}:{})}})()),t:base+i,pro:batch,...(r.tr?{tr:r.tr,trLang:cc.trTo||'简体中文'}:{})}));
     if(S.activeUserProfile===profile)queueReplyProcessing(h.slice(-rs.length),'online',id);
     try{profApplyAI(h,data,id)}catch(_){}save();if(stack[stack.length-1]==='chat'&&cur===id)draw();try{if(stack[stack.length-1]==='msgs')msgRender()}catch(_){}
-    try{notifyMsg(id,{content:rs[0].t})}catch(_){}
-  }catch(e){}finally{PRO.busy.delete(id)}
+    try{notifyMsg(id,{content:rs[0].t},{profile})}catch(_){}
+    return true;
+  }catch(e){return false}finally{PRO.busy.delete(id)}
 }
 function proTick(){
-  if(!S.cfg.key||busy||PRO.busy.size)return;const now=Date.now(),hr=new Date().getHours();
+  if(!S.cfg.key||busy||PRO.busy.size)return;
+  if(mioHealthCareTick())return;
+  const now=Date.now(),hr=new Date().getHours();
   for(const p of S.personas||[]){
     const cc=CC(p.id);if(!cc.proOn||p.blocked||p.ublk)continue;const h=S.chats[p.id];if(!h||!h.length)continue;
     const iv=(+cc.proMin||60)*60000;if(now-(h[h.length-1].t||0)<iv||now-(cc.proLast||0)<iv)continue;
