@@ -7839,6 +7839,7 @@ function mioHealthRenderRoles(view){
  const profile=S.activeUserProfile,config=mioHealthSession.config;
  const contacts=(S.personas||[]).filter(person=>!person.blocked&&person.boundUser===profile);
  const enabled=new Set(mioHealthShareRoles(profile));
+ const latest=new Set(mioHealthLatestRoles(profile));
  const caring=new Set(mioHealthCareRoles(profile));
  if(!config||!contacts.length){
   root.innerHTML='<p class="mh-note mh-role-note">'+(!config?'保存连接后即可选择角色。':'当前用户还没有绑定的角色。')+'</p>';
@@ -7848,18 +7849,27 @@ function mioHealthRenderRoles(view){
   const id=mioHealthEscape(person.id),read=enabled.has(person.id);
   const toggle=(key,label,on,disabled=false)=>'<label>'+label+'<span class="is-sw"><input type="checkbox" data-mh-role="'+id+'" data-mh-permission="'+key+'" '+(on?'checked ':'')+(disabled?'disabled':'')+'><i aria-hidden="true"></i></span></label>';
   return '<div class="mh-role-row"><span class="mh-role-name"><span class="mh-role-avatar">'+av(person)+'</span>'+
-   mioHealthEscape(person.name||'未命名角色')+'</span><div class="mh-role-controls">'+toggle('read','自主查看',read)+toggle('care','主动关心',read&&caring.has(person.id),!read)+'</div></div>';
+   mioHealthEscape(person.name||'未命名角色')+'</span><div class="mh-role-controls">'+toggle('latest','最新数据',latest.has(person.id))+toggle('read','自主查看',read)+toggle('care','主动关心',read&&caring.has(person.id),!read)+'</div></div>';
  }).join('');
 
+}
+function mioHealthLatestRoles(profile){
+ const roles=mioHealthPermissionConfig()?.latest?.[profile];
+ return Array.isArray(roles)?roles:[];
 }
 function mioHealthCareRoles(profile){
  const roles=mioHealthPermissionConfig()?.caring?.[profile];
  return Array.isArray(roles)?roles:[];
 }
-function mioHealthMayRead(person,profile){
+function mioHealthRoleAvailable(person,profile){
  return !!person&&!!profile&&S.activeUserProfile===profile&&!person.blocked&&person.boundUser===profile&&
-  mioHealthShareRoles(profile).includes(person.id)&&
   (S.personas||[]).some(role=>role.id===person.id&&!role.blocked&&role.boundUser===profile);
+}
+function mioHealthMayRead(person,profile){
+ return mioHealthRoleAvailable(person,profile)&&mioHealthShareRoles(profile).includes(person.id);
+}
+function mioHealthMayLatest(person,profile){
+ return mioHealthRoleAvailable(person,profile)&&mioHealthLatestRoles(profile).includes(person.id);
 }
 function mioHealthRecentDialogue(history){
  return (history||[]).filter(message=>!message.recalled&&!message.sysnote).slice(-8).map(message=>({
@@ -7894,14 +7904,38 @@ function mioHealthReadResult(request){
 const mioHealthReadTool={type:'function',function:{name:'read_health',description:'在当前对话确实需要了解用户健康情况时，查询选定指标的本地历史缓存。日范围为 1、7、30。',parameters:{
  type:'object',properties:{days:{type:'integer',enum:[1,7,30]},metrics:{type:'array',items:{type:'string',enum:Object.keys(mioHealthMetrics)},minItems:1,maxItems:4}},required:['days','metrics'],additionalProperties:false
 }}};
+function mioHealthLatestContext(person,profile){
+ if(!mioHealthMayLatest(person,profile))return '';
+ const range=mioHealthDateRange(1),model=mioHealthSnapshotForRange(mioHealthSession.cache,range);
+ if(!model||model.coverageEnd!==range.end)return '';
+ const readings=Object.entries(model.metrics).flatMap(([id,metric])=>{
+  const point=metric.points.at(-1);
+  if(!point||point.day!==range.end)return [];
+  const when=point.start&&id!=='sleep'?'（'+mioHealthTimeFmt.format(point.start)+'）':'';
+  const name=id==='sleep'&&point.sleepWindow?'入睡至醒来的跨度':metric.name;
+  return [name+' '+mioHealthChartSummary(id,[point]).value+when];
+ });
+ if(!readings.length)return '';
+ return '\n\n【用户共享的今日最新健康数据】'+range.end+'，最近同步 '+mioHealthTimeFmt.format(model.updated)+'。\n'+readings.join('；')+'。在话题相关时自然使用，数值以记录时间为准。';
+}
 async function mioHealthRoleContext(person,profile,history,signal){
+ const session=mioHealthSession;
+ if(!mioHealthMayLatest(person,profile)&&!mioHealthMayRead(person,profile))return '';
+ const config=session.config;
+ await session.hydration;
+ if(config!==session.config||signal?.aborted||S.activeUserProfile!==profile)return '';
+ const queried=mioHealthMayRead(person,profile)?await mioHealthQueryContext(person,profile,history,signal):'';
+ if(config!==session.config||signal?.aborted||S.activeUserProfile!==profile)return '';
+ return mioHealthLatestContext(person,profile)+(mioHealthMayRead(person,profile)?queried:'');
+}
+async function mioHealthQueryContext(person,profile,history,signal){
  const session=mioHealthSession,cfg=rnSecondary();
  if(!mioHealthMayRead(person,profile)||!cfg)return '';
  const config=session.config;
  await session.hydration;
  if(session.config!==config||!mioHealthMayRead(person,profile)||signal?.aborted)return '';
  const prompt=[
-  {role:'system',content:'你以这个角色的视角决定本轮是否需要查看用户授权的健康数据。如果当前对话确实涉及健康、睡眠、运动等，且你想了解，就调用 read_health，挑选与对话相关的指标和时间范围。一般聊天、重复查看已经谈过的数据时，可以直接跳过。仅做查询决定，不生成聊天回复。'},
+  {role:'system',content:'你以这个角色的视角决定本轮是否需要查看用户授权的健康数据。如果当前对话确实涉及健康、睡眠、运动等，且你想了解，就调用 read_health，挑选与对话相关的指标和时间范围。一般聊天、重复查看已经谈过的数据时，可以直接跳过。仅做查询决定，不生成聊天回复。'+(mioHealthMayLatest(person,profile)?'该角色已自动知晓今日最新数值，仅当需要历史范围或额外详情时才查询。':'')},
   {role:'user',content:JSON.stringify({角色:{name:person.name,bio:String(person.bio||'').slice(0,1000),prompt:String(person.prompt||'').slice(0,2000)},最近对话:mioHealthRecentDialogue(history),可查询指标:Object.entries(mioHealthMetrics).map(([id,metric])=>[id,metric.name])})}
  ];
  const ctl=new AbortController();
@@ -8123,7 +8157,7 @@ function mioHealthRender(view){
   content='<button type="button" class="mh-text-button" data-mh-detail-back>‹ 返回'+(s.trail.length?'上一页':'摘要')+'</button>'+content+(detail.content||detail);
   s.rows=detail.rows||[];
  }else if(s.tab==='roles'){
-  content=empty+mioHealthHeading('允许查看健康数据的角色')+'<div class="mh-card mh-role-panel" data-mh-roles></div><p class="mh-role-feedback" data-mh-role-feedback role="status"></p><p class="mh-note" style="margin-top:12px">自主查看由角色按需决定。主动关心在同步后发现值得留意的变化时触发，每位角色每天最多一次。'+(rnSecondary()?'':' 请在模型与 API 中配置副 API。')+'</p>';
+  content=empty+mioHealthHeading('允许查看健康数据的角色')+'<div class="mh-card mh-role-panel" data-mh-roles></div><p class="mh-role-feedback" data-mh-role-feedback role="status"></p><p class="mh-note" style="margin-top:12px">最新数据随聊天直接共享，无需副 API。自主查看可按需查 1、7、30 天。主动关心每位角色每天最多一次。'+(rnSecondary()?'':' 请在模型与 API 中配置副 API。')+'</p>';
  }else{
   const pinned=['steps','heart','sleep','oxygen'];
   content=empty+content+mioHealthHeading('常用指标',mioHealthRangeLabel[s.days])+'<div class="mh-metrics">'+pinned.map(id=>mioHealthTile(id,model?.metrics[id]||{...mioHealthMetrics[id],points:[]})).join('')+'</div>';
@@ -8229,6 +8263,7 @@ function mioHealthInit(){
     const same=previous&&['server','phone','key'].every(field=>previous[field]===values[field]);
     values.cacheId=same?previous.cacheId:crypto.randomUUID();
     values.sharing=same?previous.sharing||{}:{};
+    values.latest=same?previous.latest||{}:{};
     values.caring=same?previous.caring||{}:{};
     values.careHistory=same?previous.careHistory||{}:{};
     localStorage.setItem(mioHealthLocalKey,JSON.stringify(values));
@@ -8284,19 +8319,22 @@ function mioHealthInit(){
    const control=event.target;
    if(!control.matches('[data-mh-role]')||!s.config)return;
    const profile=S.activeUserProfile;
-   const ids=new Set(mioHealthShareRoles(profile)),care=new Set(mioHealthCareRoles(profile));
+   const ids=new Set(mioHealthShareRoles(profile)),care=new Set(mioHealthCareRoles(profile)),latest=new Set(mioHealthLatestRoles(profile));
    const id=control.dataset.mhRole;
-   if(control.dataset.mhPermission==='care'){
+   if(control.dataset.mhPermission==='latest'){
+    if(control.checked)latest.add(id);
+    else latest.delete(id);
+   }else if(control.dataset.mhPermission==='care'){
     if(control.checked&&ids.has(id))care.add(id);
     else care.delete(id);
    }else if(control.checked)ids.add(id);
    else{ids.delete(id);care.delete(id)}
    const saved=mioHealthPermissionConfig();
    if(!saved){control.checked=!control.checked;return}
-   const sharing={...(saved.sharing||{}),[profile]:[...ids]},caring={...(saved.caring||{}),[profile]:[...care]};
+   const sharing={...(saved.sharing||{}),[profile]:[...ids]},caring={...(saved.caring||{}),[profile]:[...care]},latestByProfile={...(saved.latest||{}),[profile]:[...latest]};
    try{
-    localStorage.setItem(mioHealthLocalKey,JSON.stringify({...saved,sharing,caring}));
-    s.config.sharing=sharing;s.config.caring=caring;
+    localStorage.setItem(mioHealthLocalKey,JSON.stringify({...saved,sharing,caring,latest:latestByProfile}));
+    s.config.sharing=sharing;s.config.caring=caring;s.config.latest=latestByProfile;
     mioHealthRenderRoles(view);
    }catch(_){control.checked=!control.checked;const error=view.querySelector('[data-mh-role-feedback]');if(error)error.textContent='未能保存角色权限。';}
   });
