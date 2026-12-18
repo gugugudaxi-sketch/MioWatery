@@ -2828,7 +2828,7 @@ setTimeout(function(){finish(false)},7600);
   </main>
   <nav class="mh-nav" aria-label="健康视图">
     <button type="button" data-mh-tab="summary" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none"><path stroke="currentColor" stroke-linecap="round" stroke-width="1.5" d="M18 12h-.801c-.83 0-1.245 0-1.589.195c-.344.194-.557.55-.984 1.261l-.03.052c-.398.663-.597.994-.886.989s-.476-.344-.849-1.022l-1.687-3.067c-.347-.632-.52-.948-.798-.963c-.277-.015-.484.28-.897.87l-.283.405c-.44.627-.659.94-.984 1.11c-.326.17-.709.17-1.474.17H6"/><path fill="currentColor" d="m8.962 19.37l.474-.58zM12 5.5l-.55.51a.75.75 0 0 0 1.1 0zm3.038 13.872l.474.581zm-5.602-.581c-1.45-1.183-3.143-2.733-4.467-4.43c-1.339-1.715-2.219-3.478-2.219-5.1h-1.5c0 2.126 1.13 4.22 2.536 6.023c1.421 1.82 3.21 3.452 4.702 4.669zM2.75 9.26c0-2.73 1.258-4.555 2.85-5.218c1.573-.654 3.753-.287 5.85 1.968l1.1-1.022c-2.403-2.581-5.223-3.289-7.526-2.331c-2.282.95-3.774 3.422-3.774 6.603zm12.762 10.692c1.493-1.217 3.28-2.848 4.702-4.67c1.407-1.803 2.536-3.896 2.536-6.022h-1.5c0 1.622-.88 3.385-2.219 5.1c-1.324 1.697-3.017 3.247-4.467 4.43zM22.75 9.26c0-3.18-1.492-5.654-3.774-6.603c-2.303-.958-5.123-.25-7.525 2.33l1.098 1.023c2.098-2.255 4.278-2.622 5.85-1.968c1.593.662 2.851 2.488 2.851 5.218zM8.488 19.952C9.758 20.988 10.64 21.75 12 21.75v-1.5c-.722 0-1.171-.325-2.564-1.46zm6.076-1.163C13.171 19.926 12.722 20.25 12 20.25v1.5c1.359 0 2.241-.762 3.512-1.798z"/></g></svg>摘要</button>
-    <button type="button" data-mh-tab="browse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>浏览</button>
+    <button type="button" data-mh-tab="roles"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><circle cx="9" cy="6" r="4"/><path d="M15 9C16.6569 9 18 7.65685 18 6C18 4.34315 16.6569 3 15 3"/><ellipse cx="9" cy="17" rx="7" ry="4"/><path d="M18 14C19.7542 14.3847 21 15.3589 21 16.5C21 17.5293 19.9863 18.4229 18.5 18.8704"/></g></svg>角色</button>
   </nav>
   <dialog class="mh-settings" aria-labelledby="mh-settings-title">
     <form id="mio-health-setup" autocomplete="off">
@@ -2837,7 +2837,6 @@ setTimeout(function(){finish(false)},7600);
       <label>绑定手机号<input name="phone" type="tel" inputmode="tel" required placeholder="与服务器绑定的号码一致"></label>
       <label>只读查询 Key<input name="key" type="password" required autocomplete="off"></label>
       <details><summary>私有登录入口</summary><label>登录页地址<input name="login" type="url" placeholder="https://health.example.com/"></label><button type="button" class="mh-text-button" data-health-login>打开登录页</button></details>
-      <details class="mh-role-settings"><summary>允许查看的角色</summary><p class="mh-note">选中的角色在聊天时可查看今日已同步的健康摘要。</p><div data-mh-roles></div></details>
       <p class="mh-note">连接信息保存在此浏览器。</p>
       <p class="mh-form-status" data-mh-form-status role="status"></p>
       <button type="submit" class="mh-primary">保存并同步</button>
@@ -2897,7 +2896,7 @@ setTimeout(function(){finish(false)},7600);
 .mh-row:last-child{border-bottom:0}
 .mh-row span:last-child{color:var(--mh-muted);font-size:12px;text-align:right}
 .mh-row strong{font-size:13px;font-weight:700}
-.mh-search,.mh-settings input{width:100%;box-sizing:border-box;border:1px solid var(--mh-line);border-radius:12px;padding:10px 12px;min-height:43px;background:var(--mh-card);color:var(--mh-ink);font:inherit;font-size:16px}
+.mh-settings input{width:100%;box-sizing:border-box;border:1px solid var(--mh-line);border-radius:12px;padding:10px 12px;min-height:43px;background:var(--mh-card);color:var(--mh-ink);font:inherit;font-size:16px}
 .mh-record{border-bottom:1px solid var(--mh-line);font-size:13px}
 .mh-record:last-child{border-bottom:0}
 .mh-record summary{padding:13px 2px;cursor:pointer;overflow-wrap:anywhere}
@@ -2941,13 +2940,17 @@ setTimeout(function(){finish(false)},7600);
 .mh-settings form{display:grid;gap:11px}
 .mh-settings label{display:grid;gap:5px;font-size:13px;font-weight:650;color:var(--mh-muted)}
 .mh-settings input{background:var(--mh-bg)}
-.mh-role-settings{border-top:1px solid var(--mh-line)}
-.mh-role-settings summary{font-weight:700}
-.mh-role-settings .mh-role-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:6px 1px;border-bottom:1px solid var(--mh-line);color:var(--mh-ink)}
+.mh-role-panel{padding:0 12px}
+.mh-role-panel .mh-role-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:8px 1px;border-bottom:1px solid var(--mh-line);color:var(--mh-ink);cursor:pointer}
+.mh-role-panel .mh-role-row:last-child{border-bottom:0}
+.mh-role-panel .mh-role-row .is-sw{transform:scale(.9);transform-origin:right center}
+.mh-role-panel .mh-role-row input:focus-visible+i{outline:2px solid var(--mh-ink);outline-offset:2px}
+.mh-role-panel .mh-role-note{padding:12px 0;margin:0}
+.mh-role-feedback{color:var(--err);font-size:12px;margin:8px 2px}
+.mh-role-feedback:empty{display:none}
 .mh-role-row .mh-role-name{display:flex;align-items:center;gap:9px;min-width:0;font-size:13px;overflow-wrap:anywhere}
-.mh-role-avatar{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--av);overflow:hidden}
+.mh-role-avatar{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--av);overflow:hidden}
 .mh-role-avatar img{width:100%;height:100%;object-fit:cover}
-.mh-role-settings input[type=checkbox]{width:18px;min-height:18px;height:18px;padding:0;margin:0;accent-color:var(--mh-ink)}
 .mh-settings summary{padding:8px 0;font-size:13px;cursor:pointer}
 .mh-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:5px}
 .mh-dialog-head h2{margin:3px 0 0;font-size:22px}
@@ -7403,7 +7406,7 @@ function mioHealthRead(data){
 const mioHealthLocalKey='mio.health.connection.v2';
 const mioHealthTabKey='mio.health.connection.v1';
 const mioHealthSession={
- config:null,loaded:false,tab:'summary',trail:[],detail:null,days:1,query:null,cache:new Map(),attempts:new Map(),hydration:Promise.resolve(),display:null,dayTimer:0,renderedDay:'',queued:false,error:'',filter:'',limit:25
+ config:null,loaded:false,tab:'summary',trail:[],detail:null,days:1,query:null,cache:new Map(),attempts:new Map(),hydration:Promise.resolve(),display:null,dayTimer:0,renderedDay:'',queued:false,error:'',limit:25
 };
 const mioHealthWindows=[1,7,30];
 async function mioHealthStorage(cacheId,mode,action){
@@ -7822,15 +7825,16 @@ function mioHealthShareRoles(profile){
 }
 function mioHealthRenderRoles(view){
  const root=view.querySelector('[data-mh-roles]');
+ if(!root)return;
  const profile=S.activeUserProfile,config=mioHealthSession.config;
  const contacts=(S.personas||[]).filter(person=>!person.blocked&&person.boundUser===profile);
  const enabled=new Set(mioHealthShareRoles(profile));
  if(!config||!contacts.length){
-  root.innerHTML='<p class="mh-note">'+(!config?'保存连接后即可选择角色。':'当前用户还没有绑定的角色。')+'</p>';
+  root.innerHTML='<p class="mh-note mh-role-note">'+(!config?'保存连接后即可选择角色。':'当前用户还没有绑定的角色。')+'</p>';
   return;
  }
  root.innerHTML=contacts.map(person=>'<label class="mh-role-row"><span class="mh-role-name"><span class="mh-role-avatar">'+av(person)+'</span>'+
-  mioHealthEscape(person.name||'未命名角色')+'</span><input type="checkbox" data-mh-role="'+mioHealthEscape(person.id)+'" '+(enabled.has(person.id)?'checked':'')+'></label>').join('');
+  mioHealthEscape(person.name||'未命名角色')+'</span><span class="is-sw"><input type="checkbox" data-mh-role="'+mioHealthEscape(person.id)+'" '+(enabled.has(person.id)?'checked':'')+'><i aria-hidden="true"></i></span></label>').join('');
 }
 async function mioHealthRoleContext(person,profile){
  const session=mioHealthSession;
@@ -7868,7 +7872,6 @@ function mioHealthSettings(view){
  const form=view.querySelector('#mio-health-setup');
  for(const key of ['server','login','phone','key'])form.elements[key].value=mioHealthSession.config?.[key]||'';
  view.querySelector('[data-mh-form-status]').textContent='';
- mioHealthRenderRoles(view);
  view.querySelector('dialog').showModal();
 }
 function mioHealthRanges(days){
@@ -7907,32 +7910,14 @@ function mioHealthDetail(model,id,limit){
  const raw=!graphOnly&&sources.some(d=>d.rows.length)?mioHealthHeading('来源与原始记录')+'<div class="mh-card mh-list">'+sources.filter(d=>d.rows.length).map(d=>'<button type="button" class="mh-row" data-mh-detail="'+mioHealthEscape(d.key)+'"><strong>'+mioHealthEscape(d.title)+'</strong><span>查看明细 ›</span></button>').join('')+'</div>':'';
  return {content:chart+list+raw,rows:[]};
 }
-function mioHealthBrowse(model,filter){
- const match=title=>title.toLocaleLowerCase().includes(filter.toLocaleLowerCase());
- const group=new Map();
- for(const [id,item] of Object.entries(mioHealthMetrics)){
-  if(!match(item.name)&&!match(item.group))continue;
-  if(!group.has(item.group))group.set(item.group,[]);
-  group.get(item.group).push([id,item]);
- }
- const rows=(items)=>'<div class="mh-card mh-list">'+items.map(([key,title,subtitle])=>'<button type="button" class="mh-row" data-mh-detail="'+mioHealthEscape(key)+'"><strong>'+mioHealthEscape(title)+'</strong><span>'+mioHealthEscape(subtitle)+' ›</span></button>').join('')+'</div>';
- const metrics=[...group.entries()].map(([name,items])=>mioHealthHeading(name)+rows(items.map(([id,item])=>{
-  const latest=model?.metrics[id]?.points.at(-1);
-  return [id,item.name,latest?mioHealthNumber(id,latest.value)+(item.unit?' '+item.unit:''):'暂无数据'];
- }))).join('');
- const extras=(model?.datasets||[]).filter(d=>d.rows.length&&match(d.title));
- const sources=(model?.interfaces||[]).filter(d=>match(d.title));
- return metrics+(extras.length?mioHealthHeading('已接收的数据集')+rows(extras.map(d=>[d.key,d.title,'明细'])):'')+
-  (sources.length?'<details class="mh-note" style="margin-top:16px"><summary>查看接口来源</summary>'+rows(sources.map(d=>[d.key,d.title,'原始数据']))+'</details>':'')+
-  (!metrics&&!extras.length&&!sources.length?'<p class="mh-note">没有找到匹配的项目。</p>':'');
-}
 function mioHealthRender(view){
  const s=mioHealthSession,range=mioHealthDateRange(s.days);
  const model=mioHealthSnapshotForRange(s.cache,range);
  s.display=model;s.renderedDay=range.end;
- const title=s.detail?mioHealthMetrics[s.detail]?.name||mioHealthDataEntries(model).find(d=>d.key===s.detail)?.title||'记录明细':s.tab==='browse'?'浏览':'摘要';
+ const title=s.detail?mioHealthMetrics[s.detail]?.name||mioHealthDataEntries(model).find(d=>d.key===s.detail)?.title||'记录明细':s.tab==='roles'?'角色':'摘要';
  view.querySelector('#mio-health-title').textContent=title;
- view.querySelector('[data-mh-sync]').disabled=!!s.query;
+ const sync=view.querySelector('[data-mh-sync]');
+ sync.disabled=!!s.query;sync.hidden=s.tab==='roles';
  const profile=S.userProfiles.find(user=>user.id===S.activeUserProfile)||S.me;
  const avatar=view.querySelector('[data-mh-avatar]');
  const nextAvatar=av(profile);
@@ -7956,19 +7941,17 @@ function mioHealthRender(view){
   }else if(model&&!s.query)status+=' · 目前显示已缓存的记录';
  }
  if(model&&!s.query&&!s.error&&(model.stopped||model.issueCount))status+=model.stopped?' · 部分请求提前结束':' · '+model.issueCount+' 项暂未返回';
- view.querySelector('[data-mh-status]').textContent=status;
+ view.querySelector('[data-mh-status]').textContent=s.tab==='roles'?'选择角色，管理健康数据的查看权限。':status;
  const body=view.querySelector('[data-mh-body]');
- const search=body.querySelector('.mh-search');
- const hadSearchFocus=search===document.activeElement;
  const empty=!s.config?'<div class="mh-card mh-empty"><h2>连接华为运动健康</h2><p>同步步数、心率、睡眠和其他健康记录。</p><button type="button" class="mh-text-button" data-mh-settings>添加数据来源 ›</button></div>':'';
  let content=mioHealthRanges(s.days);
  s.rows=[];
  if(s.detail){
   const detail=mioHealthDetail(model,s.detail,s.limit);
-  content='<button type="button" class="mh-text-button" data-mh-detail-back>‹ 返回'+(s.trail.length?'上一页':s.tab==='browse'?'浏览':'摘要')+'</button>'+content+(detail.content||detail);
+  content='<button type="button" class="mh-text-button" data-mh-detail-back>‹ 返回'+(s.trail.length?'上一页':'摘要')+'</button>'+content+(detail.content||detail);
   s.rows=detail.rows||[];
- }else if(s.tab==='browse'){
-  content=empty+content+'<input type="search" class="mh-search" aria-label="搜索健康项目" placeholder="搜索项目" value="'+mioHealthEscape(s.filter)+'"><div data-mh-search-results>'+mioHealthBrowse(model,s.filter)+'</div>';
+ }else if(s.tab==='roles'){
+  content=empty+mioHealthHeading('允许查看健康数据的角色')+'<div class="mh-card mh-role-panel" data-mh-roles></div><p class="mh-role-feedback" data-mh-role-feedback role="status"></p><p class="mh-note" style="margin-top:12px">开启后，角色在聊天时可以查看你的今日健康摘要。关闭后停止向该角色共享。</p>';
  }else{
   const pinned=['steps','heart','sleep','oxygen'];
   content=empty+content+mioHealthHeading('常用指标',mioHealthRangeLabel[s.days])+'<div class="mh-metrics">'+pinned.map(id=>mioHealthTile(id,model?.metrics[id]||{...mioHealthMetrics[id],points:[]})).join('')+'</div>';
@@ -7977,12 +7960,11 @@ function mioHealthRender(view){
    return metric?.points.length||activity?.segments.length||activity?.categories.length;
   });
   if(extras.length)content+=mioHealthHeading('更多数据')+'<div class="mh-metrics">'+extras.map(id=>mioHealthTile(id,model.metrics[id])).join('')+'</div>';
+  const missing=['distance','calorie','floor','resting','stress','temperature'].filter(id=>!extras.includes(id));
+  if(missing.length)content+=mioHealthHeading('其他指标')+'<div class="mh-card mh-list">'+missing.map(id=>'<button type="button" class="mh-row" data-mh-detail="'+id+'"><strong>'+mioHealthMetrics[id].name+'</strong><span>暂无数据 ›</span></button>').join('')+'</div>';
  }
  body.innerHTML=content;
- if(hadSearchFocus){
-  const next=body.querySelector('.mh-search');
-  if(next)next.focus({preventScroll:true});
- }
+ if(s.tab==='roles')mioHealthRenderRoles(view);
 }
 async function mioHealthSync(view,force=false,background=false){
  const s=mioHealthSession,days=background?1:s.days,config=s.config;
@@ -8133,11 +8115,10 @@ function mioHealthInit(){
    else ids.delete(control.dataset.mhRole);
    const sharing={...(s.config.sharing||{}),[profile]:[...ids]};
    try{localStorage.setItem(mioHealthLocalKey,JSON.stringify({...s.config,sharing}));s.config.sharing=sharing}
-   catch(_){control.checked=!control.checked;feedback.textContent='未能保存角色权限。'}
+   catch(_){control.checked=!control.checked;const error=view.querySelector('[data-mh-role-feedback]');if(error)error.textContent='未能保存角色权限。';}
   });
   view.addEventListener('input',event=>{
    if(event.target.matches('[data-mh-sleep-slider]'))mioHealthSelectSleepSegment(event.target.closest('.mh-sleep-timeline'),Number(event.target.value));
-   if(event.target.matches('.mh-search')){s.filter=event.target.value.trim();const results=view.querySelector('[data-mh-search-results]');if(results)results.innerHTML=mioHealthBrowse(s.display,s.filter)}
   });
   document.addEventListener('visibilitychange',()=>{
    if(document.hidden||!s.config)return;
