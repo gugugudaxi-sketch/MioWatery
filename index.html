@@ -7447,6 +7447,38 @@ function mioHealthRowsInRange(entries,range){
   })
  }));
 }
+function mioHealthCoveringSnapshot(cache,range){
+ return [...cache.values()].filter(model=>model?.historyFormat===2&&!model.stopped&&
+  model.start<=range.start&&model.end>=range.end).sort((a,b)=>b.updated-a.updated)[0];
+}
+function mioHealthIncrementalBase(cache,range){
+ const recent=mioHealthDay(range.midnight-6*mioHealthDayMs);
+ return [...cache.values()].filter(model=>model?.historyFormat===2&&!model.stopped&&
+  model.start<=range.start&&model.end>=recent&&model.end<range.end).sort((a,b)=>b.end.localeCompare(a.end)||b.updated-a.updated)[0];
+}
+function mioHealthMergeSnapshot(base,delta,range){
+ const metrics={};
+ for(const [id,metric] of Object.entries(base.metrics)){
+  const recent=delta.metrics[id]?.points||[];
+  const changedDays=new Set(recent.map(point=>point.day));
+  const old=metric.points.filter(point=>mioHealthContainsDay(range,point.day)&&
+   (point.day<delta.start||(delta.issueCount&&!changedDays.has(point.day))));
+  metrics[id]={...metric,points:old.concat(recent.filter(point=>mioHealthContainsDay(range,point.day))).sort((a,b)=>a.day.localeCompare(b.day)||(a.start??0)-(b.start??0))};
+ }
+ const before={start:range.start,end:mioHealthDay(Date.parse(delta.start+'T00:00:00+08:00')-mioHealthDayMs)};
+ const mergeEntries=(previous,next)=>{
+  const joined=new Map();
+  for(const entry of mioHealthRowsInRange(previous,before))joined.set(entry.key,entry);
+  for(const entry of mioHealthRowsInRange(next,range)){
+   const prior=joined.get(entry.key);
+   joined.set(entry.key,{...entry,rows:(prior?.rows||[]).concat(entry.rows)});
+  }
+  return [...joined.values()];
+ };
+ return {...delta,start:range.start,end:range.end,metrics,
+  datasets:mergeEntries(base.datasets,delta.datasets),sources:mergeEntries(base.sources,delta.sources),
+  interfaces:[...(base.interfaces||[]).filter(entry=>!entry.key.startsWith('recent:')),...(delta.interfaces||[]).map(entry=>({...entry,key:'recent:'+entry.key,title:entry.title+'（最近同步）'}))]};
+}
 function mioHealthSnapshotForRange(cache,range){
  const snapshots=[...cache.values()].filter(model=>model?.metrics&&model.start<=range.end&&model.end>=range.start);
  if(!snapshots.length)return null;
@@ -7455,7 +7487,7 @@ function mioHealthSnapshotForRange(cache,range){
   const overlap=model=>Date.parse(model.end<range.end?model.end:range.end)-Date.parse(model.start>range.start?model.start:range.start);
   return overlap(b)-overlap(a)||b.updated-a.updated;
  });
- const base=snapshots.includes(primary)?primary:ordered[0];
+ const base=mioHealthCoveringSnapshot(cache,range)||(snapshots.includes(primary)?primary:ordered[0]);
  const latestToday=snapshots.filter(model=>model.end===range.end&&!model.stopped).sort((a,b)=>b.updated-a.updated)[0];
  const useLatest=latestToday&&(latestToday.updated>base.updated||base.end<range.end);
  const metrics={};
@@ -7858,11 +7890,11 @@ function mioHealthRender(view){
  }
  const today=range.end;
  const updated=model?.updated?(mioHealthDay(model.updated)===today?'':mioHealthDay(model.updated)+' ')+mioHealthTimeFmt.format(model.updated):'';
- let status=s.query?'正在同步华为运动健康…':s.error||(!s.config?'未连接数据来源':model?'上次同步 '+updated:'可以开始同步');
+ let status=s.query?(s.query.queryDays<s.query.days?'正在补齐最近 '+s.query.queryDays+' 天的记录…':'正在同步华为运动健康…'):s.error||(!s.config?'未连接数据来源':model?'上次同步 '+updated:'可以开始同步');
  if(model&&model.coverageEnd<today)status+=' · 数据截至 '+model.coverageEnd;
  if(s.days>1&&s.config){
-  const exact=s.cache.get(s.days);
-  if(exact?.historyFormat===2&&exact.start===range.start&&exact.end===range.end&&!s.query){
+  const exact=mioHealthCoveringSnapshot(s.cache,range);
+  if(exact&&!s.query){
    const recordedDays=new Set(Object.values(model?.metrics||{}).flatMap(metric=>metric.points.map(point=>point.day)));
    status+=' · '+(recordedDays.size?'有 '+recordedDays.size+' 天的记录':'该范围内暂无记录');
   }else if(model&&!s.query)status+=' · 目前显示已缓存的记录';
@@ -7908,16 +7940,18 @@ async function mioHealthSync(view,force=false){
   s.queued=s.query.days!==days||s.query.day!==range.end;
   return;
  }
- if(!force&&((previous?.historyFormat===2&&previous.start===range.start&&previous.end===range.end&&!previous.stopped)||
+ if(!force&&(mioHealthCoveringSnapshot(s.cache,range)||
   (attempt?.day===range.end&&Date.now()-attempt.time<120000)))return;
+ const base=!force&&days>1?mioHealthIncrementalBase(s.cache,range):null;
+ const queryDays=base?Math.min(days,Math.round((range.midnight-Date.parse(base.end+'T00:00:00+08:00'))/mioHealthDayMs)+1):days;
  s.attempts.set(days,{day:range.end,time:Date.now()});
- const ctl=new AbortController();ctl.days=days;ctl.day=range.end;s.query=ctl;s.error='';
+ const ctl=new AbortController();ctl.days=days;ctl.day=range.end;ctl.queryDays=queryDays;s.query=ctl;s.error='';
  mioHealthRender(view);
  const timer=setTimeout(()=>ctl.abort(),270000);
  try{
   const response=await fetch(mioHealthEndpoint(config.server),{method:'POST',redirect:'error',credentials:'omit',cache:'no-store',signal:ctl.signal,
    headers:{'Content-Type':'application/json','Authorization':'Bearer '+config.key},
-   body:JSON.stringify({phone:config.phone,days,types:mioHealthTypes})});
+   body:JSON.stringify({phone:config.phone,days:queryDays,types:mioHealthTypes})});
   if(!response.ok){
    let code='';
    try{code=(await response.json()).error}catch(_){}
@@ -7926,8 +7960,10 @@ async function mioHealthSync(view,force=false){
   }
   const result=mioHealthRead(await response.json());
   if(s.query===ctl){
-   const snapshot={...result,updated:Date.now()};
-   if(!previous||!result.stopped){
+   const incremental=base&&!result.stopped&&result.end===range.end&&result.start<=mioHealthDay(Date.parse(base.end+'T00:00:00+08:00')+mioHealthDayMs);
+   const snapshot={...(incremental?mioHealthMergeSnapshot(base,result,range):result),updated:Date.now()};
+   if(base&&!incremental){if(s.days===days)s.error='本次补齐未完成，正在显示缓存。';}
+   else if((!previous&&!base)||!result.stopped){
     s.cache.set(days,snapshot);
     if(config.cacheId)mioHealthStorage(config.cacheId,'readwrite',(store,key)=>store.put(snapshot,key(days))).catch(()=>{});
    }else if(s.days===days)s.error='本次同步提前结束，正在显示上次数据。';
