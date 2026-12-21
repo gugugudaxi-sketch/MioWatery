@@ -2821,12 +2821,13 @@ setTimeout(function(){finish(false)},7600);
   <div class="mio-house-empty" id="mio-house-empty" hidden><p>先添加一位家园角色，就可以一起回家。</p><button type="button" class="pill" data-go="personas">添加角色</button></div>
 </section>
 <style>
-#v-house{background:var(--bg)}
+#v-house{--house-top-bg:#e9e9e8;--house-top-ink:#242424;--status-surface-color:var(--house-top-bg);background:var(--house-top-bg);color:var(--house-top-ink)}
+[data-theme=dark] #v-house{--house-top-bg:#222222;--house-top-ink:#f3f3f2}
 #v-house [hidden]{display:none!important}
-.mio-house-nav{height:40px;width:100%;display:flex;align-items:center;padding:0 14px;box-sizing:border-box;flex:none;background:var(--bg);color:var(--ink)}
+.mio-house-nav{height:40px;width:100%;display:flex;align-items:center;padding:0 14px;box-sizing:border-box;flex:none;background:var(--house-top-bg);color:var(--house-top-ink)}
 .mio-house-nav button{display:grid;place-items:center;width:38px;height:38px;border:0;background:transparent;color:inherit;padding:0}
 .mio-house-nav svg{width:22px;height:22px}
-#mio-house-frame{display:block;flex:1 1 0;width:100%;min-width:0;min-height:0;border:0;background:var(--bg)}
+#mio-house-frame{display:block;flex:1 1 0;width:100%;min-width:0;min-height:0;border:0;background:var(--house-top-bg)}
 .mio-house-empty{margin:auto;text-align:center;padding:24px;color:var(--sub)}
 </style>
 <section class="view" id="v-health" aria-labelledby="mio-health-title">
@@ -8381,7 +8382,34 @@ function mioHealthView(){
  }
  view.querySelector('#mio-health-title').focus({preventScroll:true});
 }
-let mioHouseSignature='';
+let mioHouseSignature='',mioHouseColorObserver=null;
+function mioHouseResetTop(){
+ const view=$('#v-house');
+ view.style.removeProperty('--house-top-bg');
+ view.style.removeProperty('--house-top-ink');
+}
+function mioHouseSyncTop(frame){
+ const doc=frame.contentDocument;
+ if(!doc?.body||!frame.contentWindow)return;
+ const style=frame.contentWindow.getComputedStyle(doc.body);
+ if(!style.getPropertyValue('--bg').trim())return;
+ const bg=statusBarHex(style.backgroundColor);
+ const ink=statusBarHex(style.color);
+ const view=$('#v-house');
+ if(bg)view.style.setProperty('--house-top-bg',bg);
+ if(ink)view.style.setProperty('--house-top-ink',ink);
+ if(view.classList.contains('on'))syncChrome();
+}
+function mioHouseObserveTop(frame){
+ mioHouseColorObserver?.disconnect();
+ mioHouseColorObserver=null;
+ const root=frame.contentDocument?.documentElement;
+ if(!root)return;
+ mioHouseSyncTop(frame);
+ mioHouseColorObserver=new MutationObserver(()=>mioHouseSyncTop(frame));
+ mioHouseColorObserver.observe(root,{attributes:true,attributeFilter:['data-theme','data-lighting','style','class']});
+}
+
 function mioHouseRoles(profile){
  return (S.personas||[]).filter(person=>!person.blocked&&person.boundUser===profile);
 }
@@ -8413,13 +8441,16 @@ function mioHouseView(){
  const profile=S.activeUserProfile,user=S.userProfiles.find(item=>item.id===profile)||S.me;
  const roles=mioHouseRoles(profile);
  const frame=$('#mio-house-frame'),empty=$('#mio-house-empty');
+ frame.onload=()=>mioHouseObserveTop(frame);
  frame.hidden=!roles.length;empty.hidden=!!roles.length;
- if(!roles.length){mioHouseSignature='';frame.removeAttribute('src');delete window.HomeSceneConfig;return}
+ if(!roles.length){mioHouseSignature='';mioHouseColorObserver?.disconnect();mioHouseResetTop();frame.removeAttribute('src');delete window.HomeSceneConfig;return}
  const me={name:user.name||'我',avatar:user.avatar||''};
  const people=roles.map(role=>({id:String(role.id),name:role.name||'未命名角色',avatar:role.avatar||''}));
  const theme=document.documentElement.dataset.theme==='dark'?'dark':'light';
  const signature=JSON.stringify([profile,me,people,theme]);
- if(signature===mioHouseSignature&&frame.getAttribute('src'))return;
+ if(signature===mioHouseSignature&&frame.getAttribute('src')){mioHouseSyncTop(frame);return}
+ mioHouseColorObserver?.disconnect();
+ mioHouseResetTop();
  window.HomeSceneConfig={storageKey:'miowatery:'+String(profile),me,roles:people,roleId:String(roles.find(role=>role.id===S.last)?.id||roles[0].id),theme,
   requestReply:payload=>mioHouseReply(payload,profile)};
  mioHouseSignature=signature;
@@ -12281,6 +12312,8 @@ function statusBarSurfaceColor(element){
 }
 function activeStatusBarColor(){
  if(document.getElementById('xsj-splash'))return'#ffffff';
+ const house=document.querySelector('#v-house.on');
+ if(house){const color=statusBarSurfaceColor(house);if(color)return color}
  const width=document.documentElement.clientWidth,height=document.documentElement.clientHeight;
  if(width>0&&height>0){
   const topElements=document.elementsFromPoint(Math.floor(width/2),1);
